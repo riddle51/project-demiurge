@@ -1,0 +1,7 @@
+$ python -m demiurge demo --seed 42 --ticks 120 --out runs/demo
+Valley / seed 42 / 120 ticks / offline fixture
+State SHA-256 64276673a51820c62feb0aa9363672f38ebd07a97023edaeb8be07c17730cd98
+Playback runs/demo/index.html
+$ python -m demiurge replay --input runs/demo/trace.json
+Replay verified through tick 120
+State SHA-256 64276673a51820c62feb0aa9363672f38ebd07a97023edaeb8be07c17730cd98

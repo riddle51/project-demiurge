@@ -1,0 +1,11 @@
+test_death_on_wake_does_not_call_compact_for_dead_actor (test_r1_continuity.ContinuityTests.test_death_on_wake_does_not_call_compact_for_dead_actor) ... ok
+test_fallible_text_never_changes_objective_state_for_equal_decisions (test_r1_continuity.ContinuityTests.test_fallible_text_never_changes_objective_state_for_equal_decisions) ... ok
+test_invalid_dreams_preserve_context_and_archive_until_bounded_pause (test_r1_continuity.ContinuityTests.test_invalid_dreams_preserve_context_and_archive_until_bounded_pause) ... ok
+test_resume_conserves_queued_speech_and_epoch_and_rejects_bad_file (test_r1_continuity.ContinuityTests.test_resume_conserves_queued_speech_and_epoch_and_rejects_bad_file) ... ok
+test_sleeping_inbox_limit_records_rejected_deliveries (test_r1_continuity.ContinuityTests.test_sleeping_inbox_limit_records_rejected_deliveries) ... ok
+test_soft_budget_can_be_below_idle_context_without_immediately_pausing (test_r1_continuity.ContinuityTests.test_soft_budget_can_be_below_idle_context_without_immediately_pausing) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.926s
+
+OK

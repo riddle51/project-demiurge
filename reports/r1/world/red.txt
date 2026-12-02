@@ -1,0 +1,85 @@
+test_distinct_ordered_procedures_grow_registry_then_reuse (test_r1_world.BoundaryTests.test_distinct_ordered_procedures_grow_registry_then_reuse) ... ok
+test_fixed_mode_starts_with_rules_and_never_calls_judge (test_r1_world.BoundaryTests.test_fixed_mode_starts_with_rules_and_never_calls_judge) ... FAIL
+test_invalid_numeric_state_is_rejected (test_r1_world.BoundaryTests.test_invalid_numeric_state_is_rejected) ... 
+  test_invalid_numeric_state_is_rejected (test_r1_world.BoundaryTests.test_invalid_numeric_state_is_rejected) (value=nan) ... FAIL
+  test_invalid_numeric_state_is_rejected (test_r1_world.BoundaryTests.test_invalid_numeric_state_is_rejected) (value=inf) ... FAIL
+  test_invalid_numeric_state_is_rejected (test_r1_world.BoundaryTests.test_invalid_numeric_state_is_rejected) (value=True) ... FAIL
+  test_invalid_numeric_state_is_rejected (test_r1_world.BoundaryTests.test_invalid_numeric_state_is_rejected) (value=1.5) ... FAIL
+test_last_wear_on_combined_tool_preserves_effective_capacity (test_r1_world.BoundaryTests.test_last_wear_on_combined_tool_preserves_effective_capacity) ... ERROR
+test_old_or_foreign_observation_cannot_spend_another_turn (test_r1_world.BoundaryTests.test_old_or_foreign_observation_cannot_spend_another_turn) ... FAIL
+test_refusal_is_atomic_for_every_rule_variant (test_r1_world.BoundaryTests.test_refusal_is_atomic_for_every_rule_variant) ... ok
+
+======================================================================
+ERROR: test_last_wear_on_combined_tool_preserves_effective_capacity (test_r1_world.BoundaryTests.test_last_wear_on_combined_tool_preserves_effective_capacity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_world.py", line 50, in test_last_wear_on_combined_tool_preserves_effective_capacity
+    k.verify()
+  File "/workspace/project-demiurge/demiurge/kernel.py", line 457, in verify
+    raise ValueError(f"invalid resident state: {resident.id}")
+ValueError: invalid resident state: ada
+
+======================================================================
+FAIL: test_fixed_mode_starts_with_rules_and_never_calls_judge (test_r1_world.BoundaryTests.test_fixed_mode_starts_with_rules_and_never_calls_judge)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_world.py", line 57, in test_fixed_mode_starts_with_rules_and_never_calls_judge
+    self.assertEqual(len(k.world.rules), 2)
+AssertionError: 0 != 2
+
+======================================================================
+FAIL: test_invalid_numeric_state_is_rejected (test_r1_world.BoundaryTests.test_invalid_numeric_state_is_rejected) (value=nan)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_world.py", line 68, in test_invalid_numeric_state_is_rejected
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_invalid_numeric_state_is_rejected (test_r1_world.BoundaryTests.test_invalid_numeric_state_is_rejected) (value=inf)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_world.py", line 68, in test_invalid_numeric_state_is_rejected
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_invalid_numeric_state_is_rejected (test_r1_world.BoundaryTests.test_invalid_numeric_state_is_rejected) (value=True)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_world.py", line 68, in test_invalid_numeric_state_is_rejected
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_invalid_numeric_state_is_rejected (test_r1_world.BoundaryTests.test_invalid_numeric_state_is_rejected) (value=1.5)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_world.py", line 68, in test_invalid_numeric_state_is_rejected
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_old_or_foreign_observation_cannot_spend_another_turn (test_r1_world.BoundaryTests.test_old_or_foreign_observation_cannot_spend_another_turn)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_world.py", line 41, in test_old_or_foreign_observation_cannot_spend_another_turn
+    self.assertEqual(k.settle(ada, gather, invalid), {"ok": False, "reason": "stale_observation"})
+AssertionError: {'ok': True, 'item': {'id': 'i000007', 'type': '[53 chars]': 0} != {'ok': False, 'reason': 'stale_observation'}
++ {'ok': False, 'reason': 'stale_observation'}
+- {'bonus': 0,
+-  'item': {'id': 'i000007',
+-           'label': 'wood',
+-           'qty': 2,
+-           'type': 'wood',
+-           'units': 2},
+-  'ok': True}
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.018s
+
+FAILED (failures=6, errors=1)

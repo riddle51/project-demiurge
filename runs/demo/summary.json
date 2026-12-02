@@ -1,0 +1,68 @@
+{
+  "scenario": "Valley",
+  "seed": 42,
+  "ticks": 120,
+  "modes": {
+    "resident": "offline_script",
+    "dream": "offline_script",
+    "demiurge": "offline_fixture"
+  },
+  "budget_unit": "utf8_json_bytes",
+  "final_world_hash": "28688ff1516bead22cc1a2ec370918560c6f92a314bcff43d65afbaf6bee5b0e",
+  "final_state_hash": "1c373bc4cb8dbc8baa6649b43fa68e2c56f6f69687fd0ccf33ec543f40acccb0",
+  "trace_hash": "2eb4d091ad63d656c18383437432365b7ab7984084d0dcc869f194143badf742",
+  "event_counts": {
+    "regenerated": 44,
+    "perceived": 195,
+    "gathered": 11,
+    "action": 247,
+    "adjudication_requested": 2,
+    "rule_registered": 1,
+    "craft_started": 2,
+    "craft_completed": 2,
+    "sleep_recovered": 54,
+    "dream": 54,
+    "capability_used": 1,
+    "written": 1,
+    "read": 1,
+    "ate": 16,
+    "adjudication_rejected": 1,
+    "action_refused": 1,
+    "moved": 1,
+    "rule_reused": 1
+  },
+  "provider_calls": {
+    "decide": 195,
+    "adjudicate": 2,
+    "compact": 54
+  },
+  "registered_rules": [
+    "rule-aef54a24adb8e272"
+  ],
+  "residents": {
+    "ada": {
+      "alive": true,
+      "epoch": 14,
+      "paused": false,
+      "max_budget_bytes": 5749
+    },
+    "bo": {
+      "alive": true,
+      "epoch": 14,
+      "paused": false,
+      "max_budget_bytes": 6151
+    },
+    "cai": {
+      "alive": true,
+      "epoch": 13,
+      "paused": false,
+      "max_budget_bytes": 6229
+    },
+    "dia": {
+      "alive": true,
+      "epoch": 13,
+      "paused": false,
+      "max_budget_bytes": 6239
+    }
+  }
+}

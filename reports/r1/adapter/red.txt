@@ -1,0 +1,122 @@
+test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit (test_r1_adapter.AdapterBoundaryTests.test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit) ... 
+  test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit (test_r1_adapter.AdapterBoundaryTests.test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit) (reason='timeout') ... FAIL
+  test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit (test_r1_adapter.AdapterBoundaryTests.test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit) (reason='timeout') ... FAIL
+  test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit (test_r1_adapter.AdapterBoundaryTests.test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit) (reason='transport_error') ... ERROR
+  test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit (test_r1_adapter.AdapterBoundaryTests.test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit) (reason='rate_limited') ... FAIL
+test_duplicate_transport_attempt_spends_once_and_replay_uses_recording (test_r1_adapter.AdapterBoundaryTests.test_duplicate_transport_attempt_spends_once_and_replay_uses_recording) ... ok
+test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) ... 
+  test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='extra choice') ... FAIL
+  test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='truncated generation') ... FAIL
+  test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='tool call') ... FAIL
+  test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='legacy function call') ... FAIL
+  test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='refusal') ... FAIL
+  test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='wrong role') ... FAIL
+test_speech_and_inscription_are_delivered_as_authored_data (test_r1_adapter.AdapterBoundaryTests.test_speech_and_inscription_are_delivered_as_authored_data) ... ok
+
+======================================================================
+ERROR: test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit (test_r1_adapter.AdapterBoundaryTests.test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit) (reason='transport_error')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 65, in test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit
+    resident.decide({"prefix": "Resident", "messages": [], "dream": ""}, tool_schema())
+  File "/workspace/project-demiurge/demiurge/text_adapter.py", line 152, in decide
+    return self.decision.ask(system, data, valid_action, "invalid_action")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/project-demiurge/demiurge/text_adapter.py", line 127, in ask
+    response = self.transport(settings.url, dict(headers), body, settings.timeout)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 61, in transport
+    raise exception()
+http.client.IncompleteRead: IncompleteRead(11 bytes read)
+
+======================================================================
+FAIL: test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit (test_r1_adapter.AdapterBoundaryTests.test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit) (reason='timeout')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 66, in test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit
+    self.assertEqual(str(caught.exception), reason)
+AssertionError: 'transport_error' != 'timeout'
+- transport_error
++ timeout
+
+
+======================================================================
+FAIL: test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit (test_r1_adapter.AdapterBoundaryTests.test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit) (reason='timeout')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 66, in test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit
+    self.assertEqual(str(caught.exception), reason)
+AssertionError: 'transport_error' != 'timeout'
+- transport_error
++ timeout
+
+
+======================================================================
+FAIL: test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit (test_r1_adapter.AdapterBoundaryTests.test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit) (reason='rate_limited')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 66, in test_bounded_exhaustion_and_no_immediate_retry_after_rate_limit
+    self.assertEqual(str(caught.exception), reason)
+AssertionError: 'transport_error' != 'rate_limited'
+- transport_error
++ rate_limited
+
+
+======================================================================
+FAIL: test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='extra choice')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 44, in test_rejects_ambiguous_or_unfinished_assistant_packet
+    with self.assertRaisesRegex(ProviderFailure, "bad_response"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ProviderFailure not raised
+
+======================================================================
+FAIL: test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='truncated generation')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 44, in test_rejects_ambiguous_or_unfinished_assistant_packet
+    with self.assertRaisesRegex(ProviderFailure, "bad_response"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ProviderFailure not raised
+
+======================================================================
+FAIL: test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='tool call')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 44, in test_rejects_ambiguous_or_unfinished_assistant_packet
+    with self.assertRaisesRegex(ProviderFailure, "bad_response"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ProviderFailure not raised
+
+======================================================================
+FAIL: test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='legacy function call')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 44, in test_rejects_ambiguous_or_unfinished_assistant_packet
+    with self.assertRaisesRegex(ProviderFailure, "bad_response"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ProviderFailure not raised
+
+======================================================================
+FAIL: test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='refusal')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 44, in test_rejects_ambiguous_or_unfinished_assistant_packet
+    with self.assertRaisesRegex(ProviderFailure, "bad_response"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ProviderFailure not raised
+
+======================================================================
+FAIL: test_rejects_ambiguous_or_unfinished_assistant_packet (test_r1_adapter.AdapterBoundaryTests.test_rejects_ambiguous_or_unfinished_assistant_packet) (name='wrong role')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_adapter.py", line 44, in test_rejects_ambiguous_or_unfinished_assistant_packet
+    with self.assertRaisesRegex(ProviderFailure, "bad_response"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ProviderFailure not raised
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.032s
+
+FAILED (failures=9, errors=1)

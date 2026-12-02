@@ -1,0 +1,19 @@
+$ python -m unittest discover -s tests -v
+test_competing_for_last_resource_with_common_snapshot (test_kernel.KernelTests.test_competing_for_last_resource_with_common_snapshot) ... ok
+test_local_actions_hide_distinct_causes (test_kernel.KernelTests.test_local_actions_hide_distinct_causes) ... ok
+test_read_only_reveals_authored_text_after_explicit_action (test_kernel.KernelTests.test_read_only_reveals_authored_text_after_explicit_action) ... ok
+test_same_tick_dropped_item_was_not_visible_in_start_snapshot (test_kernel.KernelTests.test_same_tick_dropped_item_was_not_visible_in_start_snapshot) ... ok
+test_sleep_blocks_other_actions_until_completion (test_kernel.KernelTests.test_sleep_blocks_other_actions_until_completion) ... ok
+test_starvation_drops_held_items_in_a_no_food_scenario (test_kernel.KernelTests.test_starvation_drops_held_items_in_a_no_food_scenario) ... ok
+test_water_move_and_invalid_position_are_refused (test_kernel.KernelTests.test_water_move_and_invalid_position_are_refused) ... ok
+test_standard_library_entry_directory (test_project.ProjectTests.test_standard_library_entry_directory) ... ok
+test_failure_keeps_complete_context_then_pauses_after_finite_retries (test_runtime.RuntimeTests.test_failure_keeps_complete_context_then_pauses_after_finite_retries) ... ok
+test_private_context_tool_is_refused_and_request_is_local (test_runtime.RuntimeTests.test_private_context_tool_is_refused_and_request_is_local) ... ok
+test_provider_cannot_mutate_live_context_or_world (test_runtime.RuntimeTests.test_provider_cannot_mutate_live_context_or_world) ... ok
+test_sleep_excludes_decisions_and_delivers_queued_speech_in_order (test_runtime.RuntimeTests.test_sleep_excludes_decisions_and_delivers_queued_speech_in_order) ... ok
+test_wake_context_is_append_only_between_dreams_and_archive_retains_events (test_runtime.RuntimeTests.test_wake_context_is_append_only_between_dreams_and_archive_retains_events) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.069s
+
+OK

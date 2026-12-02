@@ -1,0 +1,41 @@
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge demo --seed 1 --ticks 120 --out /tmp/demiurge-audit-iy9c2_b2/seed-1
+Valley / seed 1 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture
+State SHA-256 33b903d1242e4af42bb21e0bddccdffbd5ac2735ff265236cf1e4ba4256e7f84
+Playback /tmp/demiurge-audit-iy9c2_b2/seed-1/index.html
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge replay --input /tmp/demiurge-audit-iy9c2_b2/seed-1/trace.json
+Replay verified through tick 120
+State SHA-256 33b903d1242e4af42bb21e0bddccdffbd5ac2735ff265236cf1e4ba4256e7f84
+PASS seed 1 | 4 alive | 1 rule | peak 6239 B
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge demo --seed 7 --ticks 120 --out /tmp/demiurge-audit-iy9c2_b2/seed-7
+Valley / seed 7 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture
+State SHA-256 abd86c42009b91be4623dfd0055b0f93d035de6aabb3e21db3caecc4fb7a9c78
+Playback /tmp/demiurge-audit-iy9c2_b2/seed-7/index.html
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge replay --input /tmp/demiurge-audit-iy9c2_b2/seed-7/trace.json
+Replay verified through tick 120
+State SHA-256 abd86c42009b91be4623dfd0055b0f93d035de6aabb3e21db3caecc4fb7a9c78
+PASS seed 7 | 4 alive | 1 rule | peak 6239 B
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge demo --seed 23 --ticks 120 --out /tmp/demiurge-audit-iy9c2_b2/seed-23
+Valley / seed 23 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture
+State SHA-256 e41d697ac4e89992b18276226bd930b00e168b0bab0878d58a9c02328cfc63fe
+Playback /tmp/demiurge-audit-iy9c2_b2/seed-23/index.html
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge replay --input /tmp/demiurge-audit-iy9c2_b2/seed-23/trace.json
+Replay verified through tick 120
+State SHA-256 e41d697ac4e89992b18276226bd930b00e168b0bab0878d58a9c02328cfc63fe
+PASS seed 23 | 4 alive | 1 rule | peak 6239 B
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge demo --seed 42 --ticks 120 --out /tmp/demiurge-audit-iy9c2_b2/seed-42
+Valley / seed 42 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture
+State SHA-256 1c373bc4cb8dbc8baa6649b43fa68e2c56f6f69687fd0ccf33ec543f40acccb0
+Playback /tmp/demiurge-audit-iy9c2_b2/seed-42/index.html
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge replay --input /tmp/demiurge-audit-iy9c2_b2/seed-42/trace.json
+Replay verified through tick 120
+State SHA-256 1c373bc4cb8dbc8baa6649b43fa68e2c56f6f69687fd0ccf33ec543f40acccb0
+PASS seed 42 | 4 alive | 1 rule | peak 6239 B
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge demo --seed 99 --ticks 120 --out /tmp/demiurge-audit-iy9c2_b2/seed-99
+Valley / seed 99 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture
+State SHA-256 f22195fab6deebd769bd1e2bb755e5ad33bf8ff073f3d0e27355ce1141573ca0
+Playback /tmp/demiurge-audit-iy9c2_b2/seed-99/index.html
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m demiurge replay --input /tmp/demiurge-audit-iy9c2_b2/seed-99/trace.json
+Replay verified through tick 120
+State SHA-256 f22195fab6deebd769bd1e2bb755e5ad33bf8ff073f3d0e27355ce1141573ca0
+PASS seed 99 | 4 alive | 1 rule | peak 6239 B
+5 seeds × 120 ticks passed. Results: reports/r1/root/final-mvp-seeds.json

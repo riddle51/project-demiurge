@@ -1,0 +1,16 @@
+F
+======================================================================
+FAIL: test_next_scan_cannot_rewrite_a_finished_experiment (test_r1_archive.ResearchArchiveTests.test_next_scan_cannot_rewrite_a_finished_experiment)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_archive.py", line 15, in test_next_scan_cannot_rewrite_a_finished_experiment
+    self.assertEqual(state_hash(trace), recorded)
+AssertionError: '0f7b23da3831808e41cc6a0411283390f7767171b6b61d82c5ebfaee78b5dcb7' != '0491636144adbd380aa7fff78844abbd200ec098dd5b13ed0a388ec4067f8d64'
+- 0f7b23da3831808e41cc6a0411283390f7767171b6b61d82c5ebfaee78b5dcb7
++ 0491636144adbd380aa7fff78844abbd200ec098dd5b13ed0a388ec4067f8d64
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.011s
+
+FAILED (failures=1)

@@ -1,0 +1,214 @@
+{
+  "scenario": {
+    "name": "Valley",
+    "map": [
+      "ggffggrrgfgg",
+      "gfffggrrgggg",
+      "ggggggggggfg",
+      "ggrgggwwggfg",
+      "ggggggwwgggg",
+      "ggggggggrggg",
+      "ggfgggggrggg",
+      "ggfgggggggrg",
+      "gggggggggfrg",
+      "ggrgggggffrg",
+      "ggggggrggggg",
+      "ggfgggrggggg"
+    ],
+    "residents": [
+      {
+        "id": "ada",
+        "position": [
+          2,
+          2
+        ],
+        "role": "maker"
+      },
+      {
+        "id": "bo",
+        "position": [
+          3,
+          2
+        ],
+        "role": "learner"
+      },
+      {
+        "id": "cai",
+        "position": [
+          8,
+          8
+        ],
+        "role": "forager"
+      },
+      {
+        "id": "dia",
+        "position": [
+          9,
+          8
+        ],
+        "role": "forager"
+      }
+    ],
+    "terrain": {
+      "g": "grass",
+      "f": "forest",
+      "r": "rock",
+      "w": "water"
+    },
+    "resources": [
+      {
+        "type": "food",
+        "position": [
+          3,
+          2
+        ],
+        "initial": 8,
+        "jitter": 2,
+        "max": 12,
+        "regen_every": 3,
+        "regen_amount": 1
+      },
+      {
+        "type": "wood",
+        "position": [
+          2,
+          1
+        ],
+        "initial": 9,
+        "jitter": 2,
+        "max": 14,
+        "regen_every": 5,
+        "regen_amount": 1
+      },
+      {
+        "type": "stone",
+        "position": [
+          2,
+          3
+        ],
+        "initial": 7,
+        "jitter": 1,
+        "max": 10,
+        "regen_every": 9,
+        "regen_amount": 1
+      },
+      {
+        "type": "fiber",
+        "position": [
+          3,
+          2
+        ],
+        "initial": 7,
+        "jitter": 2,
+        "max": 11,
+        "regen_every": 6,
+        "regen_amount": 1
+      },
+      {
+        "type": "food",
+        "position": [
+          8,
+          8
+        ],
+        "initial": 8,
+        "jitter": 2,
+        "max": 12,
+        "regen_every": 3,
+        "regen_amount": 1
+      },
+      {
+        "type": "wood",
+        "position": [
+          9,
+          8
+        ],
+        "initial": 6,
+        "jitter": 2,
+        "max": 10,
+        "regen_every": 6,
+        "regen_amount": 1
+      },
+      {
+        "type": "stone",
+        "position": [
+          10,
+          8
+        ],
+        "initial": 5,
+        "jitter": 1,
+        "max": 8,
+        "regen_every": 10,
+        "regen_amount": 1
+      },
+      {
+        "type": "fiber",
+        "position": [
+          8,
+          9
+        ],
+        "initial": 4,
+        "jitter": 1,
+        "max": 7,
+        "regen_every": 8,
+        "regen_amount": 1
+      }
+    ],
+    "initial_food_per_resident": 2,
+    "initial_note": {
+      "position": [
+        2,
+        2
+      ],
+      "chars": 160
+    },
+    "visibility": 2,
+    "communication": 2,
+    "contact": 1,
+    "base_capacity": 12,
+    "gather_amount": {
+      "food": 2,
+      "wood": 2,
+      "stone": 1,
+      "fiber": 2
+    },
+    "body": {
+      "hunger_per_tick": 1,
+      "fatigue_per_tick": 1,
+      "starvation": 65,
+      "food_recovery": 30,
+      "sleep_recovery": 42,
+      "max_fatigue": 100
+    },
+    "durations": {
+      "observe": 1,
+      "inspect": 1,
+      "move": 1,
+      "gather": 2,
+      "take": 1,
+      "drop": 1,
+      "give": 1,
+      "eat": 1,
+      "speak": 1,
+      "read": 1,
+      "write": 1,
+      "craft": 1,
+      "sleep": 5,
+      "wait": 1
+    },
+    "context": {
+      "input_limit": 8192,
+      "soft_limit": 6100,
+      "dream_limit": 1024,
+      "decision_reserve": 2100,
+      "compact_attempts": 2,
+      "dream_every_decisions": 3
+    }
+  },
+  "seed": 42,
+  "ticks": 120,
+  "judge": "fixture",
+  "dream": "partial",
+  "resident": "script",
+  "study": "dream-comparison",
+  "checkpoint_tick": null
+}

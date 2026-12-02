@@ -1,0 +1,63 @@
+{
+  "events": 1447,
+  "event_counts": {
+    "regenerated": 79,
+    "perceived": 344,
+    "gathered": 58,
+    "action": 456,
+    "action_refused": 238,
+    "sleep_recovered": 112,
+    "dream": 112,
+    "ate": 48
+  },
+  "legal_probes": 232,
+  "legal_probe_successes": 58,
+  "legal_probe_success_rate": 0.25,
+  "well_formed_actions": 344,
+  "well_formed_success_rate": 0.3081395348837209,
+  "illegal_actions": 0,
+  "illegal_refusal_rate": null,
+  "action_refusals": {
+    "depleted": 238
+  },
+  "runtime_pause_reasons": {},
+  "rule_count": 0,
+  "demiurge_calls": 0,
+  "rule_reuses": 0,
+  "rule_reuse_rate": null,
+  "rule_refusals": {},
+  "dreams": 112,
+  "dream_failures": {},
+  "compact_successes": 112,
+  "compact_mean_before_B": 5777.482142857143,
+  "compact_mean_after_B": 998.75,
+  "read_tasks_crossing_dream": 0,
+  "completed_across_dream": 0,
+  "task_continuity_rate": null,
+  "reads": 0,
+  "writes": 0,
+  "speeches_delivered": 0,
+  "deaths": 0,
+  "alive": 4,
+  "paused": 0,
+  "invariant_violations": 0,
+  "ticks": 300,
+  "seed": 42,
+  "state_hash": "a0a25744279fdbef5883ab638ad4fc9bf196f2862f207d5398954512c6895819",
+  "restored_tick": null,
+  "runtime_s": 0.44483248400001685,
+  "sampled_costs": [
+    {
+      "tick": 300,
+      "elapsed_s": 0.44377363700004935,
+      "peak_rss_B": 14942208,
+      "compressed_bytes": 63994
+    }
+  ],
+  "peak_run_rss_B": 14942208,
+  "log_bytes": 64097,
+  "replay_verified": true,
+  "replay_s": 0.4072209300002214,
+  "peak_process_rss_B": 15073280,
+  "status": "passed"
+}

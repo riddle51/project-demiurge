@@ -1,0 +1,7 @@
+$ python -m unittest discover -s tests -v
+test_standard_library_entry_directory (test_project.ProjectTests.test_standard_library_entry_directory) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK

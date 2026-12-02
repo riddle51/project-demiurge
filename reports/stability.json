@@ -1,0 +1,326 @@
+{
+  "status": "passed",
+  "baseline_audit": {
+    "seed": 42,
+    "ticks": 120,
+    "state_hash": "1c373bc4cb8dbc8baa6649b43fa68e2c56f6f69687fd0ccf33ec543f40acccb0",
+    "trace_hash": "2eb4d091ad63d656c18383437432365b7ab7984084d0dcc869f194143badf742",
+    "rules": 1,
+    "reuses": 1,
+    "adjudications": 2,
+    "refusals": 1,
+    "epochs": {
+      "cai": 13,
+      "dia": 13,
+      "bo": 14,
+      "ada": 14
+    },
+    "max_budget_bytes": 6239,
+    "max_action_gap": 5,
+    "alive": 4,
+    "first_milestone_ticks": {
+      "adjudication_rejected": 23,
+      "capability_used": 14,
+      "craft_completed": 9,
+      "dream": 9,
+      "read": 19,
+      "rule_registered": 5,
+      "rule_reused": 36,
+      "written": 16
+    }
+  },
+  "runs": [
+    {
+      "seed": 1,
+      "ticks": 120,
+      "state_hash": "33b903d1242e4af42bb21e0bddccdffbd5ac2735ff265236cf1e4ba4256e7f84",
+      "trace_hash": "cd89a6e0d184e03d62a78a24435d0068838dd8de45e3bf4afac1a7dc3583338b",
+      "rules": 1,
+      "reuses": 1,
+      "adjudications": 2,
+      "refusals": 1,
+      "epochs": {
+        "cai": 13,
+        "dia": 13,
+        "bo": 14,
+        "ada": 14
+      },
+      "max_budget_bytes": 6239,
+      "max_action_gap": 5,
+      "alive": 4,
+      "first_milestone_ticks": {
+        "adjudication_rejected": 23,
+        "capability_used": 14,
+        "craft_completed": 9,
+        "dream": 9,
+        "read": 19,
+        "rule_registered": 5,
+        "rule_reused": 36,
+        "written": 16
+      },
+      "replay": "verified"
+    },
+    {
+      "seed": 7,
+      "ticks": 120,
+      "state_hash": "abd86c42009b91be4623dfd0055b0f93d035de6aabb3e21db3caecc4fb7a9c78",
+      "trace_hash": "84fb91481070ada223ff4bd0fe7aabeb7d0c764ff66f8e7357e562afb61e374b",
+      "rules": 1,
+      "reuses": 1,
+      "adjudications": 2,
+      "refusals": 1,
+      "epochs": {
+        "cai": 13,
+        "dia": 13,
+        "bo": 14,
+        "ada": 14
+      },
+      "max_budget_bytes": 6239,
+      "max_action_gap": 5,
+      "alive": 4,
+      "first_milestone_ticks": {
+        "adjudication_rejected": 23,
+        "capability_used": 14,
+        "craft_completed": 9,
+        "dream": 9,
+        "read": 19,
+        "rule_registered": 5,
+        "rule_reused": 36,
+        "written": 16
+      },
+      "replay": "verified"
+    },
+    {
+      "seed": 23,
+      "ticks": 120,
+      "state_hash": "e41d697ac4e89992b18276226bd930b00e168b0bab0878d58a9c02328cfc63fe",
+      "trace_hash": "b28f133214fc9d6aac0be2226373f3d95d462d12b96d3af9e08c2763d2801980",
+      "rules": 1,
+      "reuses": 1,
+      "adjudications": 2,
+      "refusals": 1,
+      "epochs": {
+        "cai": 13,
+        "dia": 13,
+        "bo": 14,
+        "ada": 14
+      },
+      "max_budget_bytes": 6239,
+      "max_action_gap": 5,
+      "alive": 4,
+      "first_milestone_ticks": {
+        "adjudication_rejected": 23,
+        "capability_used": 14,
+        "craft_completed": 9,
+        "dream": 9,
+        "read": 19,
+        "rule_registered": 5,
+        "rule_reused": 36,
+        "written": 16
+      },
+      "replay": "verified"
+    },
+    {
+      "seed": 42,
+      "ticks": 120,
+      "state_hash": "1c373bc4cb8dbc8baa6649b43fa68e2c56f6f69687fd0ccf33ec543f40acccb0",
+      "trace_hash": "2eb4d091ad63d656c18383437432365b7ab7984084d0dcc869f194143badf742",
+      "rules": 1,
+      "reuses": 1,
+      "adjudications": 2,
+      "refusals": 1,
+      "epochs": {
+        "cai": 13,
+        "dia": 13,
+        "bo": 14,
+        "ada": 14
+      },
+      "max_budget_bytes": 6239,
+      "max_action_gap": 5,
+      "alive": 4,
+      "first_milestone_ticks": {
+        "adjudication_rejected": 23,
+        "capability_used": 14,
+        "craft_completed": 9,
+        "dream": 9,
+        "read": 19,
+        "rule_registered": 5,
+        "rule_reused": 36,
+        "written": 16
+      },
+      "replay": "verified"
+    },
+    {
+      "seed": 99,
+      "ticks": 120,
+      "state_hash": "f22195fab6deebd769bd1e2bb755e5ad33bf8ff073f3d0e27355ce1141573ca0",
+      "trace_hash": "12560b46c61ddb05dfaee12ff2524298d99c7db0823791b9db0ae849de42f9d7",
+      "rules": 1,
+      "reuses": 1,
+      "adjudications": 2,
+      "refusals": 1,
+      "epochs": {
+        "cai": 13,
+        "dia": 13,
+        "bo": 14,
+        "ada": 14
+      },
+      "max_budget_bytes": 6239,
+      "max_action_gap": 5,
+      "alive": 4,
+      "first_milestone_ticks": {
+        "adjudication_rejected": 23,
+        "capability_used": 14,
+        "craft_completed": 9,
+        "dream": 9,
+        "read": 19,
+        "rule_registered": 5,
+        "rule_reused": 36,
+        "written": 16
+      },
+      "replay": "verified"
+    }
+  ],
+  "commands": [
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "demo",
+        "--seed",
+        "1",
+        "--ticks",
+        "120",
+        "--out",
+        "/tmp/demiurge-audit-r1l35gje/seed-1"
+      ],
+      "exit_code": 0,
+      "output": "Valley / seed 1 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture\nState SHA-256 33b903d1242e4af42bb21e0bddccdffbd5ac2735ff265236cf1e4ba4256e7f84\nPlayback /tmp/demiurge-audit-r1l35gje/seed-1/index.html\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "replay",
+        "--input",
+        "/tmp/demiurge-audit-r1l35gje/seed-1/trace.json"
+      ],
+      "exit_code": 0,
+      "output": "Replay verified through tick 120\nState SHA-256 33b903d1242e4af42bb21e0bddccdffbd5ac2735ff265236cf1e4ba4256e7f84\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "demo",
+        "--seed",
+        "7",
+        "--ticks",
+        "120",
+        "--out",
+        "/tmp/demiurge-audit-r1l35gje/seed-7"
+      ],
+      "exit_code": 0,
+      "output": "Valley / seed 7 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture\nState SHA-256 abd86c42009b91be4623dfd0055b0f93d035de6aabb3e21db3caecc4fb7a9c78\nPlayback /tmp/demiurge-audit-r1l35gje/seed-7/index.html\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "replay",
+        "--input",
+        "/tmp/demiurge-audit-r1l35gje/seed-7/trace.json"
+      ],
+      "exit_code": 0,
+      "output": "Replay verified through tick 120\nState SHA-256 abd86c42009b91be4623dfd0055b0f93d035de6aabb3e21db3caecc4fb7a9c78\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "demo",
+        "--seed",
+        "23",
+        "--ticks",
+        "120",
+        "--out",
+        "/tmp/demiurge-audit-r1l35gje/seed-23"
+      ],
+      "exit_code": 0,
+      "output": "Valley / seed 23 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture\nState SHA-256 e41d697ac4e89992b18276226bd930b00e168b0bab0878d58a9c02328cfc63fe\nPlayback /tmp/demiurge-audit-r1l35gje/seed-23/index.html\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "replay",
+        "--input",
+        "/tmp/demiurge-audit-r1l35gje/seed-23/trace.json"
+      ],
+      "exit_code": 0,
+      "output": "Replay verified through tick 120\nState SHA-256 e41d697ac4e89992b18276226bd930b00e168b0bab0878d58a9c02328cfc63fe\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "demo",
+        "--seed",
+        "42",
+        "--ticks",
+        "120",
+        "--out",
+        "/tmp/demiurge-audit-r1l35gje/seed-42"
+      ],
+      "exit_code": 0,
+      "output": "Valley / seed 42 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture\nState SHA-256 1c373bc4cb8dbc8baa6649b43fa68e2c56f6f69687fd0ccf33ec543f40acccb0\nPlayback /tmp/demiurge-audit-r1l35gje/seed-42/index.html\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "replay",
+        "--input",
+        "/tmp/demiurge-audit-r1l35gje/seed-42/trace.json"
+      ],
+      "exit_code": 0,
+      "output": "Replay verified through tick 120\nState SHA-256 1c373bc4cb8dbc8baa6649b43fa68e2c56f6f69687fd0ccf33ec543f40acccb0\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "demo",
+        "--seed",
+        "99",
+        "--ticks",
+        "120",
+        "--out",
+        "/tmp/demiurge-audit-r1l35gje/seed-99"
+      ],
+      "exit_code": 0,
+      "output": "Valley / seed 99 / 120 ticks / resident=offline_script / dream=offline_script / demiurge=offline_fixture\nState SHA-256 f22195fab6deebd769bd1e2bb755e5ad33bf8ff073f3d0e27355ce1141573ca0\nPlayback /tmp/demiurge-audit-r1l35gje/seed-99/index.html\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-m",
+        "demiurge",
+        "replay",
+        "--input",
+        "/tmp/demiurge-audit-r1l35gje/seed-99/trace.json"
+      ],
+      "exit_code": 0,
+      "output": "Replay verified through tick 120\nState SHA-256 f22195fab6deebd769bd1e2bb755e5ad33bf8ff073f3d0e27355ce1141573ca0\n"
+    }
+  ]
+}

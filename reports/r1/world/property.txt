@@ -1,0 +1,7 @@
+test_circular_python_result_is_refused_before_kernel_and_schema_has_no_nesting (test_r1_properties.PropertyTests.test_circular_python_result_is_refused_before_kernel_and_schema_has_no_nesting) ... ok
+test_mixed_sequences_keep_total_material_ledger_and_replay_by_seed (test_r1_properties.PropertyTests.test_mixed_sequences_keep_total_material_ledger_and_replay_by_seed) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.443s
+
+OK

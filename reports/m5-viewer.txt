@@ -1,0 +1,2 @@
+$ PYTHONPATH=. python tests/viewer_smoke.py --screenshot runs/demo/preview.png
+Chromium 156.0.8078.79: self-contained export, offline controls, observations, Dream, rule drill-down, three responsive widths and inert authored text passed

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Valley · Project Demiurge</title>
+  <style><!-- VIEWER_STYLES --></style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">◇</span> Project Demiurge</div>
+    <div class="mode-group"><span class="mode" id="mode"></span><span class="mode plain">Recorded playback</span></div>
+  </header>
+  <main>
+    <div class="intro">
+      <div><h1 id="scenario-title"></h1><p id="run-description"></p></div>
+      <div class="run-meta"><span>Seed <b id="seed"></b></span><span>Duration <b id="duration"></b></span></div>
+    </div>
+    <section class="transport" aria-label="Timeline">
+      <div class="controls">
+        <button id="start" type="button" aria-label="First tick" title="First tick">|‹</button>
+        <button id="back" type="button" aria-label="Previous tick" title="Previous tick">‹</button>
+        <button id="play" type="button" aria-label="Play"><span aria-hidden="true">▸</span> Play</button>
+        <button id="next" type="button" aria-label="Next tick" title="Next tick">›</button>
+      </div>
+      <label for="timeline" id="tick-label">Tick <b id="tick"></b></label>
+      <input id="timeline" type="range" min="0" value="0">
+    </section>
+
+    <div class="dashboard">
+      <section class="panel map-panel" aria-labelledby="map-title">
+        <div class="panel-header"><h2 id="map-title">World map</h2><span id="map-size" class="subtle"></span></div>
+        <div id="map" class="map" aria-label="World grid"></div>
+        <div class="legend" id="legend"></div>
+        <p id="tile-details" class="tile-details" aria-live="polite"></p>
+      </section>
+
+      <div class="resident-column">
+        <section class="panel resident-panel" aria-labelledby="resident-title">
+          <div class="panel-header"><h2 id="resident-title">Resident</h2><select id="resident" aria-label="Select resident"></select></div>
+          <div id="resident-stats" class="stats"></div>
+          <div class="resident-detail">
+            <h3>Inventory</h3><ul id="inventory" class="inventory"></ul>
+            <h3><span>Local observation</span><span id="perception-tick" class="subtle"></span></h3>
+            <div id="perception" class="perception"></div>
+          </div>
+        </section>
+
+        <section class="panel budget-panel" aria-labelledby="budget-title">
+          <div class="panel-header"><h2 id="budget-title">Context budget</h2><span id="budget-now" class="subtle"></span></div>
+          <div class="budget-detail">
+            <canvas id="budget-chart" width="560" height="135" role="img" aria-label="Context budget over the full recorded run"></canvas>
+            <p id="budget-note" class="subtle"></p>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel events-panel" aria-labelledby="events-title">
+        <div class="panel-header"><h2 id="events-title">Event archive</h2>
+          <select id="event-filter" aria-label="Filter events">
+            <option value="milestones">Milestones</option><option value="all">All events</option>
+            <option value="world">World actions</option><option value="agent">Resident lifecycle</option>
+            <option value="rule">Demiurge and rules</option>
+          </select>
+        </div>
+        <ol id="events" class="events"></ol>
+      </section>
+
+      <div class="resident-column">
+        <section class="panel dream-panel" aria-labelledby="dream-title">
+          <div class="panel-header"><h2 id="dream-title">Wake / Dream</h2><span id="dream-epoch" class="subtle"></span></div>
+          <div id="dream"></div>
+        </section>
+        <section class="panel rules-panel" aria-labelledby="rules-title">
+          <div class="panel-header"><h2 id="rules-title">Demiurge Registry</h2><span id="rule-count" class="subtle"></span></div>
+          <ul id="rules" class="rules"></ul>
+        </section>
+      </div>
+    </div>
+    <section class="panel research-panel" id="research-panel" aria-labelledby="research-title" hidden>
+      <div class="panel-header">
+        <h2 id="research-title">Research inspection</h2>
+        <select id="research-scope" aria-label="Research perspective">
+          <option value="resident">Resident request</option>
+          <option value="dream">Compact request and response</option>
+          <option value="rule">Demiurge candidates</option>
+          <option value="object">World object history</option>
+        </select>
+      </div>
+      <div class="research-content">
+        <select id="research-object" aria-label="Tracked object" hidden></select>
+        <p id="research-summary" class="subtle"></p>
+        <pre id="research-detail"></pre>
+      </div>
+    </section>
+    <footer><span id="footer-mode"></span><span>World state <code id="hash"></code></span></footer>
+  </main>
+  <script type="application/json" id="recording"><!-- TRACE_DATA --></script>
+  <script><!-- VIEWER_SCRIPT --></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+......F
+======================================================================
+FAIL: test_starvation_interrupts_pending_craft_and_releases_inputs_once (test_r1_world.BoundaryTests.test_starvation_interrupts_pending_craft_and_releases_inputs_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/project-demiurge/tests/test_r1_world.py", line 113, in test_starvation_interrupts_pending_craft_and_releases_inputs_once
+    self.assertEqual(len(refunds), 1)
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.019s
+
+FAILED (failures=1)

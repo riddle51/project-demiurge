@@ -1,0 +1,71 @@
+{
+  "events": 5046,
+  "event_counts": {
+    "regenerated": 179,
+    "perceived": 1629,
+    "gathered": 77,
+    "action": 2085,
+    "adjudication_requested": 2,
+    "rule_registered": 1,
+    "craft_started": 2,
+    "craft_completed": 2,
+    "sleep_recovered": 456,
+    "dream": 456,
+    "capability_used": 1,
+    "written": 1,
+    "read": 1,
+    "ate": 150,
+    "adjudication_rejected": 1,
+    "action_refused": 1,
+    "moved": 1,
+    "rule_reused": 1
+  },
+  "well_formed_actions": 1629,
+  "well_formed_success_rate": 0.9993861264579497,
+  "illegal_actions": 0,
+  "illegal_refusal_rate": null,
+  "action_refusals": {
+    "provider_rejected": 1
+  },
+  "runtime_pause_reasons": {},
+  "rule_count": 1,
+  "demiurge_calls": 2,
+  "rule_reuses": 1,
+  "rule_reuse_rate": 0.3333333333333333,
+  "rule_refusals": {
+    "provider_rejected": 1
+  },
+  "dreams": 456,
+  "dream_failures": {},
+  "compact_successes": 456,
+  "compact_mean_before_B": 5506.9692982456145,
+  "compact_mean_after_B": 1053.436403508772,
+  "read_tasks_crossing_dream": 1,
+  "completed_across_dream": 1,
+  "task_continuity_rate": 1.0,
+  "reads": 1,
+  "writes": 1,
+  "speeches_delivered": 0,
+  "deaths": 0,
+  "alive": 4,
+  "paused": 0,
+  "invariant_violations": 0,
+  "ticks": 1000,
+  "seed": 1,
+  "state_hash": "494cd28cf8d67b886cecd0964e354182710de1845e3f96fa28b48830dda0f0b0",
+  "runtime_s": 1.7462587360000725,
+  "sampled_costs": [
+    {
+      "tick": 1000,
+      "elapsed_s": 1.7445299740002156,
+      "peak_rss_B": 14942208,
+      "compressed_bytes": 278895
+    }
+  ],
+  "peak_run_rss_B": 14942208,
+  "log_bytes": 278999,
+  "replay_verified": true,
+  "replay_s": 1.6960568520003108,
+  "peak_process_rss_B": 15204352,
+  "status": "passed"
+}

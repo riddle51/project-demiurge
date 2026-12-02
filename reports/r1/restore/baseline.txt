@@ -1,0 +1,4 @@
+tick 5 pending ['dia', 'cai', 'ada', 'bo'] registry 1
+checkpoint module available: False
+kernel resource traversal: [((3, 2), 'food'), ((2, 1), 'wood'), ((2, 3), 'stone'), ((3, 2), 'fiber'), ((8, 8), 'food'), ((9, 8), 'wood'), ((10, 8), 'stone'), ((8, 9), 'fiber')]
+exported snapshot traversal: [((2, 1), 'wood'), ((2, 3), 'stone'), ((3, 2), 'fiber'), ((3, 2), 'food'), ((8, 8), 'food'), ((8, 9), 'fiber'), ((9, 8), 'wood'), ((10, 8), 'stone')]

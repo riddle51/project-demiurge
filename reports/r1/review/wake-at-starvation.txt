@@ -1,0 +1,2 @@
+[('sleep_recovered', 'ada'), ('sleep_recovered', 'bo'), ('sleep_recovered', 'cai'), ('sleep_recovered', 'dia'), ('starved', 'ada'), ('starved', 'bo'), ('starved', 'cai'), ('starved', 'dia'), ('dream', 'ada'), ('dream', 'bo'), ('dream', 'cai'), ('dream', 'dia')]
+[(6, 'ada', 'compact'), (6, 'bo', 'compact'), (6, 'cai', 'compact'), (6, 'dia', 'compact')]

@@ -1,0 +1,2 @@
+One tick, soft=400 hard=8192. Ada paused: True
+25 ticks with paused listener, queue: 10

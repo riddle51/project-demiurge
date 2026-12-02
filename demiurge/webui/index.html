@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Project Demiurge 的离线模拟研究工作台">
+  <link rel="icon" href="data:,">
+  <title>模拟工作台 · Project Demiurge</title>
+  <style><!-- STYLES --></style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="工作台导航">
+    <div class="brand"><div class="brand-icon"><canvas data-icon="brand"></canvas></div><div><strong>Demiurge</strong><small>研究工作台</small></div></div>
+    <nav class="navigation">
+      <p>工作区</p>
+      <button class="active" data-view="overview" aria-current="page"><canvas data-icon="dashboard"></canvas>模拟总览</button>
+      <button data-view="events"><canvas data-icon="list"></canvas>事件归档</button>
+      <button data-view="rules"><canvas data-icon="box"></canvas>规则注册表</button>
+      <button data-view="experiments"><canvas data-icon="flask"></canvas>实验结果</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <button id="default-run" class="default-recording"><canvas data-icon="layers"></canvas><span>Valley<span class="sidebar-sub">默认回放</span></span></button>
+      <div class="sidebar-status"><span class="status-dot"></span>离线研究环境</div>
+    </div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb"><span>Project Demiurge</span><span class="slash">/</span><b id="breadcrumb">模拟总览</b></div>
+      <div class="top-right"><span class="chip source-chip" id="source">已录制 · 离线</span><button class="button icon-button top-icon" id="export" title="下载当前轨迹" aria-label="下载当前轨迹"><canvas data-icon="download"></canvas></button></div>
+    </header>
+    <main id="main">
+      <div class="page-header">
+        <div><h1 id="page-title">模拟总览</h1><p id="page-subtitle"></p></div>
+        <div class="heading-actions">
+          <input type="file" id="import-file" accept=".json,application/json" hidden>
+          <button id="import" class="button secondary"><canvas data-icon="upload"></canvas>导入轨迹</button>
+          <button id="new-run" class="button primary"><canvas data-icon="plus"></canvas>新建模拟</button>
+        </div>
+      </div>
+      <p class="notice" id="notice" role="status" hidden></p>
+
+      <section id="view-overview" class="view">
+        <div class="metric-grid" aria-label="当前状态">
+          <article class="card kpi"><div class="metric-icon teal"><canvas data-icon="clock"></canvas></div><div><span>当前时刻</span><strong id="metric-tick">—</strong><small id="metric-tick-note"></small></div></article>
+          <article class="card kpi"><div class="metric-icon blue"><canvas data-icon="people"></canvas></div><div><span>存活居民</span><strong id="metric-living">—</strong><small id="metric-living-note"></small></div></article>
+          <article class="card kpi"><div class="metric-icon violet"><canvas data-icon="moon"></canvas></div><div><span>Dream 压缩</span><strong id="metric-dream">—</strong><small id="metric-dream-note"></small></div></article>
+          <article class="card kpi"><div class="metric-icon amber"><canvas data-icon="box"></canvas></div><div><span>已注册规则</span><strong id="metric-rules">—</strong><small id="metric-rules-note"></small></div></article>
+        </div>
+        <div class="dashboard">
+          <article class="card world-panel">
+            <div class="panel-header"><div><h2>世界地图</h2><p id="map-subtitle"></p></div><div class="segmented" aria-label="地图视角"><button id="map-world" aria-pressed="true">全局</button><button id="map-local" aria-pressed="false">居民视角</button></div></div>
+            <div class="world-map-wrap">
+              <canvas id="world-map" tabindex="0" role="img" aria-label="交互地图。按方向键选择格子，按 Enter 查看。"></canvas>
+              <div class="map-caption"><span id="map-caption-title"></span><span id="map-coordinates"></span></div>
+            </div>
+            <div class="map-bottom">
+              <div class="map-legend"><span><i class="grass"></i>草地</span><span><i class="forest"></i>森林</span><span><i class="rock"></i>岩地</span><span><i class="water"></i>水域</span><span><i class="resource"></i>资源</span></div>
+              <span id="map-selection"></span>
+            </div>
+            <div class="timeline">
+              <div class="timeline-buttons">
+                <button id="back" class="button icon-button secondary" aria-label="上一个 tick"><canvas data-icon="back"></canvas></button>
+                <button id="play" class="button icon-button primary" aria-label="播放"><canvas data-icon="play"></canvas></button>
+                <button id="next" class="button icon-button secondary" aria-label="下一个 tick"><canvas data-icon="next"></canvas></button>
+              </div>
+              <div class="timeline-track"><input type="range" id="timeline" min="0" value="0" aria-label="时间轴"><div class="timeline-labels"><span>0</span><span id="timeline-dots"></span><span id="timeline-max"></span></div></div>
+              <label class="speed-label"><span class="sr-only">播放速度</span><select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+            </div>
+          </article>
+
+          <article class="card resident-panel">
+            <div class="panel-header"><div><h2>居民</h2><p>当前状态与认知记录</p></div><span class="chip" id="roster-count"></span></div>
+            <div id="roster" class="roster" aria-label="选择居民"></div>
+            <div class="resident-detail" id="resident-detail"></div>
+          </article>
+
+          <article class="card lower-panel">
+            <div class="panel-header"><div><h2>最近事件</h2><p>截至当前 tick 的关键记录</p></div><button class="button subtle-button" data-view="events">查看全部</button></div>
+            <div id="recent-events" class="event-list"></div>
+          </article>
+
+          <article class="card lower-panel context-panel">
+            <div class="panel-header"><div><h2>Context 用量</h2><p id="chart-subtitle"></p></div><span id="chart-amount" class="chart-amount"></span></div>
+            <canvas id="context-chart" role="img" aria-label="选中居民的 Context 字节用量曲线"></canvas>
+            <div class="chart-legend"><span><i></i>Context</span><span><i></i>软预算</span><span>UTF-8 JSON 字节</span></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="view-events" class="view" hidden>
+        <article class="card archive-panel">
+          <div class="panel-header"><div><h2>事件记录</h2><p id="archive-count"></p></div><div class="filters"><label><span class="sr-only">事件类别</span><select id="event-type"><option value="major">关键事件</option><option value="all">全部事件</option><option value="world">世界行动</option><option value="mind">居民认知</option><option value="rule">规则裁定</option></select></label><label><span class="sr-only">搜索事件</span><input id="event-search" type="search" placeholder="搜索事件或居民"></label></div></div>
+          <div id="archive-events" class="event-list"></div>
+          <div class="pagination"><button id="archive-prev" class="button secondary">上一页</button><span id="archive-page"></span><button id="archive-next" class="button secondary">下一页</button></div>
+        </article>
+      </section>
+
+      <section id="view-rules" class="view" hidden>
+        <article class="card archive-panel">
+          <div class="panel-header"><div><h2>已登记工艺</h2><p id="registry-count"></p></div><span class="chip" id="registry-mode"></span></div>
+          <div id="registry-list"></div>
+        </article>
+        <article class="card archive-panel stacked">
+          <div class="panel-header"><div><h2>Demiurge 裁定</h2><p>提交的候选与 Kernel 结算</p></div></div>
+          <div class="event-list" id="judgments"></div>
+        </article>
+      </section>
+
+      <section id="view-experiments" class="view" hidden>
+        <article class="card archive-panel">
+          <div class="panel-header"><div><h2>R1 批量实验</h2><p id="experiment-count"></p></div><button class="button secondary" id="metrics-export"><canvas data-icon="download"></canvas>下载指标</button></div>
+          <div class="table-scroll"><table><thead><tr><th scope="col">条件</th><th scope="col">Seed</th><th scope="col">Ticks</th><th scope="col">事件</th><th scope="col">规则</th><th scope="col">存活</th><th scope="col">回放</th></tr></thead><tbody id="experiment-list"></tbody></table></div>
+          <div class="experiment-detail" id="experiment-detail" hidden></div>
+        </article>
+      </section>
+    </main>
+  </div>
+</div>
+<dialog id="run-dialog">
+  <form id="run-form">
+    <div class="dialog-top"><div><h2>新建离线模拟</h2><p>运行 Valley 场景并查看生成的轨迹。</p></div><button type="button" id="run-close" class="button icon-button secondary" aria-label="关闭"><canvas data-icon="close"></canvas></button></div>
+    <div class="form-fields"><label>种子<input id="run-seed" type="number" value="42" min="-2147483648" max="2147483647" required></label><label>时长（ticks）<input id="run-ticks" type="number" value="120" min="1" required></label><label>规则模式<select id="run-mode"><option value="open">开放裁定</option><option value="fixed">固定规则</option></select></label></div>
+    <p id="run-error" role="status" class="dialog-status" hidden></p>
+    <div class="dialog-actions"><button type="button" id="run-cancel" class="button secondary">取消</button><button type="submit" class="button primary" id="run-submit">运行模拟</button></div>
+  </form>
+</dialog>
+<dialog id="object-dialog">
+  <div class="dialog-top"><div><h2 id="object-title">物品流转</h2><p id="object-status"></p></div><button type="button" id="object-close" class="button icon-button secondary" aria-label="关闭物品详情"><canvas data-icon="close"></canvas></button></div>
+  <div id="object-events" class="object-events"></div>
+</dialog>
+<script type="application/json" id="workspace-data"><!-- DATA --></script>
+<script><!-- SCRIPT --></script>
+</body>
+</html>

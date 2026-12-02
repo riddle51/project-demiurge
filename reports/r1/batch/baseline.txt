@@ -1,0 +1,2 @@
+100 frames 101 calls 205 trace_bytes 521998 elapsed_s 0.1924795610000274 process_peak_rss_KiB 15360
+1000 frames 1001 calls 2087 trace_bytes 5159733 elapsed_s 2.0141759150001235 process_peak_rss_KiB 40872

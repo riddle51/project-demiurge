@@ -1,0 +1,9 @@
+test_legality_oracle_would_detect_simulator_accepting_an_illegal_request (test_r1_batch.BatchTests.test_legality_oracle_would_detect_simulator_accepting_an_illegal_request) ... ok
+test_normal_death_and_illegal_rejections_are_separate_from_engine_failure (test_r1_batch.BatchTests.test_normal_death_and_illegal_rejections_are_separate_from_engine_failure) ... ok
+test_scan_independent_worlds_and_failure_evidence (test_r1_batch.BatchTests.test_scan_independent_worlds_and_failure_evidence) ... ok
+test_tick_stream_rechecks_events_calls_final_state_and_checkpoint_suffix (test_r1_batch.BatchTests.test_tick_stream_rechecks_events_calls_final_state_and_checkpoint_suffix) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.419s
+
+OK
