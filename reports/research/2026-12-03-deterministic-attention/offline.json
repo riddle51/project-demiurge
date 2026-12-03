@@ -1,0 +1,122 @@
+[
+  {
+    "arm": "A0",
+    "seed": 7,
+    "evidence": "fixed_intent_script",
+    "trace": "A0-7.trace.json.gz",
+    "world_hash": "63c1aee1f0a7bff2fa5fdc96670595b1e5226c1b0c9e4fb9c04e7720533ca711",
+    "calls": {
+      "decide": 22,
+      "compact": 5
+    },
+    "bytes": {
+      "decide": 54133,
+      "compact": 11271
+    },
+    "persistent_bytes_by_creature": {
+      "ada": 3100,
+      "bo": 1371,
+      "cai": 1233
+    }
+  },
+  {
+    "arm": "A1",
+    "seed": 7,
+    "evidence": "fixed_intent_script",
+    "trace": "A1-7.trace.json.gz",
+    "world_hash": "63c1aee1f0a7bff2fa5fdc96670595b1e5226c1b0c9e4fb9c04e7720533ca711",
+    "calls": {
+      "decide": 22,
+      "compact": 5
+    },
+    "bytes": {
+      "decide": 56160,
+      "compact": 8254
+    },
+    "persistent_bytes_by_creature": {
+      "ada": 2523,
+      "bo": 979,
+      "cai": 912
+    }
+  },
+  {
+    "arm": "A0",
+    "seed": 23,
+    "evidence": "fixed_intent_script",
+    "trace": "A0-23.trace.json.gz",
+    "world_hash": "8a47705a63c2c86dc7cad2dd08dd1d2761b2ce9db780ae590d82965f23dcb516",
+    "calls": {
+      "decide": 22,
+      "compact": 5
+    },
+    "bytes": {
+      "decide": 54133,
+      "compact": 11271
+    },
+    "persistent_bytes_by_creature": {
+      "ada": 3100,
+      "bo": 1371,
+      "cai": 1233
+    }
+  },
+  {
+    "arm": "A1",
+    "seed": 23,
+    "evidence": "fixed_intent_script",
+    "trace": "A1-23.trace.json.gz",
+    "world_hash": "8a47705a63c2c86dc7cad2dd08dd1d2761b2ce9db780ae590d82965f23dcb516",
+    "calls": {
+      "decide": 22,
+      "compact": 5
+    },
+    "bytes": {
+      "decide": 56160,
+      "compact": 8254
+    },
+    "persistent_bytes_by_creature": {
+      "ada": 2523,
+      "bo": 979,
+      "cai": 912
+    }
+  },
+  {
+    "arm": "A0",
+    "seed": 42,
+    "evidence": "fixed_intent_script",
+    "trace": "A0-42.trace.json.gz",
+    "world_hash": "7edd8673f2ee535386d2027daa7b371d9cefca9aa2892e4864c0e983d7d6f247",
+    "calls": {
+      "decide": 22,
+      "compact": 5
+    },
+    "bytes": {
+      "decide": 54133,
+      "compact": 11271
+    },
+    "persistent_bytes_by_creature": {
+      "ada": 3100,
+      "bo": 1371,
+      "cai": 1233
+    }
+  },
+  {
+    "arm": "A1",
+    "seed": 42,
+    "evidence": "fixed_intent_script",
+    "trace": "A1-42.trace.json.gz",
+    "world_hash": "7edd8673f2ee535386d2027daa7b371d9cefca9aa2892e4864c0e983d7d6f247",
+    "calls": {
+      "decide": 22,
+      "compact": 5
+    },
+    "bytes": {
+      "decide": 56160,
+      "compact": 8254
+    },
+    "persistent_bytes_by_creature": {
+      "ada": 2523,
+      "bo": 979,
+      "cai": 912
+    }
+  }
+]

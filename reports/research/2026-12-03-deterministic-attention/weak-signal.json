@@ -1,0 +1,47 @@
+{
+  "evidence": "synthetic_shadow",
+  "scenario": "One low-intensity visible resource disappears before notice; delivered speech forces activation.",
+  "input_resource": {
+    "position": [
+      1,
+      2
+    ],
+    "type": "wood",
+    "amount": 1
+  },
+  "output": [
+    {
+      "tick": 1,
+      "selective": true,
+      "visible": 0,
+      "promoted": [],
+      "retained_mandatory": [],
+      "would_activate": false,
+      "evicted": []
+    },
+    {
+      "tick": 2,
+      "selective": true,
+      "visible": 1,
+      "promoted": [],
+      "retained_mandatory": [],
+      "would_activate": false,
+      "evicted": []
+    },
+    {
+      "tick": 3,
+      "selective": true,
+      "visible": 0,
+      "promoted": [],
+      "retained_mandatory": [
+        {
+          "from": "bo",
+          "tick": 2,
+          "text": "原文🌱"
+        }
+      ],
+      "would_activate": true,
+      "evicted": []
+    }
+  ]
+}

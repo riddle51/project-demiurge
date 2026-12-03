@@ -1,0 +1,46 @@
+[
+  {
+    "trace": "P0-7/trace.json",
+    "seed": 7,
+    "sampled": 33,
+    "visible_entities_samples": 7,
+    "promoted": 1,
+    "mandatory": 30,
+    "would_cross": 30,
+    "cross_without_mandatory_or_danger": 0,
+    "ambiguous_capacity_samples": 0
+  },
+  {
+    "trace": "P1-7/trace.json",
+    "seed": 7,
+    "sampled": 33,
+    "visible_entities_samples": 7,
+    "promoted": 1,
+    "mandatory": 30,
+    "would_cross": 30,
+    "cross_without_mandatory_or_danger": 0,
+    "ambiguous_capacity_samples": 0
+  },
+  {
+    "trace": "P2-7/trace.json",
+    "seed": 7,
+    "sampled": 32,
+    "visible_entities_samples": 6,
+    "promoted": 1,
+    "mandatory": 29,
+    "would_cross": 29,
+    "cross_without_mandatory_or_danger": 0,
+    "ambiguous_capacity_samples": 0
+  },
+  {
+    "trace": "P3-7/trace.json",
+    "seed": 7,
+    "sampled": 33,
+    "visible_entities_samples": 7,
+    "promoted": 1,
+    "mandatory": 30,
+    "would_cross": 30,
+    "cross_without_mandatory_or_danger": 0,
+    "ambiguous_capacity_samples": 0
+  }
+]
