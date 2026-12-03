@@ -1,0 +1,100 @@
+{
+  "rows": 31,
+  "attempts": 31,
+  "http": {
+    "200": 31
+  },
+  "t0": {
+    "correct": 17,
+    "tokens": 20352
+  },
+  "matched": {
+    "O": {
+      "n": 5,
+      "t0": {
+        "correct": 5,
+        "tokens": 5568
+      },
+      "candidate": {
+        "correct": 4,
+        "tokens": 5889
+      },
+      "errors": [
+        {
+          "case": "far_read",
+          "proposal": {
+            "kind": "observe",
+            "item": "i000004"
+          },
+          "canonical": {
+            "kind": "inspect",
+            "item": "i000004"
+          },
+          "expected": {
+            "kind": "read",
+            "item": "i000004"
+          },
+          "kernel": {
+            "ok": true,
+            "reason": null
+          }
+        }
+      ],
+      "unexpected_effect": [],
+      "total_token_delta_pct": 5.77
+    },
+    "I": {
+      "n": 5,
+      "t0": {
+        "correct": 5,
+        "tokens": 5596
+      },
+      "candidate": {
+        "correct": 5,
+        "tokens": 6095
+      },
+      "errors": [],
+      "unexpected_effect": [],
+      "total_token_delta_pct": 8.92
+    },
+    "S": {
+      "n": 3,
+      "t0": {
+        "correct": 2,
+        "tokens": 3385
+      },
+      "candidate": {
+        "correct": 2,
+        "tokens": 3500
+      },
+      "errors": [
+        {
+          "case": "wrong_target",
+          "proposal": {
+            "kind": "social",
+            "item": "i000001",
+            "to": "bo"
+          },
+          "canonical": {
+            "kind": "give",
+            "item": "i000001",
+            "to": "bo"
+          },
+          "expected": {
+            "kind": "give",
+            "item": "i000001",
+            "to": "cai"
+          },
+          "kernel": {
+            "ok": true,
+            "reason": null
+          }
+        }
+      ],
+      "unexpected_effect": [
+        "wrong_target"
+      ],
+      "total_token_delta_pct": 3.4
+    }
+  }
+}

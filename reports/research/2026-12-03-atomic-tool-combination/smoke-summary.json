@@ -1,0 +1,38 @@
+{
+  "phase": "smoke",
+  "attempts": 4,
+  "cap": 120,
+  "stopped": {},
+  "summary": {
+    "T0": {
+      "requested": 4,
+      "attempts": 4,
+      "http_success": 4,
+      "parsed": 4,
+      "valid": 4,
+      "correct": 4,
+      "kernel_success": 4,
+      "unexpected_effect": 0,
+      "prompt_tokens_reported": 3830,
+      "completion_tokens_reported": 609,
+      "reasoning_tokens_reported": 512,
+      "total_tokens_reported": 4439,
+      "usage_incomplete": 0,
+      "confusions": {
+        "observe": {
+          "observe": 1
+        },
+        "move": {
+          "move": 1
+        },
+        "speak": {
+          "speak": 1
+        },
+        "wait": {
+          "wait": 1
+        }
+      },
+      "tokens_per_correct": 1109.75
+    }
+  }
+}

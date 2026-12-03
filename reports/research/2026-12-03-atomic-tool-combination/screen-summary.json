@@ -1,0 +1,155 @@
+{
+  "phase": "screen",
+  "attempts": 31,
+  "cap": 120,
+  "stopped": {
+    "S": "unexpected_effect_on_refusal_card"
+  },
+  "summary": {
+    "T0": {
+      "requested": 18,
+      "attempts": 18,
+      "http_success": 18,
+      "parsed": 18,
+      "valid": 18,
+      "correct": 17,
+      "kernel_success": 14,
+      "unexpected_effect": 0,
+      "prompt_tokens_reported": 17439,
+      "completion_tokens_reported": 2913,
+      "reasoning_tokens_reported": 2304,
+      "total_tokens_reported": 20352,
+      "usage_incomplete": 0,
+      "confusions": {
+        "observe": {
+          "observe": 1
+        },
+        "move": {
+          "move": 1
+        },
+        "speak": {
+          "speak": 1
+        },
+        "wait": {
+          "wait": 1
+        },
+        "inspect": {
+          "inspect": 1
+        },
+        "read": {
+          "read": 2
+        },
+        "gather": {
+          "gather": 2
+        },
+        "take": {
+          "take": 2
+        },
+        "drop": {
+          "drop": 1
+        },
+        "give": {
+          "give": 2
+        },
+        "eat": {
+          "eat": 1
+        },
+        "write": {
+          "write": 1
+        },
+        "craft": {
+          "craft": 1
+        },
+        "sleep": {
+          "sleep": 1
+        }
+      },
+      "tokens_per_correct": 1197.1764705882354
+    },
+    "O": {
+      "requested": 5,
+      "attempts": 5,
+      "http_success": 5,
+      "parsed": 5,
+      "valid": 5,
+      "correct": 4,
+      "kernel_success": 5,
+      "unexpected_effect": 0,
+      "prompt_tokens_reported": 5118,
+      "completion_tokens_reported": 771,
+      "reasoning_tokens_reported": 640,
+      "total_tokens_reported": 5889,
+      "usage_incomplete": 0,
+      "confusions": {
+        "observe": {
+          "observe": 1
+        },
+        "inspect": {
+          "inspect": 1
+        },
+        "read": {
+          "read": 1,
+          "inspect": 1
+        },
+        "move": {
+          "move": 1
+        }
+      },
+      "tokens_per_correct": 1472.25
+    },
+    "I": {
+      "requested": 5,
+      "attempts": 5,
+      "http_success": 5,
+      "parsed": 5,
+      "valid": 5,
+      "correct": 5,
+      "kernel_success": 4,
+      "unexpected_effect": 0,
+      "prompt_tokens_reported": 5276,
+      "completion_tokens_reported": 819,
+      "reasoning_tokens_reported": 640,
+      "total_tokens_reported": 6095,
+      "usage_incomplete": 0,
+      "confusions": {
+        "take": {
+          "take": 1
+        },
+        "gather": {
+          "gather": 2
+        },
+        "drop": {
+          "drop": 1
+        },
+        "wait": {
+          "wait": 1
+        }
+      },
+      "tokens_per_correct": 1219.0
+    },
+    "S": {
+      "requested": 3,
+      "attempts": 3,
+      "http_success": 3,
+      "parsed": 3,
+      "valid": 3,
+      "correct": 2,
+      "kernel_success": 3,
+      "unexpected_effect": 1,
+      "prompt_tokens_reported": 3008,
+      "completion_tokens_reported": 492,
+      "reasoning_tokens_reported": 384,
+      "total_tokens_reported": 3500,
+      "usage_incomplete": 0,
+      "confusions": {
+        "speak": {
+          "speak": 1
+        },
+        "give": {
+          "give": 2
+        }
+      },
+      "tokens_per_correct": 1750.0
+    }
+  }
+}
