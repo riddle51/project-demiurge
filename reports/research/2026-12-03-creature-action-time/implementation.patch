@@ -1,0 +1,1683 @@
+diff --git a/demiurge/action_feedback.py b/demiurge/action_feedback.py
+new file mode 100644
+index 0000000..a54fbeb
+--- /dev/null
++++ b/demiurge/action_feedback.py
+@@ -0,0 +1,112 @@
++"""Versioned, resident-local action feedback and research-only speech accounting."""
++
++from .world import distance
++
++PROTOCOLS = ("legacy", "syntax", "t0")
++
++
++def protocol_schema(schema, protocol):
++    if protocol == "legacy":
++        return schema
++    return {
++        **schema,
++        "contract_examples": {
++            "wait": {"kind": "wait"},
++            "move": {"kind": "move", "position": [1, 2]},
++            "craft": {"kind": "craft", "inputs": [{"item": "example_inventory_id", "qty": 1}],
++                      "steps": ["shape"]},
++            "scope": "Syntax examples only. Choose your own targets, materials and steps.",
++        },
++    }
++
++
++def action_feedback(action, result, observation, contact):
++    """Decorate a settled result using the actor's pre-action view."""
++    kind = action.get("kind") if isinstance(action, dict) else None
++    if kind == "speak" and result["ok"]:
++        return {**result, "status": "sent"}
++    if kind != "give" or result["ok"]:
++        return result
++
++    feedback = {**result, "transferred": False}
++    if result.get("reason") != "inaccessible":
++        return feedback
++    if not any(item["id"] == action["item"] for item in observation["inventory"]):
++        return feedback
++    target = next((other for other in observation["residents"] if other["id"] == action["to"]), None)
++    if target is None:
++        return feedback
++    observed_distance = distance(observation["self"]["position"], target["position"])
++    if observed_distance > contact:
++        feedback["reason"] = "outside_contact_at_observation"
++        feedback["distance"] = {"observed": observed_distance, "maximum": contact}
++    return feedback
++
++
++def speech_row(key, text, *, opened_before_trace=False):
++    tick, sender, recipient = key
++    return {
++        "sent_tick": tick, "from": sender, "to": recipient, "text": text,
++        "opened_before_trace": opened_before_trace, "queued_tick": None,
++        "delivered_tick": None, "acknowledged_tick": None, "ack_text": None, "undelivered": None,
++    }
++
++
++def speech_lifecycle(trace):
++    """Join native T0 speech events. ACK <sent tick> is an explicit diagnostic convention."""
++    if trace["scenario"].get("decision_protocol") != "t0":
++        raise ValueError("speech queue events require the t0 decision protocol")
++    messages = {}
++    start = trace["frames"][0]
++    resumed = start["tick"] > 0 and not start["events"]
++
++    for frame in trace["frames"]:
++        for event in frame["events"]:
++            kind = event["kind"]
++            tick = event["tick"]
++            if kind == "speech_sent":
++                sender, recipient = event["resident"], event["to"]
++                key = (tick, sender, recipient)
++                if key in messages:
++                    raise ValueError(f"duplicate speech send {key}")
++                messages[key] = speech_row(key, event["text"])
++                text = event["text"]
++                if text.startswith("ACK ") and text[4:].isascii() and text[4:].isdigit():
++                    prior = messages.get((int(text[4:]), recipient, sender))
++                    if (prior and prior["delivered_tick"] is not None
++                            and prior["acknowledged_tick"] is None):
++                        prior["acknowledged_tick"] = tick
++                        prior["ack_text"] = text
++            if kind not in {"speech_queued", "speech_delivered", "speech_undelivered"}:
++                continue
++            payload = event["message"]
++            key = (payload["tick"], payload["from"], event["resident"])
++            if (key not in messages and resumed and key[0] <= start["tick"]
++                    and kind != "speech_queued"):
++                # A checkpoint can hold pending speech from the same or an earlier tick.
++                messages[key] = speech_row(key, payload["text"], opened_before_trace=True)
++            row = messages.get(key)
++            if row is None or row["text"] != payload["text"]:
++                raise ValueError(f"speech event without its send {key}")
++            if row["undelivered"] is not None or row["delivered_tick"] is not None:
++                raise ValueError(f"speech event after terminal outcome {key}")
++            if kind == "speech_queued":
++                if row["queued_tick"] is not None:
++                    raise ValueError(f"duplicate speech queue {key}")
++                row["queued_tick"] = tick
++            elif kind == "speech_delivered":
++                if row["queued_tick"] is None and not row["opened_before_trace"]:
++                    raise ValueError(f"speech delivered before queue {key}")
++                row["delivered_tick"] = tick
++            else:
++                row["undelivered"] = {"tick": tick, "reason": event["reason"]}
++
++    rows = list(messages.values())
++    for row in rows:
++        row["status"] = (
++            "acknowledged" if row["acknowledged_tick"] is not None else
++            "delivered" if row["delivered_tick"] is not None else
++            "undelivered" if row["undelivered"] is not None else
++            "queued" if row["queued_tick"] is not None else "sent"
++        )
++    return rows
+diff --git a/demiurge/lai.py b/demiurge/lai.py
+new file mode 100644
+index 0000000..7b5a152
+--- /dev/null
++++ b/demiurge/lai.py
+@@ -0,0 +1,193 @@
++"""Opt-in decision hints derived only from the current local observation."""
++
++from dataclasses import dataclass
++
++from .actions import MAX_QTY, valid_position
++from .world import MATERIALS, distance
++
++
++@dataclass(frozen=True)
++class PublicActionRules:
++    contact: int
++    communication: int
++    base_capacity: int
++    durations: tuple[tuple[str, int], ...]
++
++    @classmethod
++    def from_scenario(cls, config):
++        return cls(config["contact"], config["communication"], config["base_capacity"],
++                   tuple(sorted(config["durations"].items())))
++
++
++def capability(item, kind):
++    if item.get("durability") == 0:
++        return None
++    return next((value for value in item.get("capabilities", ()) if value["kind"] == kind), None)
++
++
++def fits(items, rules):
++    bonus = max((feature["amount"] for item in items
++                 if (feature := capability(item, "carry_bonus"))), default=0)
++    return sum(item["units"] for item in items) <= rules.base_capacity + bonus
++
++
++def parameter_hints(observation, rules):
++    """B: display bindings and physical limits without judging action attempts."""
++    body = observation["self"]
++    x, y = body["position"]
++    adjacent = sorted(([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]))
++    tiles = {tuple(tile["position"]): tile["terrain"] for tile in observation["tiles"]}
++
++    items = sorted(observation["items"], key=lambda item: item["id"])
++    inventory = sorted(observation["inventory"], key=lambda item: item["id"])
++    residents = sorted(observation["residents"], key=lambda resident: resident["id"])
++    resources = sorted(observation["resources"], key=lambda node: (node["position"], node["type"]))
++
++    def in_range(entity, radius):
++        return distance(body["position"], entity["position"]) <= radius
++
++    return {
++        "free_capacity": body["capacity"] - body["load"],
++        "base_duration_ticks": dict(rules.durations),
++        "move_neighbors": [{"position": pos, "terrain": tiles.get(tuple(pos))}
++                           for pos in adjacent if valid_position(pos)],
++        "visible_items": [item["id"] for item in items],
++        "ground_in_contact": [item["id"] for item in items if in_range(item, rules.contact)],
++        "residents_in_contact": [other["id"] for other in residents if in_range(other, rules.contact)],
++        "residents_in_speaking_range": [other["id"] for other in residents
++                                        if in_range(other, rules.communication)],
++        "gather_targets": [
++            {"position": list(node["position"]), "resource": node["type"],
++             "in_contact": in_range(node, rules.contact)} for node in resources
++        ],
++        "held_quantities": {item["id"]: item["qty"] for item in inventory},
++        "craft_input_qty_limits": {item["id"]: min(item["qty"], MAX_QTY)
++                                   for item in inventory if item["type"] in MATERIALS},
++        "write_char_limits": {item["id"]: feature["chars"] for item in [*inventory, *items]
++                              if (feature := capability(item, "inscription"))},
++    }
++
++
++def local_status(blocked=None, unknown=None):
++    if blocked:
++        return {"state": "blocked", "reason": blocked}
++    if unknown:
++        return {"state": "unknown", "reason": unknown}
++    return {"state": "available"}
++
++
++def project_affordances(observation, public_action_rules, *, parameters=None):
++    """C: describe local constraints, preserving the full action protocol."""
++    rules = public_action_rules
++    params = parameter_hints(observation, rules) if parameters is None else parameters
++    inventory = sorted(observation["inventory"], key=lambda item: item["id"])
++    ground = sorted(observation["items"], key=lambda item: item["id"])
++    resources = {(tuple(node["position"]), node["type"]): node["amount"]
++                 for node in observation["resources"]}
++
++    actions = {}
++
++    def add(kind, args, blocked=None, unknown=None):
++        actions.setdefault(kind, []).append({"args": args, **local_status(blocked, unknown)})
++
++    for kind in ("observe", "sleep", "wait"):
++        add(kind, {})
++    add("craft", {}, blocked=None if params["craft_input_qty_limits"] else "no_held_material",
++        unknown="recipe_and_duration_unobserved")
++    for neighbor in params["move_neighbors"]:
++        add("move", {"position": neighbor["position"]},
++            blocked="water" if neighbor["terrain"] == "water" else None,
++            unknown="unobserved_tile" if neighbor["terrain"] is None else None)
++    for node in params["gather_targets"]:
++        position, material = node["position"], node["resource"]
++        blocked = next((reason for failed, reason in (
++            (not node["in_contact"], "outside_contact"),
++            (resources[tuple(position), material] == 0, "depleted"),
++            (params["free_capacity"] == 0, "self_capacity"),
++        ) if failed), None)
++        add("gather", {"position": position, "resource": material}, blocked=blocked)
++
++    for item in inventory:
++        binding = {"item": item["id"]}
++        remaining = [other for other in inventory if other["id"] != item["id"]]
++        blocked = None if fits(remaining, rules) else "self_capacity"
++        add("drop", binding, blocked=blocked)
++        add("give", binding, blocked=blocked)
++        add("eat", binding, blocked=None if item["type"] == "food" else "not_food")
++
++    for item in ground:
++        blocked = next((reason for failed, reason in (
++            (item["id"] not in params["ground_in_contact"], "outside_contact"),
++            (not fits([*inventory, item], rules), "self_capacity"),
++        ) if failed), None)
++        add("take", {"item": item["id"]}, blocked=blocked)
++
++    for item in [*inventory, *ground]:
++        binding = {"item": item["id"]}
++        add("inspect", binding)
++        blocked = next((reason for failed, reason in (
++            ("position" in item and item["id"] not in params["ground_in_contact"], "outside_contact"),
++            (item["id"] not in params["write_char_limits"], "no_active_inscription"),
++        ) if failed), None)
++        add("read", binding, blocked=blocked)
++        add("write", binding, blocked=blocked)
++
++    for other in sorted(observation["residents"], key=lambda resident: resident["id"]):
++        binding = {"to": other["id"]}
++        add("speak", binding, blocked=None if other["id"] in params["residents_in_speaking_range"]
++            else "outside_speaking_range")
++        add("give", binding, blocked=None if other["id"] in params["residents_in_contact"]
++            else "outside_contact", unknown="receiver_capacity_unobserved")
++
++    return actions
++
++
++def render_row(row):
++    binding = [row["args"], row["state"]]
++    if "reason" in row:
++        binding.append(row["reason"])
++    return binding
++
++
++def object_view(actions):
++    """D render-only control: group the same C rows by their target."""
++    targets = {}
++    for action, rows in actions.items():
++        for row in rows:
++            args = row["args"]
++            target = (("item", args["item"]) if "item" in args else
++                      ("resident", args["to"]) if "to" in args else
++                      ("position", *args["position"]) if "position" in args else ("open",))
++            targets.setdefault(target, []).append([action, *render_row(row)])
++    return [{"target": list(target), "actions": targets[target]} for target in sorted(targets)]
++
++
++PARAMETER_GUIDE = (
++    "Local references and snapshot limits. Null terrain is unobserved. Craft inputs use "
++    "an array of distinct {item,qty} objects, at most max_input_quantity units total. "
++    "Base durations apply to ordinary actions and refusals; accepted craft duration comes from its rule. "
++    "Use the full action schema, including attempts absent from the hints."
++)
++STATUS_GUIDE = (
++    "Available means this binding can be attempted. Blocked means a visible constraint applies. "
++    "Unknown means the outcome depends on unobserved facts or adjudication. "
++    "A row is [arguments,status,optional reason]. The object view prefixes the action name. "
++    "For give combine an item and a recipient row. The Kernel settles all attempts against current state."
++)
++
++
++def decision_schema(schema, observation, rules, arm):
++    if arm == "A":
++        return schema
++    if arm not in ("B", "C", "D"):
++        raise ValueError("invalid Resident interface")
++    params = parameter_hints(observation, rules)
++    hints = {"parameters": params, "parameter_guide": PARAMETER_GUIDE}
++    if arm in ("C", "D"):
++        actions = project_affordances(observation, rules, parameters=params)
++        hints["status_guide"] = STATUS_GUIDE
++        if arm == "C":
++            hints["affordances"] = {kind: [render_row(row) for row in rows] for kind, rows in actions.items()}
++        else:
++            hints["by_object"] = object_view(actions)
++    return {**schema, "local_interface": hints}
+diff --git a/demiurge/runtime.py b/demiurge/runtime.py
+index 0ebbbff..8158cad 100644
+--- a/demiurge/runtime.py
++++ b/demiurge/runtime.py
+@@ -4,8 +4,10 @@ from copy import deepcopy
+ from dataclasses import asdict, dataclass, field
+ import json
+ 
++from .action_feedback import PROTOCOLS, action_feedback, protocol_schema
+ from .actions import tool_schema, valid_action
+ from .kernel import Kernel
++from .lai import PublicActionRules, decision_schema
+ from .providers import FixtureDemiurgeProvider, ProviderFailure, ScriptedResidentProvider
+ from .world import canonical, state_hash
+ 
+@@ -72,7 +74,15 @@ class Simulation:
+         }
+         self.kernel.rule_source = self.modes["demiurge"]
+         self.at_tick_boundary = True
+-        self.schema = tool_schema()
++        self.decision_protocol = config.get("decision_protocol", "legacy")
++        if self.decision_protocol not in PROTOCOLS:
++            raise ValueError("decision_protocol must be legacy, syntax or t0")
++        self.schema = protocol_schema(tool_schema(), self.decision_protocol)
++        self.resident_interface = config.get("resident_interface", "A")
++        if self.resident_interface not in ("A", "B", "C"):
++            raise ValueError("resident_interface must be A, B or C")
++        self.public_action_rules = (PublicActionRules.from_scenario(self.kernel.config)
++                                    if self.resident_interface != "A" else None)
+         self.budget = self.kernel.config["context"]
+         self.validate_budget()
+         self.agents = {
+@@ -110,10 +120,10 @@ class Simulation:
+             context["messages"] = messages
+         return byte_size({"context": context, "tool_schema": self.schema})
+ 
+-    def fits_epoch(self, agent, messages, reserve=0):
++    def fits_epoch(self, agent, messages, reserve=0, *, advisory_bytes=0):
+         hard = self.budget["input_limit"]
+         compact_source = {"dream": agent.dream, "messages": messages}
+-        return (self.budget_used(agent, messages) + reserve <= hard
++        return (self.budget_used(agent, messages) + reserve + advisory_bytes <= hard
+                 and byte_size(compact_source) + reserve + self.budget["dream_limit"] <= hard)
+ 
+     def compact(self, resident, forced):
+@@ -154,6 +164,10 @@ class Simulation:
+         if agent.compact_failures:
+             return {"kind": "sleep"}, True
+ 
++        # The view-specific overlay travels only with this request. Its bytes count
++        # against the decision limit, while the epoch and Dream use the original context.
++        schema = decision_schema(self.schema, view, self.public_action_rules, self.resident_interface)
++        advisory_bytes = byte_size(schema) - byte_size(self.schema) if schema is not self.schema else 0
+         observation = {"kind": "observation", "data": view}
+         reserve = max(self.budget["decision_reserve"], byte_size(view) + 96)
+         current = self.budget_used(agent)
+@@ -161,7 +175,7 @@ class Simulation:
+         period = self.budget.get("dream_every_decisions")
+         cycle_due = period and sum(msg["kind"] == "observation" for msg in agent.messages) >= period
+         if (cycle_due or (agent.messages and current >= self.budget["soft_limit"])
+-                or not self.fits_epoch(agent, candidate, reserve)):
++                or not self.fits_epoch(agent, candidate, reserve, advisory_bytes=advisory_bytes)):
+             if not agent.messages:
+                 self.pause(resident, "fresh_observation_exceeds_budget")
+                 return None
+@@ -171,7 +185,7 @@ class Simulation:
+         count = 0
+         for message in incoming:
+             candidate = [*agent.messages, *incoming[:count + 1], observation]
+-            if not self.fits_epoch(agent, candidate, reserve):
++            if not self.fits_epoch(agent, candidate, reserve, advisory_bytes=advisory_bytes):
+                 break
+             count += 1
+         if count < len(agent.deferred):
+@@ -193,10 +207,10 @@ class Simulation:
+         del agent.inbox[:deliveries]
+         agent.messages.append(observation)
+         kernel.event("perceived", resident=resident, epoch=agent.epoch, observation=view,
+-                     budget_bytes=self.budget_used(agent))
++                     budget_bytes=self.budget_used(agent) + advisory_bytes)
+         try:
+             action = self.journal.invoke(kernel.world.tick, resident, "decide",
+-                                         [agent.context(), self.schema], self.provider.decide)
++                                         [agent.context(), schema], self.provider.decide)
+         except ProviderFailure as exc:
+             kernel.event("provider_failure", resident=resident, operation="decide", reason=exc.code)
+             return {}, False
+@@ -230,8 +244,12 @@ class Simulation:
+         plans = {resident.id: self.plan(resident.id, observations[resident.id]) for resident in ready}
+         for resident, action, forced, result in kernel.settle_ready(plans, observations):
+             retrying = bool(self.agents[resident].compact_failures)
++            if self.decision_protocol == "t0":
++                result = action_feedback(action, result, observations[resident], kernel.config["contact"])
+             self.record_interaction(resident, action, result, forced, include=not retrying)
+ 
++        if self.decision_protocol == "t0":
++            self.retire_pending_speech()
+         for resident, message in kernel.messages:
+             receiver = self.agents[resident]
+             if receiver.paused or len(receiver.inbox) >= self.budget.get("inbox_limit", 128):
+@@ -239,6 +257,8 @@ class Simulation:
+                 kernel.event("speech_undelivered", resident=resident, reason=reason, message=message)
+             else:
+                 receiver.inbox.append(deepcopy(message))
++                if self.decision_protocol == "t0":
++                    kernel.event("speech_queued", resident=resident, message=message)
+         kernel.verify()
+         for agent in self.agents.values():
+             if not self.fits_epoch(agent, agent.messages):
+@@ -247,6 +267,19 @@ class Simulation:
+         self.at_tick_boundary = True
+         return events
+ 
++    def retire_pending_speech(self):
++        """Close queued messages when their recipient can no longer wake."""
++        for resident, agent in self.agents.items():
++            if not agent.inbox:
++                continue
++            alive = self.kernel.world.residents[resident].alive
++            if alive and not agent.paused:
++                continue
++            reason = "resident_paused" if alive else "resident_dead"
++            for message in agent.inbox:
++                self.kernel.event("speech_undelivered", resident=resident, reason=reason, message=message)
++            agent.inbox.clear()
++
+     def snapshot(self):
+         return {"world": self.kernel.world.snapshot(),
+                 "runtime": {resident: asdict(agent) for resident, agent in self.agents.items()}}
+diff --git a/tests/test_action_feedback.py b/tests/test_action_feedback.py
+new file mode 100644
+index 0000000..d876ccb
+--- /dev/null
++++ b/tests/test_action_feedback.py
+@@ -0,0 +1,173 @@
++from copy import deepcopy
++import json
++from pathlib import Path
++from tempfile import TemporaryDirectory
++import unittest
++
++from demiurge.action_feedback import action_feedback, speech_lifecycle
++from demiurge.actions import tool_schema
++from demiurge.checkpoint import load_checkpoint, save_checkpoint
++from demiurge.experiment import frame_for, replay, run_experiment
++from demiurge.runtime import Simulation
++from demiurge.text_adapter import configured_providers
++from demiurge.world import canonical
++from tools.action_time_fixtures import HandoffScript, handoff_scene, offline_case
++
++
++def frame_events(trace):
++    return [event for frame in trace["frames"] for event in frame["events"]]
++
++
++class ActionFeedbackTests(unittest.TestCase):
++    def test_give_counterfactual_uses_only_observed_range(self):
++        scene = handoff_scene("t0")
++        kernel = Simulation(scene, 7).kernel
++        kernel.begin_tick()
++        ada, bo = [kernel.world.residents[key] for key in ("ada", "bo")]
++        item = kernel.inventory("ada")[0]
++        seen = kernel.observation(ada)
++        action = {"kind": "give", "item": item.id, "to": bo.id}
++
++        def settle_after_move(position):
++            fresh = deepcopy(kernel)
++            fresh.world.residents["bo"].position = position
++            result = fresh.settle(fresh.world.residents["ada"], action, seen)
++            feedback = action_feedback(action, result, seen, scene["contact"])
++            return feedback, fresh.world.items[item.id].holder
++
++        expected = {"ok": False, "reason": "outside_contact_at_observation",
++                    "distance": {"observed": 2, "maximum": 1}, "transferred": False}
++        self.assertEqual(settle_after_move((3, 1)), (expected, "ada"))
++        self.assertEqual(settle_after_move((7, 1)), (expected, "ada"))
++        success, holder = settle_after_move((2, 1))
++        self.assertTrue(success["ok"])
++        self.assertEqual(holder, "bo")
++        for view, attempted in [
++            ({**seen, "residents": []}, action),
++            ({**seen, "residents": [{"id": "bo", "position": (2, 1)}]}, action),
++            (seen, {**action, "item": "absent"}),
++        ]:
++            feedback = action_feedback(attempted, {"ok": False, "reason": "inaccessible"}, view, 1)
++            self.assertEqual(feedback, {"ok": False, "reason": "inaccessible", "transferred": False})
++        self.assertEqual(
++            action_feedback(action, {"ok": False, "reason": "capacity"}, seen, 1),
++            {"ok": False, "reason": "capacity", "transferred": False},
++        )
++
++    def test_native_t0_keeps_settlement_and_records_lifecycle(self):
++        legacy, first = offline_case("legacy", 7)
++        syntax, second = offline_case("syntax", 7)
++        t0, last = offline_case("t0", 7)
++        self.assertEqual(first["world_hash"], second["world_hash"])
++        self.assertEqual(first["world_hash"], last["world_hash"])
++        for control in (legacy, syntax):
++            self.assertEqual(
++                [event for event in frame_events(control) if event["kind"] == "action"],
++                [event for event in frame_events(t0) if event["kind"] == "action"],
++            )
++        self.assertEqual(first["initial_give_feedback"], {"ok": False, "reason": "inaccessible"})
++        self.assertEqual(first["initial_give_feedback"], second["initial_give_feedback"])
++        self.assertEqual(last["initial_give_feedback"]["reason"], "outside_contact_at_observation")
++        self.assertEqual(
++            [(row["sent_tick"], row["queued_tick"], row["delivered_tick"], row["acknowledged_tick"])
++             for row in last["speech"]],
++            [(2, 2, 6, None), (3, 3, 6, None), (5, 5, 6, 6), (6, 6, 7, None)],
++        )
++        self.assertEqual(last["speech"][2]["status"], "acknowledged")
++        recorded = deepcopy(t0)
++        queued = next(event for event in frame_events(recorded) if event["kind"] == "speech_queued")
++        queued["message"]["text"] = "tampered"
++        with self.assertRaisesRegex(ValueError, "frame data differs"):
++            replay(recorded)
++
++    def test_pending_speech_survives_checkpoint_and_inbox_overflow_stays_distinct(self):
++        scene = handoff_scene("t0")
++        scene["context"]["inbox_limit"] = 1
++        trace, summary = offline_case("t0", 7, 5)
++        self.assertEqual([row["status"] for row in summary["speech"]], ["queued", "queued", "queued"])
++        run = Simulation(scene, 7, resident_provider=HandoffScript())
++        for _ in range(trace["ticks"]):
++            run.step()
++        self.assertEqual(len(run.agents["bo"].inbox), 1)
++        self.assertTrue(any(event["kind"] == "speech_undelivered" and event["reason"] == "inbox_full"
++                            for event in run.kernel.events))
++        with TemporaryDirectory() as folder:
++            path = Path(folder) / "t0.json"
++            save_checkpoint(run, path)
++            resumed = load_checkpoint(path, resident_provider=HandoffScript())
++            self.assertEqual(resumed.step(), run.step())
++            self.assertEqual(canonical(resumed.snapshot()), canonical(run.snapshot()))
++            self.assertEqual(sum(event["kind"] == "speech_delivered" for event in resumed.kernel.events), 1)
++
++    def test_lifecycle_reads_checkpoint_boundary_send(self):
++        run = Simulation(handoff_scene("t0"), 7, resident_provider=HandoffScript())
++        for _ in range(5):
++            run.step()
++        with TemporaryDirectory() as folder:
++            path = Path(folder) / "t0.json"
++            save_checkpoint(run, path)
++            resumed = load_checkpoint(path, resident_provider=HandoffScript())
++            start = frame_for(resumed, [])
++            finish = frame_for(resumed, resumed.step())
++        lifecycle = speech_lifecycle({"scenario": handoff_scene("t0"), "frames": [start, finish]})
++        sent = next(row for row in lifecycle if row["sent_tick"] == 5)
++        self.assertTrue(sent["opened_before_trace"])
++        self.assertIsNone(sent["queued_tick"])
++        self.assertEqual((sent["delivered_tick"], sent["acknowledged_tick"]), (6, 6))
++
++    def test_sender_request_never_gains_private_delivery_state(self):
++        scene = handoff_scene("t0")
++        scene["residents"][1]["position"] = [2, 1]
++
++        class Sender(HandoffScript):
++            def decide(self, context, schema):
++                view = context["messages"][-1]["data"]
++                if (view["self"]["id"], view["tick"]) == ("ada", 1):
++                    return {"kind": "speak", "to": "bo", "text": "private lifecycle probe"}
++                return {"kind": "wait"}
++
++        checks = []
++        for paused in (False, True):
++            run = Simulation(scene, 7, resident_provider=Sender())
++            run.agents["bo"].paused = paused
++            for _ in range(3):
++                events = run.step()
++                if run.kernel.world.tick == 2:
++                    self.assertEqual(any(e["kind"] == "speech_delivered" for e in events), not paused)
++            sender = run.agents["ada"]
++            self.assertIn({"kind": "feedback", "data": {"action": "speak",
++                                                       "result": {"ok": True, "to": "bo", "status": "sent"}}},
++                          sender.messages)
++            checks.append((sender.context(), [row["request_hash"] for row in run.journal.entries
++                                              if row["resident"] == "ada"]))
++        self.assertEqual(*checks)
++
++    def test_dead_recipient_closes_pending_without_delivery(self):
++        scene = handoff_scene("t0")
++        scene["body"]["starvation"] = 6
++        trace, _ = run_experiment(scene, 7, 6, resident_provider=HandoffScript())
++        speech = speech_lifecycle(trace)
++        self.assertEqual(len(speech), 3)
++        self.assertTrue(all(row["queued_tick"] is not None and row["status"] == "undelivered"
++                            and row["undelivered"] == {"tick": 6, "reason": "resident_dead"}
++                            for row in speech))
++
++    def test_existing_configured_provider_receives_t0_syntax(self):
++        captured = []
++
++        def transport(url, headers, body, timeout):
++            payload = json.loads(body)
++            captured.append(json.loads(payload["messages"][-1]["content"]))
++            response = json.dumps({"kind": "wait"})
++            return json.dumps({"choices": [{"message": {"content": response}}]}).encode()
++
++        scene = handoff_scene("t0")
++        spec = {"resident": {"endpoint": "https://test.invalid", "model": "fixture"}}
++        trace, snapshot = run_experiment(scene, 7, 1, **configured_providers(spec, scene, transport=transport))
++        self.assertEqual(replay(trace), snapshot)
++        self.assertEqual(len(captured), 3)
++        for call in captured:
++            schema = call["tool_schema"]
++            self.assertEqual(schema["actions"], tool_schema()["actions"])
++            self.assertEqual(schema["contract_examples"]["craft"]["inputs"],
++                             [{"item": "example_inventory_id", "qty": 1}])
+diff --git a/tests/test_action_time_trace.py b/tests/test_action_time_trace.py
+new file mode 100644
+index 0000000..905ef01
+--- /dev/null
++++ b/tests/test_action_time_trace.py
+@@ -0,0 +1,61 @@
++from copy import deepcopy
++import unittest
++
++from tools.action_time_trace import analyze, usage_index
++
++
++def synthetic():
++    action = {"kind": "move", "position": [1, 0]}
++    refusal = {"ok": False, "reason": "unreachable"}
++    view = {"self": {"position": [0, 0], "hunger": 1}, "tiles": [],
++            "inventory": [], "resources": [], "residents": [], "items": []}
++    frames, calls, logs = [], [], []
++    for tick in [1, 5]:
++        frames.append({"events": [
++            {"kind": "perceived", "tick": tick, "resident": "ada", "observation": deepcopy(view)},
++            {"kind": "action", "tick": tick, "resident": "ada", "action": action, "result": refusal,
++             "ready_at": tick + 1, "forced": False},
++        ]})
++        calls.append({"operation": "decide", "tick": tick, "resident": "ada", "value": action})
++        logs.append({"role": "day", "tick": tick, "actor": "ada",
++                     "input": {"recent_feedback": [{"action": "move", "result": refusal}]},
++                     "usage": {"prompt_tokens": 21, "completion_tokens": 5}})
++    return {"frames": frames, "calls": calls, "version": 1, "seed": 7, "ticks": 5, "modes": {}}, logs
++
++
++class ActionTimeTraceTests(unittest.TestCase):
++    def test_feedback_verified_exact_retry_and_usage(self):
++        trace, logs = synthetic()
++        out = analyze(trace, logs)
++        self.assertEqual(out["repetition"]["move"],
++                         {"same_kind": 1, "exact": 1, "same_direction_or_target": 1, "strict": 1, "eligible_transitions": 1})
++        self.assertEqual(out["target_transitions"][0]["ticks_after_prior_ready"], 3)
++        self.assertEqual(out["matched_token_sums"]["day_prompt_tokens"], 42)
++        self.assertEqual(out["per_call_usage"][1]["tokens"]["completion_tokens"], 5)
++
++    def test_change_message_and_uncertain_feedback_are_excluded(self):
++        trace, logs = synthetic()
++        events = trace["frames"][1]["events"]
++        events[0]["observation"]["resources"] = [{"type": "food", "amount": 1}]
++        events.insert(0, {"kind": "speech_delivered", "tick": 5, "resident": "ada"})
++        logs[1].pop("input")
++        out = analyze(trace, logs)
++        row = out["target_transitions"][0]
++        self.assertTrue(row["exact_action"])
++        self.assertFalse(row["strict_candidate"])
++        self.assertEqual(row["visible_changes"], ["resources"])
++        self.assertEqual(row["opportunities"], {"speech_delivered": 1})
++        self.assertEqual(row["feedback_evidence"], "unknown")
++
++    def test_missing_or_ambiguous_per_call_tokens_are_not_joined(self):
++        _, logs = synthetic()
++        logs += [logs[0], {"role": "day", "tick": 4, "prompt_tokens": 83},
++                 {"role": "dream", "tick": 4, "phase": "ada", "prompt_tokens": 12}]
++        index = usage_index(logs)
++        self.assertNotIn(("day", 1, "ada"), index)
++        self.assertNotIn(("day", 4, None), index)
++        self.assertEqual(index["dream", 4, "ada"][0], {"prompt_tokens": 12})
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_r2_lai.py b/tests/test_r2_lai.py
+new file mode 100644
+index 0000000..f1f0d3d
+--- /dev/null
++++ b/tests/test_r2_lai.py
+@@ -0,0 +1,272 @@
++from copy import deepcopy
++import json
++import unittest
++
++from demiurge.actions import valid_action, tool_schema
++from demiurge.experiment import replay, run_experiment
++from demiurge.lai import PublicActionRules, decision_schema, project_affordances
++from demiurge.runtime import Simulation
++from demiurge.text_adapter import configured_providers
++from demiurge.world import canonical, load_scenario
++from tools.r2_lai import classify_failure, summarize
++
++
++def gold_scene():
++    scene = load_scenario()
++    scene.update(map=["g" * 8] * 5,
++                 residents=[{"id": "ada", "position": [1, 1]},
++                            {"id": "bo", "position": [2, 1]},
++                            {"id": "cai", "position": [6, 3]}],
++                 initial_note={"position": [1, 1], "chars": 40}, resources=[])
++    return scene
++
++
++def action_row(actions, kind, args):
++    return next(row for row in actions[kind] if row["args"] == args)
++
++
++class LocalAffordanceTests(unittest.TestCase):
++    def test_hidden_world_changes_do_not_change_request(self):
++        scene = gold_scene()
++        without_same_terrain = deepcopy(scene)
++        without_same_terrain["map"][4] = "ggggggwg"
++        with_hidden_resource = deepcopy(scene)
++        with_hidden_resource["resources"] = [
++            {"position": [7, 3], "type": "wood", "initial": 2, "jitter": 0, "max": 2,
++             "regen_every": 0, "regen_amount": 0}
++        ]
++        cases = {"distant terrain": Simulation(without_same_terrain, 7),
++                 "distant resource": Simulation(with_hidden_resource, 7),
++                 "distant resident body": Simulation(scene, 7),
++                 "receiver private load": Simulation(scene, 7),
++                 "receiver private writing": Simulation(scene, 7),
++                 "other resident private context": Simulation(scene, 7),
++                 "unpublicized rule registry": Simulation(scene, 7)}
++        base = Simulation(scene, 7)
++        for run in [base, *cases.values()]:
++            private = run.kernel.new_item("field_note", "Private note", 1, 1, holder="bo",
++                                          capabilities=({"kind": "inscription", "chars": 40},))
++            private.text = {"author": "bo", "tick": 0, "text": "private original"}
++        cases["distant resident body"].kernel.world.residents["cai"].hunger = 20
++        cases["receiver private load"].kernel.new_material("wood", 9, "bo")
++        private_run = cases["receiver private writing"]
++        private_run.kernel.inventory("bo")[-1].text["text"] = "private alternate"
++        cases["other resident private context"].agents["bo"].dream = "Private dream."
++        fixed = Simulation({**scene, "rule_mode": "fixed"}, 7)
++        cases["unpublicized rule registry"].kernel.world.rules.update(fixed.kernel.world.rules)
++
++        for run in [base, *cases.values()]:
++            run.kernel.verify()
++            run.kernel.begin_tick()
++
++        def observe(run):
++            return run.kernel.observation(run.kernel.world.residents["ada"])
++
++        view = observe(base)
++        rules = PublicActionRules.from_scenario(scene)
++        expected = [canonical(decision_schema(tool_schema(), view, rules, arm)) for arm in "BCD"]
++        for label, run in cases.items():
++            with self.subTest(label=label):
++                self.assertNotEqual(base.snapshot(), run.snapshot())
++                other = observe(run)
++                self.assertEqual(canonical(view), canonical(other))
++                self.assertEqual(expected, [
++                    canonical(decision_schema(tool_schema(), other, rules, arm)) for arm in "BCD"
++                ])
++
++        reversed_view = {**view, **{field: list(reversed(view[field]))
++                                   for field in ("inventory", "items", "tiles", "resources", "residents")}}
++        self.assertEqual(expected, [
++            canonical(decision_schema(tool_schema(), reversed_view, rules, arm)) for arm in "BCD"
++        ])
++        for arm in ("B", "C"):
++            request_hashes = []
++            for run in [base, *cases.values()]:
++                run.resident_interface = arm
++                run.public_action_rules = rules
++                run.plan("ada", observe(run))
++                request_hashes.append(run.journal.entries[-1]["request_hash"])
++                run.agents["ada"].messages.clear()
++            self.assertEqual(len(set(request_hashes)), 1)
++        action = {"kind": "give", "item": view["inventory"][0]["id"], "to": "bo"}
++        self.assertEqual(action_row(project_affordances(view, rules), "give", {"to": "bo"})["state"], "unknown")
++        self.assertTrue(base.kernel.settle(base.kernel.world.residents["ada"], action, view)["ok"])
++        loaded = cases["receiver private load"].kernel
++        self.assertEqual(loaded.settle(loaded.world.residents["ada"], action, view)["reason"], "capacity")
++
++    def test_open_actions_use_kernel(self):
++        scene = gold_scene()
++        rules = PublicActionRules.from_scenario(scene)
++        submissions = [
++            (lambda view: {"kind": "inspect", "item": view["items"][0]["id"]}, True, None),
++            (lambda view: {"kind": "move", "position": [1, 2]}, True, None),
++            (lambda view: {"kind": "move", "position": [5, 4]}, False, "unreachable"),
++            (lambda view: {"kind": "wait"}, True, None),
++            (lambda view: {"kind": "sleep"}, True, None),
++            (lambda view: {"kind": "speak", "to": "bo", "text": "An optional test."}, True, None),
++            (lambda view: {"kind": "craft", "inputs": [{"item": item["id"], "qty": item["qty"]}
++                                                       for item in view["inventory"] if item["type"] != "food"],
++                           "steps": ["shape", "bind"]}, True, None),
++            (lambda view: {"kind": "craft", "inputs": [{"item": view["inventory"][0]["id"], "qty": 1}],
++                           "steps": ["cut"]}, False, "provider_rejected"),
++        ]
++        for case, (make_action, ok, reason) in enumerate(submissions):
++            with self.subTest(reason=reason, case=case):
++                run = Simulation({**scene, "resident_interface": "C"}, 7)
++                kernel = run.kernel
++                kernel.new_material("stone", 1, "ada")
++                kernel.new_material("wood", 2, "ada")
++                kernel.begin_tick()
++                ada = kernel.world.residents["ada"]
++                view = kernel.observation(ada)
++                if make_action(view)["kind"] == "move":
++                    # A sparse observation models a missing cell. Native visibility >= 1
++                    # covers every in-map adjacent tile.
++                    view["tiles"] = [tile for tile in view["tiles"] if tile["position"] != (1, 2)]
++                action = make_action(view)
++                self.assertTrue(valid_action(action))
++                actions = project_affordances(view, rules)
++                if action["kind"] == "craft":
++                    self.assertFalse(kernel.world.rules)
++                    self.assertEqual(action_row(actions, "craft", {})["state"], "unknown")
++                if action["kind"] == "move" and ok:
++                    self.assertEqual(action_row(actions, "move", {"position": [1, 2]})["state"], "unknown")
++                result = kernel.settle(ada, action, view)
++                self.assertEqual((result["ok"], result.get("reason")), (ok, reason))
++                if action["kind"] == "craft":
++                    self.assertTrue(any(event["kind"] == "adjudication_requested" for event in kernel.events))
++                    self.assertEqual(bool(kernel.world.rules), ok)
++                kernel.verify()
++
++    def test_physical_blockers_and_dereferencing(self):
++        scene = gold_scene()
++        scene["residents"][1]["position"] = [3, 1]
++        scene["resources"] = [
++            {"position": [3, 1], "type": "wood", "initial": 2, "jitter": 0, "max": 2,
++             "regen_every": 0, "regen_amount": 0}
++        ]
++        run = Simulation(scene, 7)
++        kernel = run.kernel
++        carrier = kernel.new_item("carrier", "Carrier", 1, 1, holder="ada", durability=2,
++                                  capabilities=({"kind": "carry_bonus", "amount": 5},))
++        kernel.new_material("wood", 11, "ada")
++        kernel.verify()
++        view = kernel.observation(kernel.world.residents["ada"])
++        actions = project_affordances(view, PublicActionRules.from_scenario(scene))
++        self.assertEqual(action_row(actions, "gather", {"position": [3, 1], "resource": "wood"})["reason"],
++                         "outside_contact")
++        self.assertEqual(action_row(actions, "give", {"to": "bo"})["reason"], "outside_contact")
++        self.assertEqual(action_row(actions, "speak", {"to": "bo"})["state"], "available")
++        self.assertEqual(action_row(actions, "drop", {"item": carrier.id})["reason"], "self_capacity")
++        self.assertEqual(action_row(actions, "give", {"item": carrier.id})["reason"], "self_capacity")
++
++    def test_native_trace_replay_and_dream_keep_protocol(self):
++        checks = []
++        for arm in "ABC":
++            config = gold_scene()
++            config["resident_interface"] = arm
++            config["context"].update(input_limit=25000, soft_limit=18000, dream_every_decisions=3)
++            trace, snapshot = run_experiment(config, 7, 20)
++            seen = {"decide": 0, "compact": 0}
++
++            def check(entry, arguments):
++                operation = entry["operation"]
++                if operation == "decide":
++                    context, schema = arguments
++                    self.assertEqual(schema["actions"], tool_schema()["actions"])
++                    self.assertEqual(context["messages"][-1]["kind"], "observation")
++                    self.assertEqual("local_interface" in schema, arm != "A")
++                    seen[operation] += 1
++                if operation == "compact":
++                    self.assertTrue(all("local_interface" not in message for message in arguments[0]["messages"]))
++                    seen[operation] += 1
++
++            self.assertEqual(replay(trace, on_request=check), snapshot)
++            self.assertGreater(seen["decide"], 0)
++            self.assertGreater(seen["compact"], 3)
++            checks.append(snapshot)
++        self.assertEqual(checks[0], checks[1])
++        self.assertEqual(checks[0], checks[2])
++
++    def test_native_adapter_receives_hints_without_enforcing_them(self):
++        calls = []
++
++        def transport(url, headers, body, timeout):
++            payload = json.loads(body)
++            data = json.loads(payload["messages"][-1]["content"])
++            calls.append((payload["model"], data))
++            action = {"kind": "move", "position": [7, 4]} if payload["model"] == "decision" else {
++                "dream": "A local continuity note."
++            }
++            return json.dumps({"choices": [{"message": {"content": json.dumps(action)}}]}).encode()
++
++        config = gold_scene()
++        config["resident_interface"] = "C"
++        config["context"].update(input_limit=25000, soft_limit=18000, dream_every_decisions=2)
++        spec = {part: {"endpoint": "https://test.invalid", "model": model}
++                for part, model in (("resident", "decision"), ("dream", "dream"))}
++        trace, snapshot = run_experiment(config, 7, 10, **configured_providers(spec, config, transport=transport))
++        self.assertEqual(replay(trace), snapshot)
++        self.assertTrue(any(event["kind"] == "action_refused" and event["reason"] == "unreachable"
++                            for frame in trace["frames"] for event in frame["events"]))
++        self.assertEqual({model for model, data in calls}, {"decision", "dream"})
++        for model, data in calls:
++            if model == "decision":
++                self.assertEqual(data["tool_schema"]["actions"], tool_schema()["actions"])
++                self.assertIn("local_interface", data["tool_schema"])
++            else:
++                self.assertEqual(data.keys(), {"previous_dream", "epoch_messages", "budget_bytes"})
++
++    def test_contention_is_classified_from_settlement_evidence(self):
++        scene = gold_scene()
++        kernel = Simulation(scene, 7).kernel
++        kernel.begin_tick()
++        ada, bo = [kernel.world.residents[actor] for actor in ("ada", "bo")]
++        first, second = [kernel.observation(actor) for actor in (ada, bo)]
++        action = {"kind": "take", "item": first["items"][0]["id"]}
++        self.assertTrue(kernel.settle(ada, action, first)["ok"])
++        result = kernel.settle(bo, action, second)
++        rules = PublicActionRules.from_scenario(scene)
++        self.assertEqual(result["reason"], "inaccessible")
++        self.assertEqual(classify_failure(action, result, second, rules, earlier=kernel.events),
++                         "environment_change")
++        self.assertEqual(classify_failure(action, result, second, rules), "execution")
++
++    def test_zero_decisions_and_provider_provenance(self):
++        config = gold_scene()
++        config["resident_interface"] = "C"
++        config["context"].update(input_limit=3500, soft_limit=3000)
++        trace, snapshot = run_experiment(config, 7, 1)
++        report = summarize(trace, snapshot)
++        self.assertIsNone(report["first_decision_hash"])
++        self.assertEqual(report["counts"]["runtime_paused"], 3)
++
++        rules = PublicActionRules.from_scenario(config)
++        kernel = Simulation(config, 7).kernel
++        view = kernel.observation(kernel.world.residents["ada"])
++        result = {"ok": False, "reason": "invalid_json"}
++        self.assertEqual(classify_failure({"kind": "craft"}, result, view, rules, adjudication=True),
++                         "runtime_provider")
++        give = {"kind": "give", "item": "absent", "to": "bo"}
++        earlier = [{"kind": "moved", "resident": "bo", "position": [3, 1]}]
++        self.assertEqual(classify_failure(give, {"ok": False, "reason": "inaccessible"}, view, rules,
++                                          earlier=earlier), "execution")
++
++    def test_d_is_the_same_rows_grouped_by_object(self):
++        scene = gold_scene()
++        run = Simulation(scene, 7)
++        view = run.kernel.observation(run.kernel.world.residents["ada"])
++        rules = PublicActionRules.from_scenario(scene)
++        c = decision_schema(tool_schema(), view, rules, "C")["local_interface"]
++        d = decision_schema(tool_schema(), view, rules, "D")["local_interface"]
++        self.assertEqual(c["parameters"], d["parameters"])
++        original = [canonical([action, *row])
++                    for action, rows in c["affordances"].items() for row in rows]
++        grouped = [canonical(row) for obj in d["by_object"] for row in obj["actions"]]
++        self.assertCountEqual(original, grouped)
++        with self.assertRaises(ValueError):
++            Simulation({**scene, "resident_interface": "D"}, 7)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/action_time_fixtures.py b/tools/action_time_fixtures.py
+new file mode 100644
+index 0000000..bb05b30
+--- /dev/null
++++ b/tools/action_time_fixtures.py
+@@ -0,0 +1,120 @@
++"""Build or run the fixed T0 diagnostic without a service dependency."""
++
++import argparse
++import gzip
++import json
++from pathlib import Path
++
++from demiurge.action_feedback import PROTOCOLS, speech_lifecycle
++from demiurge.experiment import replay, run_experiment
++from demiurge.runtime import byte_size
++from demiurge.world import canonical, load_scenario, state_hash
++
++SEEDS = (7, 23, 42)
++HORIZON = 12
++
++
++def handoff_scene(protocol):
++    scene = load_scenario()
++    scene.update(
++        name="T0 give and speech feedback diagnostic",
++        decision_protocol=protocol,
++        map=["gggggggg"] * 5,
++        residents=[{"id": "ada", "position": [1, 1]}, {"id": "bo", "position": [3, 1]},
++                   {"id": "cai", "position": [2, 1]}],
++        initial_note={"position": [1, 1], "chars": 64},
++        resources=[],
++    )
++    scene["context"].update(input_limit=24576, soft_limit=18500)
++    return scene
++
++
++class HandoffScript:
++    mode = "t0_offline_script"
++    checkpoint_id = "t0-offline-handoff-v1"
++
++    def decide(self, context, schema):
++        view = context["messages"][-1]["data"]
++        actor, tick = view["self"]["id"], view["tick"]
++        if (actor, tick) == ("bo", 1):
++            return {"kind": "sleep"}
++        if (actor, tick) == ("ada", 1):
++            return {"kind": "take", "item": view["items"][0]["id"]}
++        if actor == "ada" and tick in (2, 4):
++            item = next(item["id"] for item in view["inventory"] if item["type"] == "field_note")
++            return {"kind": "give", "item": item, "to": "bo"}
++        if (actor, tick) == ("ada", 3):
++            return {"kind": "move", "position": [2, 1]}
++        if actor == "cai" and tick in (2, 3):
++            return {"kind": "speak", "to": "bo", "text": "duplicate speech"}
++        if (actor, tick) == ("ada", 5):
++            return {"kind": "speak", "to": "bo", "text": "The field note is yours."}
++        if (actor, tick) == ("bo", 6):
++            heard = [row["data"] for row in context["messages"] if row["kind"] == "heard"]
++            if any(message["from"] == "ada" and message["tick"] == 5 for message in heard):
++                return {"kind": "speak", "to": "ada", "text": "ACK 5"}
++        if (actor, tick) == ("bo", 7):
++            item = next(item["id"] for item in view["inventory"] if item["type"] == "field_note")
++            return {"kind": "read", "item": item}
++        return {"kind": "wait"}
++
++    def compact(self, context, budget):
++        return "I rested."
++
++
++def offline_case(protocol, seed, ticks=HORIZON):
++    trace, snapshot = run_experiment(handoff_scene(protocol), seed, ticks, resident_provider=HandoffScript())
++    request_bytes = 0
++    feedback = None
++
++    def measure(entry, args):
++        nonlocal request_bytes, feedback
++        if entry["operation"] == "decide":
++            request_bytes += byte_size(args)
++        if (entry["operation"], entry["resident"], entry["tick"]) == ("decide", "ada", 3):
++            feedback = next(message["data"]["result"] for message in reversed(args[0]["messages"])
++                            if message["kind"] == "feedback" and message["data"]["action"] == "give")
++
++    if replay(trace, on_request=measure) != snapshot:
++        raise ValueError("offline replay differs")
++    return trace, {
++        "evidence": "offline_script",
++        "seed": seed, "protocol": protocol, "ticks": ticks,
++        "world_hash": trace["final_world_hash"], "state_hash": trace["final_state_hash"],
++        "trace_hash": state_hash(trace), "decision_request_bytes": request_bytes,
++        "initial_give_feedback": feedback,
++        "speech": speech_lifecycle(trace) if protocol == "t0" else None,
++    }
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--export-scenarios", type=Path)
++    parser.add_argument("--offline", type=Path)
++    options = parser.parse_args()
++    if not (options.export_scenarios or options.offline):
++        parser.error("choose --export-scenarios, --offline, or both")
++    if options.export_scenarios:
++        options.export_scenarios.mkdir(parents=True, exist_ok=True)
++        for protocol in PROTOCOLS:
++            path = options.export_scenarios / f"feedback-{protocol}.json"
++            path.write_text(json.dumps(handoff_scene(protocol), indent=2) + "\n")
++    if options.offline:
++        traces = options.offline / "t0-traces"
++        traces.mkdir(parents=True, exist_ok=True)
++        rows = []
++        for seed in SEEDS:
++            peers = set()
++            for protocol in PROTOCOLS:
++                trace, summary = offline_case(protocol, seed)
++                peers.add(summary["world_hash"])
++                location = f"{seed}-{protocol}.json.gz"
++                (traces / location).write_bytes(gzip.compress(canonical(trace).encode("ascii"), mtime=0))
++                rows.append({**summary, "trace": f"t0-traces/{location}"})
++            if len(peers) != 1:
++                raise ValueError(f"T0 changed settled world under the fixed script, seed {seed}")
++        (options.offline / "t0-offline.json").write_text(json.dumps(rows, indent=2) + "\n")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tools/action_time_trace.py b/tools/action_time_trace.py
+new file mode 100644
+index 0000000..a277396
+--- /dev/null
++++ b/tools/action_time_trace.py
+@@ -0,0 +1,257 @@
++"""Analyze archived live action decisions without loading any provider."""
++
++import argparse
++from collections import Counter, defaultdict
++from hashlib import sha256
++import json
++from pathlib import Path
++
++
++TARGET_ACTIONS = {"move", "gather"}
++PAIRED = "online-world-a-example-vs-d"
++
++
++def stable(value):
++    return json.dumps(value, sort_keys=True, separators=(",", ":"))
++
++
++def read_rows(path):
++    with path.open() as handle:
++        return [json.loads(line) for line in handle if line.strip()]
++
++
++def usage_index(rows):
++    index = defaultdict(list)
++    for row in rows:
++        role = row.get("role", "day")
++        actor = row.get("actor")
++        if actor is None and role == "dream":
++            actor = row.get("phase")
++        if actor is None or role not in {"day", "dream"}:
++            continue
++        usage = row.get("usage") or row
++        tokens = {key: value for key in ("prompt_tokens", "completion_tokens", "total_tokens")
++                  if type(value := usage.get(key)) is int and value >= 0}
++        if type(reasoning := row.get("reasoning")) is int and reasoning >= 0:
++            tokens["reasoning_tokens"] = reasoning
++        index[role, row["tick"], actor].append((tokens, row))
++    return {key: matches[0] for key, matches in index.items() if len(matches) == 1}
++
++
++def visible_changes(before, after):
++    if before is None or after is None:
++        return None
++    changes = [key for key in ("tiles", "items", "inventory", "resources", "residents")
++               if sorted(map(stable, before.get(key, []))) != sorted(map(stable, after.get(key, [])))]
++    changes.extend("self." + key for key in ("position", "load", "capacity", "alive")
++                   if before["self"].get(key) != after["self"].get(key))
++    return changes
++
++
++def result_visibility(previous, current_input):
++    if not isinstance(current_input, dict) or "recent_feedback" not in current_input:
++        return "unknown"
++    previous_result = previous["result"]
++    feedback = current_input["recent_feedback"]
++    if not feedback or previous_result is None:
++        return "absent"
++    latest = feedback[-1]
++    if latest.get("action") == previous["action"]["kind"] and latest.get("result") == previous_result:
++        return "latest_feedback_matches"
++    return "absent"
++
++
++def opportunities_between(events, actor, start, end):
++    counts = Counter()
++    for event in events:
++        if (event.get("resident") == actor and start < event["tick"] <= end
++                and event["kind"] in {"speech_delivered", "feedback_delivered", "dream", "sleep_recovered"}):
++            counts[event["kind"]] += 1
++    return dict(counts)
++
++
++STATE_CHANGES = {"moved", "gathered", "transferred", "ate", "written", "rule_registered",
++                 "craft_completed", "sleep_recovered", "starved"}
++SOCIAL_CHANGES = {"speech_sent", "speech_delivered", "speech_undelivered", "written", "read", "transferred"}
++
++
++def binding_for(action, view):
++    position = action.get("position")
++    if (not isinstance(position, (tuple, list)) or len(position) != 2
++            or any(type(coordinate) is not int for coordinate in position)):
++        return None
++    if action.get("kind") == "gather" and "resource" in action:
++        return (*position, action["resource"])
++    if action.get("kind") == "move" and view is not None:
++        origin = view["self"]["position"]
++        delta = tuple(target - start for target, start in zip(position, origin, strict=True))
++        if sum(abs(coordinate) for coordinate in delta) == 1:
++            return delta
++    return None
++
++
++def analyze(trace, request_rows):
++    events = [event for frame in trace["frames"] for event in frame["events"]]
++    indexed = {(e["kind"], e["tick"], e["resident"]): e for e in events if "resident" in e}
++    calls = usage_index(request_rows)
++    day_counts = Counter()
++    timing_counts = Counter()
++    token_coverage = Counter()
++    tokens_sum = Counter()
++    records = []
++    call_usage = []
++    transitions = []
++    previous = {}
++    streaks = {}
++    run_lengths = {kind: Counter() for kind in TARGET_ACTIONS}
++
++    def close_streak(actor):
++        streak = streaks.pop(actor, None)
++        if streak is not None:
++            run_lengths[streak[0]][streak[2]] += 1
++
++    for event in events:
++        if event["kind"] == "action" and event["action"]["kind"] == "sleep":
++            timing_counts["sleep"] += 1
++            if event["forced"]:
++                timing_counts["forced_sleep"] += 1
++            wake = indexed.get(("sleep_recovered", event["ready_at"], event["resident"]))
++            if wake:
++                timing_counts["wake"] += 1
++                if event["forced"]:
++                    timing_counts["forced_wake"] += 1
++        if event["kind"] == "dream":
++            timing_counts["dream"] += 1
++            if event["forced"]:
++                timing_counts["forced_dream"] += 1
++            if not event["ok"]:
++                timing_counts["failed_dream"] += 1
++
++    for call in trace["calls"]:
++        op, tick, actor = call["operation"], call["tick"], call["resident"]
++        if op not in {"decide", "compact"}:
++            continue
++        role = "day" if op == "decide" else "dream"
++        tokens, request = calls.get((role, tick, actor), ({}, {}))
++        token_coverage[role + "_native_calls"] += 1
++        if tokens:
++            token_coverage[role + "_token_matched"] += 1
++        for key, value in tokens.items():
++            tokens_sum[role + "_" + key] += value
++        call_usage.append({"role": role, "tick": tick, "actor": actor, "tokens": tokens or None})
++        if op != "decide":
++            continue
++        action_event = indexed.get(("action", tick, actor), {})
++        action = action_event.get("action") or call.get("value") or {}
++        kind = action.get("kind", "invalid")
++        result = action_event.get("result")
++        view = indexed.get(("perceived", tick, actor), {}).get("observation")
++        current = {"tick": tick, "actor": actor, "action": action, "result": result,
++                   "ready_at": action_event.get("ready_at"), "tokens": tokens or None,
++                   "observation": view}
++        day_counts[kind] += 1
++        binding = binding_for(action, view)
++        prior_streak = streaks.get(actor)
++        if binding is None or prior_streak is None or (kind, binding) != prior_streak[:2]:
++            close_streak(actor)
++            if binding is not None:
++                streaks[actor] = (kind, binding, 1)
++        else:
++            streaks[actor] = (kind, binding, prior_streak[2] + 1)
++        if kind in TARGET_ACTIONS:
++            records.append({key: value for key, value in current.items() if key != "observation"})
++        prior = previous.get(actor)
++        if prior is not None and kind in TARGET_ACTIONS:
++            elapsed = tick - prior["tick"]
++            changes = visible_changes(prior["observation"], view)
++            opportunities = opportunities_between(events, actor, prior["tick"], tick)
++            same_kind = prior["action"].get("kind") == kind
++            exact = same_kind and prior["action"] == action
++            same_binding = (same_kind and binding is not None
++                            and binding_for(prior["action"], prior["observation"]) == binding)
++            prior_visibility = result_visibility(prior, request.get("input"))
++            vital_changes = ([key for key in ("hunger", "fatigue")
++                             if prior["observation"]["self"].get(key) != view["self"].get(key)]
++                             if changes is not None else None)
++            strict = (exact and prior_visibility == "latest_feedback_matches" and changes == []
++                      and not any(opportunities.get(key) for key in ("speech_delivered", "dream", "sleep_recovered")))
++            transitions.append({"tick": tick, "prior_tick": prior["tick"], "actor": actor, "kind": kind,
++                                "prior_kind": prior["action"].get("kind"), "same_kind": same_kind,
++                                "exact_action": exact, "same_direction_or_target": same_binding,
++                                "binding": binding, "strict_candidate": strict,
++                                "visible_changes": changes, "vital_changes": vital_changes,
++                                "opportunities": opportunities, "feedback_evidence": prior_visibility,
++                                "elapsed_ticks": elapsed, "ticks_after_prior_ready":
++                                tick - prior["ready_at"] if prior["ready_at"] is not None else None,
++                                "prior_result_ok": (prior["result"] or {}).get("ok"),
++                                "result_ok": (result or {}).get("ok"), "tokens": tokens or None})
++        previous[actor] = current
++
++    for actor in sorted(streaks):
++        close_streak(actor)
++    state_events = Counter(e["kind"] for e in events if e["kind"] in STATE_CHANGES)
++    social_events = Counter(e["kind"] for e in events if e["kind"] in SOCIAL_CHANGES)
++    wakes_by_resident = Counter(row["actor"] for row in call_usage if row["role"] == "day")
++    return {
++        "version": trace["version"], "modes": trace["modes"], "seed": trace["seed"],
++        "ticks": trace["ticks"], "action_counts": dict(day_counts), "timing_counts": dict(timing_counts),
++        "token_coverage": dict(token_coverage), "matched_token_sums": dict(tokens_sum),
++        "delivered_speech": social_events["speech_delivered"],
++        "wake_decisions_by_resident": dict(wakes_by_resident), "state_change_event_counts": dict(state_events),
++        "state_change_events_per_tick": sum(state_events.values()) / trace["ticks"] if trace["ticks"] else None,
++        "social_event_counts": dict(social_events),
++        "direction_or_target_run_histogram": {
++            kind: dict(sorted(run_lengths[kind].items())) for kind in sorted(TARGET_ACTIONS)
++        },
++        "per_call_usage": call_usage, "target_actions": records, "target_transitions": transitions,
++        "repetition": {kind: {label: sum(row[key] for row in transitions if row["kind"] == kind)
++                              for label, key in (("same_kind", "same_kind"), ("exact", "exact_action"),
++                                                 ("same_direction_or_target", "same_direction_or_target"),
++                                                 ("strict", "strict_candidate"))} | {
++                                   "eligible_transitions": sum(row["kind"] == kind for row in transitions)}
++                       for kind in sorted(TARGET_ACTIONS)},
++    }
++
++
++def archives(root):
++    paired = root / "demiurge-lai-probes" / PAIRED
++    for seed in (7, 23, 42):
++        for arm in ("A+Syntax", "D"):
++            yield "paired_lai", arm, paired / f"{arm}-{seed}", "requests.jsonl"
++
++    for name in ("anchored4-seed23", "anchored4-seed42", "retry4-seed42"):
++        yield "four_resident_receipt", name, root / "demiurge-scaling" / name, "api.jsonl"
++    for name in ("seed42b", "seed42-memory-resume"):
++        yield "two_resident_memory_overlap", name, root / "demiurge-128-low" / name, "api.jsonl"
++    name = "online-world-final"
++    yield "pair_choice_interface", name, root / "demiurge-pair-experiment" / name, "api.jsonl"
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    source = parser.add_mutually_exclusive_group(required=True)
++    source.add_argument("--archive-root", type=Path)
++    source.add_argument("--run-root", type=Path, help="fresh paired Qwen runs with trace.json and requests.jsonl")
++    args = parser.parse_args()
++    root = args.archive_root or args.run_root
++    if args.archive_root:
++        records = archives(root)
++    else:
++        records = (("fresh_pair", path.parent.name.rsplit("-", 1)[0], path.parent, "requests.jsonl")
++                   for path in sorted(root.glob("*/trace.json")))
++    runs = []
++    for group, arm, path, log in records:
++        trace_path = path / "trace.json"
++        log_path = path / log
++        trace_bytes = trace_path.read_bytes()
++        runs.append({"group": group, "arm": arm, "archive": str(path.relative_to(root)),
++                     "trace_sha256": sha256(trace_bytes).hexdigest(),
++                     "request_log_sha256": sha256(log_path.read_bytes()).hexdigest(),
++                     **analyze(json.loads(trace_bytes), read_rows(log_path))})
++    if not runs:
++        parser.error("no completed trace was found")
++    print(json.dumps({"version": 1, "runs": runs}, indent=2, ensure_ascii=False))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tools/r2_lai.py b/tools/r2_lai.py
+new file mode 100644
+index 0000000..2833bba
+--- /dev/null
++++ b/tools/r2_lai.py
+@@ -0,0 +1,318 @@
++"""Run the paired R2-LAI offline experiment and summarize native traces."""
++
++import argparse
++from collections import Counter
++from copy import deepcopy
++import csv
++import gzip
++import json
++from pathlib import Path
++
++from demiurge.actions import valid_action
++from demiurge.experiment import replay, run_experiment
++from demiurge.lai import PublicActionRules, decision_schema, parameter_hints, project_affordances
++from demiurge.providers import ProviderFailure, ScriptedResidentProvider
++from demiurge.runtime import Simulation, byte_size
++from demiurge.world import canonical, distance, load_scenario, state_hash
++
++ROOT = Path(__file__).resolve().parent.parent
++MATRIX = ROOT / "reports/r2-lai/experiment-matrix.json"
++MARKER = "LAI-PINE"
++TRANSPORT_FAILURES = ProviderFailure.CODES - {"invalid_action", "invalid_json", "invalid_proposal"}
++
++
++def config_for(case, arm, matrix):
++    spec = matrix["cases"][case]
++    config = load_scenario(ROOT / spec["base"])
++    config.update(deepcopy(spec["scene_overrides"]))
++    config["context"].update(spec["context_overrides"])
++    if arm != "A":
++        config["resident_interface"] = arm
++    return config
++
++
++class DiagnosticResident(ScriptedResidentProvider):
++    """Fixed policy used solely to compare admissibility and serialization."""
++
++    def decide(self, context, tool_schema):
++        view = context["messages"][-1]["data"]
++        actor = view["self"]["id"]
++        tick = view["tick"]
++        if (actor, tick) in {("ada", 7), ("ada", 28), ("bo", 9), ("bo", 29), ("cai", 8), ("cai", 30)}:
++            return {"kind": "sleep"}
++        if (actor, tick) in {("bo", 24), ("cai", 24)}:
++            return {"kind": "gather", "position": [2, 1], "resource": "food"}
++        if (actor, tick) == ("ada", 1):
++            return {"kind": "write", "item": view["items"][0]["id"], "text": MARKER}
++        if (actor, tick) == ("cai", 1):
++            return {"kind": "inspect", "item": view["items"][0]["id"]}
++        if (actor, tick) == ("bo", 2):
++            return {"kind": "take", "item": view["items"][0]["id"]}
++        if (actor, tick) == ("bo", 3):
++            return {"kind": "give", "item": next(item["id"] for item in view["inventory"]
++                                                  if item["type"] == "field_note"), "to": "cai"}
++        if (actor, tick) == ("cai", 4):
++            return {"kind": "read", "item": next(item["id"] for item in view["inventory"]
++                                                   if item["type"] == "field_note")}
++        if (actor, tick) == ("cai", 5):
++            return {"kind": "move", "position": [2, 1]}
++        if (actor, tick) == ("cai", 6):
++            read = next(event for event in self.feedback(context) if event["action"] == "read")
++            return {"kind": "speak", "to": "ada", "text": read["result"]["inscription"]["text"]}
++        if (actor, tick) in {("ada", 5), ("ada", 13)}:
++            return {"kind": "gather", "position": [1, 2], "resource": "wood" if tick == 5 else "stone"}
++        if (actor, tick) == ("ada", 12):
++            wood = next(item["id"] for item in view["inventory"] if item["type"] == "wood")
++            return {"kind": "craft", "inputs": [{"item": wood, "qty": 1}], "steps": ["cut"]}
++        if (actor, tick) in {("ada", 15), ("ada", 47)}:
++            materials = {"stone": 1, "wood": 2}
++            inputs = [{"item": item["id"], "qty": materials[item["type"]]}
++                      for item in view["inventory"] if item["type"] in materials]
++            return {"kind": "craft", "inputs": inputs, "steps": ["shape", "bind"]}
++        if (actor, tick) in {("ada", 43), ("ada", 45)}:
++            return {"kind": "gather", "position": [1, 2], "resource": "wood" if tick == 43 else "stone"}
++        if tick == 22:
++            food = next(item["id"] for item in view["inventory"] if item["type"] == "food")
++            return {"kind": "eat", "item": food}
++        return {"kind": "wait"}
++
++
++def visible_blockers(action, view, rules):
++    if not valid_action(action) or view is None:
++        return []
++    hints = project_affordances(view, rules)
++    return [row["reason"] for row in hints.get(action["kind"], [])
++            if row["state"] == "blocked" and all(action[key] == value for key, value in row["args"].items())]
++
++
++def changed_since_observation(action, reason, view, rules, earlier):
++    if view is None or visible_blockers(action, view, rules):
++        return False
++    if reason == "depleted":
++        return any(event["kind"] == "gathered" and event["resource"] == action["resource"]
++                   and tuple(event["position"]) == tuple(action["position"]) and event["remaining"] == 0
++                   for event in earlier)
++    if reason != "inaccessible":
++        return False
++    actor = view["self"]["id"]
++    position = view["self"]["position"]
++    kind = action["kind"]
++    target = action.get("to")
++    radius = rules.communication if kind == "speak" else rules.contact
++    if kind == "give" and not any(item["id"] == action["item"] for item in view["inventory"]):
++        return False
++    if target and any(other["id"] == target and distance(position, other["position"]) <= radius
++                      for other in view["residents"]):
++        if any(event["kind"] == "moved" and event["resident"] == target
++               and distance(position, event["position"]) > radius for event in earlier):
++            return True
++    item_id = action.get("item")
++    if kind not in {"take", "inspect", "read", "write"} or not any(
++        item["id"] == item_id for item in view["items"]
++    ):
++        return False
++    return any(event["kind"] == "transferred" and event["item"] == item_id
++               and event.get("holder") not in (None, actor) for event in earlier)
++
++
++def classify_failure(action, result, view, rules, *, provider_error=None, adjudication=False, earlier=()):
++    """Classify observable failure evidence. Latent causes require an annotation."""
++    reason = result["reason"]
++    if provider_error in TRANSPORT_FAILURES or reason in TRANSPORT_FAILURES:
++        return "runtime_provider"
++    if adjudication and reason in ProviderFailure.CODES:
++        return "runtime_provider"
++    if provider_error in {"invalid_action", "invalid_json"} or reason == "invalid_action":
++        return "format"
++    if reason in {"not_ready", "stale_observation"}:
++        return "runtime_provider"
++    if changed_since_observation(action, reason, view, rules, earlier):
++        return "environment_change"
++    if reason in {"invalid_material_inputs", "not_food"}:
++        return "parameter"
++    if adjudication and reason in {"invalid_proposal", "invalid_schema", "recipe_mismatch", "invalid_duration",
++                                   "invalid_output", "invalid_material_balance", "invalid_durability",
++                                   "invalid_capability", "rule_conflict"}:
++        return "runtime_provider"
++    if action["kind"] == "craft" and reason in {"provider_rejected", "fixed_registry", "unsupported_recipe"}:
++        return "exploration"
++    if action["kind"] == "write" and view is not None and reason == "unwritable":
++        text_limit = parameter_hints(view, rules)["write_char_limits"].get(action["item"])
++        if text_limit is not None and len(action["text"]) > text_limit:
++            return "parameter"
++    if reason in {"capacity", "depleted", "unreachable", "inaccessible", "unreadable", "unwritable"}:
++        return "execution"
++    return "unclassified"
++
++
++def summarize(trace, snapshot):
++    rules = PublicActionRules.from_scenario(trace["scenario"])
++    counts = Counter(dict.fromkeys(("decide_calls", "compact_calls", "adjudicate_calls", "provider_failures",
++                                    "format_failures", "parameter_failures", "known_precondition_violations",
++                                    "consecutive_repeated_failures", "runtime_paused", "forced_sleep",
++                                    "failed_decide_calls", "failed_compact_calls", "failed_adjudicate_calls"), 0))
++    surface_bytes = Counter()
++    request_bytes = Counter()
++    actions = Counter()
++    failures = []
++    prior_failures = {}
++    request_hashes = {}
++
++    def on_request(entry, args):
++        op = entry["operation"]
++        counts[op + "_calls"] += 1
++        request_bytes[op] += byte_size(args)
++        if "error" in entry:
++            counts["failed_" + op + "_calls"] += 1
++            if op != "decide" or entry["error"] not in {"invalid_action", "invalid_json"}:
++                counts["provider_failures"] += 1
++        if op == "decide":
++            view = args[0]["messages"][-1]["data"]
++            request_hashes[entry["tick"], entry["resident"]] = entry["request_hash"]
++            for arm in "ABCD":
++                base = {key: value for key, value in args[1].items() if key != "local_interface"}
++                surface_bytes[arm] += byte_size(decision_schema(base, view, rules, arm))
++
++    if replay(trace, on_request=on_request) != snapshot:
++        raise ValueError("replayed snapshot mismatch")
++    decide_errors = {(row["tick"], row["resident"]): row.get("error") for row in trace["calls"]
++                     if row["operation"] == "decide"}
++    for frame in trace["frames"]:
++        views = {}
++        earlier = []
++        for event in frame["events"]:
++            kind = event["kind"]
++            if kind == "perceived":
++                views[event["resident"]] = event["observation"]
++                counts["peak_context_and_schema_bytes"] = max(counts["peak_context_and_schema_bytes"],
++                                                               event["budget_bytes"])
++            elif kind == "action":
++                resident = event["resident"]
++                counts["forced_sleep"] += event["forced"] and event["action"]["kind"] == "sleep"
++                action, result = event["action"], event["result"]
++                view = views.get(resident)
++                counts["settled"] += 1
++                actions[action["kind"]] += 1
++                if result["ok"]:
++                    counts["successful"] += 1
++                    prior_failures.pop(resident, None)
++                else:
++                    blockers = visible_blockers(action, view, rules)
++                    counts["known_precondition_violations"] += bool(blockers)
++                    error = decide_errors.get((event["tick"], resident))
++                    adjudicated = any(item["kind"] == "adjudication_requested" and item["resident"] == resident
++                                      for item in earlier)
++                    category = classify_failure(action, result, view, rules, provider_error=error,
++                                                adjudication=adjudicated, earlier=earlier)
++                    if category in {"format", "parameter"}:
++                        counts[category + "_failures"] += 1
++                    fingerprint = canonical(action), result["reason"]
++                    counts["consecutive_repeated_failures"] += prior_failures.get(resident) == fingerprint
++                    prior_failures[resident] = fingerprint
++                    failures.append({"tick": event["tick"], "resident": resident, "action": action,
++                                     "kernel_reason": result["reason"], "provider_error": error,
++                                     "category": category, "known_blockers": blockers})
++            elif kind == "gathered":
++                counts["gathered_units"] += event["quantity"]
++            elif kind == "dream" and event["ok"]:
++                counts["dreams"] += 1
++            elif kind in {"speech_delivered", "written", "read", "transferred", "craft_started",
++                          "moved", "adjudication_requested", "rule_reused", "runtime_paused"}:
++                counts[kind] += 1
++            earlier.append(event)
++    return {
++        "counts": dict(counts), "action_counts": dict(actions), "failures": failures,
++        "decision_request_bytes": request_bytes["decide"], "dream_request_bytes": request_bytes["compact"],
++        "schema_render_bytes_on_same_observations": dict(surface_bytes),
++        "first_decision_hash": next(iter(request_hashes.values()), None),
++        "surviving": sum(body["alive"] for body in snapshot["world"]["residents"].values()),
++        "world_hash": trace["final_world_hash"], "state_hash": trace["final_state_hash"],
++        "trace_hash": state_hash(trace),
++    }
++
++
++def diagnostic_claims(trace, summary):
++    events = [event for frame in trace["frames"] for event in frame["events"]]
++    written = next(event for event in events if event["kind"] == "written" and event["resident"] == "ada")
++    note = written["item"]
++    took, received = [event for event in events if event["kind"] == "transferred" and event["item"] == note]
++    read = next(event for event in events if event["kind"] == "read" and event["resident"] == "cai")
++    heard = next(event for event in events if event["kind"] == "speech_delivered" and event["resident"] == "ada")
++    assert (took["holder"], received["holder"], read["item"], read["inscription"]["text"],
++            heard["message"]["from"], heard["message"]["text"]) == ("bo", "cai", note, MARKER, "cai", MARKER)
++    assert written["tick"] < took["tick"] < received["tick"] < read["tick"] < heard["tick"]
++    assert summary["surviving"] == 3
++    assert summary["counts"]["dreams"] >= 6
++    assert summary["counts"]["craft_started"] == 2
++    assert summary["counts"]["rule_reused"] == 1
++    assert summary["counts"]["runtime_paused"] == 0
++    assert {(row["action"]["kind"], row["category"]) for row in summary["failures"]} >= {
++        ("craft", "exploration"), ("gather", "environment_change"),
++    }
++    return {"write": written["tick"], "take": took["tick"], "give": received["tick"],
++            "read": read["tick"], "confirmation_delivered": heard["tick"]}
++
++
++def budget_probe():
++    results = []
++    for arm in "ABC":
++        config = load_scenario()
++        if arm != "A":
++            config["resident_interface"] = arm
++        run = Simulation(config, 7)
++        for _ in range(5):
++            run.kernel.new_material("wood", 1, "ada")
++        run.kernel.verify()
++        run.kernel.begin_tick()
++        view = run.kernel.observation(run.kernel.world.residents["ada"])
++        result = run.plan("ada", view)
++        trace, snapshot = run_experiment(config, 7, 80)
++        summary = summarize(trace, snapshot)
++        results.append({"arm": arm, "default_input_limit": config["context"]["input_limit"],
++                        "unmodified_valley": summary["counts"],
++                        "crowded_inventory_first_decision": result,
++                        "crowded_inventory_pause_reason": next(
++                            (event["reason"] for event in run.kernel.events if event["kind"] == "runtime_paused"),
++                            None)})
++    return results
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--out", type=Path, required=True)
++    options = parser.parse_args()
++    matrix = json.loads(MATRIX.read_text())
++    (options.out / "offline").mkdir(parents=True, exist_ok=True)
++    rows = []
++    for case, spec in matrix["cases"].items():
++        for seed in matrix["seeds"]:
++            for arm in matrix["runtime_arms"]:
++                config = config_for(case, arm, matrix)
++                providers = {"resident_provider": DiagnosticResident()} if case == "diagnostic" else {}
++                trace, snapshot = run_experiment(config, seed, spec["ticks"], **providers)
++                summary = summarize(trace, snapshot)
++                if case == "diagnostic":
++                    summary["milestones"] = diagnostic_claims(trace, summary)
++                trace_name = f"offline/{case}-{seed}-{arm}.trace.json.gz"
++                (options.out / trace_name).write_bytes(gzip.compress(canonical(trace).encode("ascii"), mtime=0))
++                rows.append({"case": case, "seed": seed, "arm": arm, "ticks": spec["ticks"],
++                             "trace": trace_name, **summary})
++    for case in matrix["cases"]:
++        for seed in matrix["seeds"]:
++            paired = [row for row in rows if row["case"] == case and row["seed"] == seed]
++            if len({row["state_hash"] for row in paired}) != 1:
++                raise ValueError(f"fixed policy diverged for {case} seed {seed}")
++    (options.out / "offline.json").write_text(json.dumps(rows, indent=2) + "\n")
++    (options.out / "budget-probe.json").write_text(json.dumps(budget_probe(), indent=2) + "\n")
++    count_fields = sorted({key for row in rows for key in row["counts"]})
++    fields = ["case", "seed", "arm", "ticks", "surviving", "decision_request_bytes", "dream_request_bytes",
++              *count_fields, "world_hash", "state_hash", "trace_hash"]
++    with (options.out / "metrics.csv").open("w", newline="") as handle:
++        writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
++        writer.writeheader()
++        for row in rows:
++            writer.writerow({**row, **{key: row["counts"].get(key, 0) for key in count_fields}})
++
++
++if __name__ == "__main__":
++    main()

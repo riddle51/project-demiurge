@@ -1,0 +1,7 @@
+seed,arm,ticks,stop,decisions,day_requests,dream_requests,http_200,retries,response_parse_failures,prompt_tokens,completion_tokens,reasoning_tokens,moves_proposed,gathers_proposed,moves_settled,gathers_settled,repeat_move_pairs_all,repeat_gather_pairs_all,repeat_pairs_two_successes,repeat_pair_upper_pct,repeat_pair_token_upper,repeat_pairs_after_screen,routine_stock_drift_candidates,wakes_after_sleep,forced_dreams,voluntary_sleeps,state_events_per_tick,delivered_speech,alive
+23,A+Syntax,60,horizon,50,50,22,72,0,0,47977,25640,24790,1,12,1,5,0,9,4,8.0,4287,0,2,22,22,0,0.4667,0,3
+7,A+Syntax,60,horizon,50,50,22,72,1,0,48720,24446,23435,3,13,3,5,0,6,3,6.0,3257,0,1,22,22,0,0.5,0,3
+23,T0,60,horizon,50,50,22,72,0,0,48730,22303,21328,1,14,1,5,0,13,4,8.0,4287,0,2,22,22,0,0.4667,0,3
+7,T0,60,horizon,50,50,22,72,0,0,48252,19611,18701,1,13,1,5,0,11,4,8.0,4281,0,2,22,22,0,0.4667,0,3
+42,A+Syntax,60,horizon,50,50,22,72,0,0,48109,24351,23475,1,13,1,5,0,7,2,4.0,2062,0,1,22,22,0,0.4667,0,3
+42,T0,60,horizon,50,50,22,72,0,0,47731,23661,22800,1,14,1,5,0,11,3,6.0,3308,0,2,22,22,0,0.4667,0,3
