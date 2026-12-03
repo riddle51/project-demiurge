@@ -1,0 +1,554 @@
+[
+  {
+    "archive": "natural-valley-format/P0-23",
+    "seed": 23,
+    "ticks": 30,
+    "world_hash": "b052bca451a456d75266dc8057720d977399ae9e07e2e352e69ed607464c7c6e",
+    "trace_hash": "d2be47c606248255cf8e85d98de7b7a01eb308bce07f8b2899be27e49975fa62",
+    "replay_verified": true,
+    "sleep": {},
+    "calls": {
+      "decide": 73,
+      "adjudicate": 13
+    },
+    "potential_equivalents": {
+      "gather": 3,
+      "wait": 4
+    },
+    "occurrences": [
+      {
+        "tick": 10,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 12,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 13,
+        "creature": "bo",
+        "kind": "gather"
+      },
+      {
+        "tick": 19,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 20,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 21,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 24,
+        "creature": "ada",
+        "kind": "wait"
+      }
+    ]
+  },
+  {
+    "archive": "natural-valley-format/P0-7",
+    "seed": 7,
+    "ticks": 30,
+    "world_hash": "1440b2438780cf8d8a73447ea51d31fd383db66d1911855d0fc19e0584636dfe",
+    "trace_hash": "a370a123c4cc8d34e4b976d92e274ca755cb460d44a73dcb6c31d453a2810543",
+    "replay_verified": true,
+    "sleep": {},
+    "calls": {
+      "decide": 70
+    },
+    "potential_equivalents": {
+      "gather": 1,
+      "wait": 1
+    },
+    "occurrences": [
+      {
+        "tick": 16,
+        "creature": "bo",
+        "kind": "gather"
+      },
+      {
+        "tick": 25,
+        "creature": "cai",
+        "kind": "wait"
+      }
+    ]
+  },
+  {
+    "archive": "natural-valley-format/P1-23",
+    "seed": 23,
+    "ticks": 30,
+    "world_hash": "34046e6bd46f0124a981434321c466775f3264daea5039566c444de83b597937",
+    "trace_hash": "0c35aa169ef6482efb00afa924b2c3cbca795bca7b55370084c2e7185f2463a6",
+    "replay_verified": true,
+    "sleep": {
+      "soft_limit": 1
+    },
+    "calls": {
+      "decide": 70,
+      "adjudicate": 12
+    },
+    "potential_equivalents": {
+      "gather": 8,
+      "wait": 3
+    },
+    "occurrences": [
+      {
+        "tick": 4,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 5,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 6,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 7,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 8,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 10,
+        "creature": "bo",
+        "kind": "gather"
+      },
+      {
+        "tick": 12,
+        "creature": "bo",
+        "kind": "gather"
+      },
+      {
+        "tick": 15,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 18,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 19,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 26,
+        "creature": "bo",
+        "kind": "wait"
+      }
+    ]
+  },
+  {
+    "archive": "natural-valley-format/P1-7",
+    "seed": 7,
+    "ticks": 30,
+    "world_hash": "ba1d285af38409cd27c4b14e13bc05d509010f623f186b9cfad92034d52e3270",
+    "trace_hash": "b671d2750e55d7aaca3904d0444c2657e8438408a37a15103b46bec25d0e5203",
+    "replay_verified": true,
+    "sleep": {},
+    "calls": {
+      "decide": 70,
+      "adjudicate": 1
+    },
+    "potential_equivalents": {
+      "gather": 5,
+      "wait": 3
+    },
+    "occurrences": [
+      {
+        "tick": 3,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 4,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 5,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 6,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 11,
+        "creature": "bo",
+        "kind": "gather"
+      },
+      {
+        "tick": 15,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 16,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 21,
+        "creature": "cai",
+        "kind": "wait"
+      }
+    ]
+  },
+  {
+    "archive": "natural-valley-format/P2-23",
+    "seed": 23,
+    "ticks": 30,
+    "world_hash": "4c5f358b33d105a1772ba486037c4228534d835ba31b1c1d50f856061a3a6c18",
+    "trace_hash": "9523ac24afd3a5af07f923d45347cfe68b4fcac493b5dc1ccbb21bb81cd8379c",
+    "replay_verified": true,
+    "sleep": {
+      "soft_limit": 3
+    },
+    "calls": {
+      "decide": 55,
+      "compact": 3
+    },
+    "potential_equivalents": {
+      "gather": 9,
+      "wait": 7
+    },
+    "occurrences": [
+      {
+        "tick": 3,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 5,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 6,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 8,
+        "creature": "bo",
+        "kind": "gather"
+      },
+      {
+        "tick": 10,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 17,
+        "creature": "bo",
+        "kind": "wait"
+      },
+      {
+        "tick": 18,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 19,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 19,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 20,
+        "creature": "bo",
+        "kind": "wait"
+      },
+      {
+        "tick": 20,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 21,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 21,
+        "creature": "bo",
+        "kind": "wait"
+      },
+      {
+        "tick": 22,
+        "creature": "bo",
+        "kind": "wait"
+      },
+      {
+        "tick": 23,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 30,
+        "creature": "bo",
+        "kind": "gather"
+      }
+    ]
+  },
+  {
+    "archive": "natural-valley-format/P2-7",
+    "seed": 7,
+    "ticks": 30,
+    "world_hash": "c81e6da216e47c239fde5dce69e6030e1342b8089bf3e4babd4639a11d50cbd7",
+    "trace_hash": "c37adb7c23ca1e93dc26868a8e8a34c7921492ffda2c5629db79a7b4cab5d71f",
+    "replay_verified": true,
+    "sleep": {
+      "soft_limit": 3
+    },
+    "calls": {
+      "decide": 60,
+      "compact": 3
+    },
+    "potential_equivalents": {
+      "wait": 7
+    },
+    "occurrences": [
+      {
+        "tick": 12,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 13,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 15,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 16,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 17,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 21,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 22,
+        "creature": "cai",
+        "kind": "wait"
+      }
+    ]
+  },
+  {
+    "archive": "natural-extension/P0-7",
+    "seed": 7,
+    "ticks": 42,
+    "world_hash": "80277ad257e84e09439466e098e7a6c5f0fe79de4625442bdd62e1c792eb0bba",
+    "trace_hash": "c53b1939b3142123f81ac8ea35fd784b56c32dd4a2ef8a487fe40faa1f0a24d0",
+    "replay_verified": true,
+    "sleep": {
+      "soft_limit": 3
+    },
+    "calls": {
+      "decide": 85,
+      "compact": 3
+    },
+    "potential_equivalents": {
+      "gather": 1,
+      "wait": 1
+    },
+    "occurrences": [
+      {
+        "tick": 16,
+        "creature": "bo",
+        "kind": "gather"
+      },
+      {
+        "tick": 25,
+        "creature": "cai",
+        "kind": "wait"
+      }
+    ]
+  },
+  {
+    "archive": "natural-extension/P1-7",
+    "seed": 7,
+    "ticks": 42,
+    "world_hash": "ed982dffc9a0e6801b2bdd4534e219450441cc21127471dcc039da1798cb91f6",
+    "trace_hash": "e07896c59004c811c43d7a8ebff60028435d9bce91fd6cae0dd42f6d96e9f807",
+    "replay_verified": true,
+    "sleep": {
+      "soft_limit": 3
+    },
+    "calls": {
+      "decide": 86,
+      "adjudicate": 1,
+      "compact": 3
+    },
+    "potential_equivalents": {
+      "gather": 6,
+      "wait": 3
+    },
+    "occurrences": [
+      {
+        "tick": 3,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 4,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 5,
+        "creature": "cai",
+        "kind": "gather"
+      },
+      {
+        "tick": 6,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 11,
+        "creature": "bo",
+        "kind": "gather"
+      },
+      {
+        "tick": 15,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 16,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 21,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 40,
+        "creature": "bo",
+        "kind": "gather"
+      }
+    ]
+  },
+  {
+    "archive": "natural-extension/P2-7",
+    "seed": 7,
+    "ticks": 42,
+    "world_hash": "1a580c19da009b373bcac90464845c7aa68dfeb8d9da2f34ef6b0c285ea7aa7c",
+    "trace_hash": "562507ca419c2f036900ddb60a2b03026e4cc60d27b56c4ac79f1039f0b1c6d3",
+    "replay_verified": true,
+    "sleep": {
+      "soft_limit": 3
+    },
+    "calls": {
+      "decide": 86,
+      "compact": 3
+    },
+    "potential_equivalents": {
+      "wait": 9,
+      "gather": 3
+    },
+    "occurrences": [
+      {
+        "tick": 12,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 13,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 15,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 16,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 17,
+        "creature": "ada",
+        "kind": "wait"
+      },
+      {
+        "tick": 21,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 22,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 32,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 34,
+        "creature": "ada",
+        "kind": "gather"
+      },
+      {
+        "tick": 38,
+        "creature": "cai",
+        "kind": "wait"
+      },
+      {
+        "tick": 40,
+        "creature": "bo",
+        "kind": "gather"
+      },
+      {
+        "tick": 42,
+        "creature": "cai",
+        "kind": "wait"
+      }
+    ]
+  }
+]

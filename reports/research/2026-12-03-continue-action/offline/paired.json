@@ -1,0 +1,80 @@
+[
+  {
+    "seed": 7,
+    "arm": "C0",
+    "trace": "7-C0.trace.json.gz",
+    "world_hash": "070b6ddb266a0e11fe39137298ecb2f0fb074df8e5133971793957a5ece75bfb",
+    "atom_hash": "716afd9163c02624abd2272060a69b45d1db47be30171b2778a3841a6ae19787",
+    "calls": 31,
+    "continuations": 0,
+    "journal_request_bytes": 132091,
+    "schema_bytes": 31558,
+    "continuation_hint_bytes": 0,
+    "proposal_bytes": 579
+  },
+  {
+    "seed": 7,
+    "arm": "C1",
+    "trace": "7-C1.trace.json.gz",
+    "world_hash": "070b6ddb266a0e11fe39137298ecb2f0fb074df8e5133971793957a5ece75bfb",
+    "atom_hash": "716afd9163c02624abd2272060a69b45d1db47be30171b2778a3841a6ae19787",
+    "calls": 31,
+    "continuations": 4,
+    "journal_request_bytes": 139806,
+    "schema_bytes": 38585,
+    "continuation_hint_bytes": 548,
+    "proposal_bytes": 538
+  },
+  {
+    "seed": 23,
+    "arm": "C0",
+    "trace": "23-C0.trace.json.gz",
+    "world_hash": "e697143d619f23aa9e444331b5c9063a9522088ccb05b376d813a3535a2ee77d",
+    "atom_hash": "716afd9163c02624abd2272060a69b45d1db47be30171b2778a3841a6ae19787",
+    "calls": 31,
+    "continuations": 0,
+    "journal_request_bytes": 132091,
+    "schema_bytes": 31558,
+    "continuation_hint_bytes": 0,
+    "proposal_bytes": 579
+  },
+  {
+    "seed": 23,
+    "arm": "C1",
+    "trace": "23-C1.trace.json.gz",
+    "world_hash": "e697143d619f23aa9e444331b5c9063a9522088ccb05b376d813a3535a2ee77d",
+    "atom_hash": "716afd9163c02624abd2272060a69b45d1db47be30171b2778a3841a6ae19787",
+    "calls": 31,
+    "continuations": 4,
+    "journal_request_bytes": 139806,
+    "schema_bytes": 38585,
+    "continuation_hint_bytes": 548,
+    "proposal_bytes": 538
+  },
+  {
+    "seed": 42,
+    "arm": "C0",
+    "trace": "42-C0.trace.json.gz",
+    "world_hash": "e779cd04c5ad2f817796c91da1ba8de0013cda3a1cab3774e3ab7c87d3eb4530",
+    "atom_hash": "716afd9163c02624abd2272060a69b45d1db47be30171b2778a3841a6ae19787",
+    "calls": 31,
+    "continuations": 0,
+    "journal_request_bytes": 132091,
+    "schema_bytes": 31558,
+    "continuation_hint_bytes": 0,
+    "proposal_bytes": 579
+  },
+  {
+    "seed": 42,
+    "arm": "C1",
+    "trace": "42-C1.trace.json.gz",
+    "world_hash": "e779cd04c5ad2f817796c91da1ba8de0013cda3a1cab3774e3ab7c87d3eb4530",
+    "atom_hash": "716afd9163c02624abd2272060a69b45d1db47be30171b2778a3841a6ae19787",
+    "calls": 31,
+    "continuations": 4,
+    "journal_request_bytes": 139806,
+    "schema_bytes": 38585,
+    "continuation_hint_bytes": 548,
+    "proposal_bytes": 538
+  }
+]

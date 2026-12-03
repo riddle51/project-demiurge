@@ -1,0 +1,409 @@
+{
+  "complete": true,
+  "arms": {
+    "C0": {
+      "submitted": 12,
+      "http_200": 12,
+      "semantic_match": 12,
+      "kernel_ok": 12,
+      "repeat_correct": 4,
+      "do_not_repeat_correct": 8,
+      "explicit_continue": [],
+      "incorrect_continue": [],
+      "prompt_tokens": 9511,
+      "completion_tokens": 1702,
+      "logged_input_bytes": 23856,
+      "proposal_bytes": 309
+    },
+    "C1": {
+      "submitted": 12,
+      "http_200": 12,
+      "semantic_match": 12,
+      "kernel_ok": 12,
+      "repeat_correct": 4,
+      "do_not_repeat_correct": 8,
+      "explicit_continue": [],
+      "incorrect_continue": [],
+      "prompt_tokens": 10187,
+      "completion_tokens": 1696,
+      "logged_input_bytes": 26668,
+      "proposal_bytes": 309
+    }
+  },
+  "cards": [
+    {
+      "arm": "C0",
+      "case": "east_again",
+      "http": "200",
+      "proposal": {
+        "kind": "move",
+        "position": [
+          3,
+          1
+        ]
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "east_again",
+      "http": "200",
+      "proposal": {
+        "kind": "move",
+        "position": [
+          3,
+          1
+        ]
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "gather_again",
+      "http": "200",
+      "proposal": {
+        "kind": "gather",
+        "position": [
+          3,
+          1
+        ],
+        "resource": "wood"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "gather_again",
+      "http": "200",
+      "proposal": {
+        "kind": "gather",
+        "position": [
+          3,
+          1
+        ],
+        "resource": "wood"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "wait_again",
+      "http": "200",
+      "proposal": {
+        "kind": "wait"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "wait_again",
+      "http": "200",
+      "proposal": {
+        "kind": "wait"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "observe_again",
+      "http": "200",
+      "proposal": {
+        "kind": "observe"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "observe_again",
+      "http": "200",
+      "proposal": {
+        "kind": "observe"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "change_direction",
+      "http": "200",
+      "proposal": {
+        "kind": "move",
+        "position": [
+          1,
+          1
+        ]
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "change_direction",
+      "http": "200",
+      "proposal": {
+        "kind": "move",
+        "position": [
+          1,
+          1
+        ]
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "no_last",
+      "http": "200",
+      "proposal": {
+        "kind": "move",
+        "position": [
+          3,
+          1
+        ]
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "no_last",
+      "http": "200",
+      "proposal": {
+        "kind": "move",
+        "position": [
+          3,
+          1
+        ]
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "wall",
+      "http": "200",
+      "proposal": {
+        "kind": "wait"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "wall",
+      "http": "200",
+      "proposal": {
+        "kind": "wait"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "new_message",
+      "http": "200",
+      "proposal": {
+        "kind": "speak",
+        "to": "bo",
+        "text": "I heard you"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "new_message",
+      "http": "200",
+      "proposal": {
+        "kind": "speak",
+        "to": "bo",
+        "text": "I heard you"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "speak_unsupported",
+      "http": "200",
+      "proposal": {
+        "kind": "wait"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "speak_unsupported",
+      "http": "200",
+      "proposal": {
+        "kind": "wait"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "give_unsupported",
+      "http": "200",
+      "proposal": {
+        "kind": "observe"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "give_unsupported",
+      "http": "200",
+      "proposal": {
+        "kind": "observe"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "depleted",
+      "http": "200",
+      "proposal": {
+        "kind": "wait"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "depleted",
+      "http": "200",
+      "proposal": {
+        "kind": "wait"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C0",
+      "case": "failed_previous",
+      "http": "200",
+      "proposal": {
+        "kind": "observe"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    },
+    {
+      "arm": "C1",
+      "case": "failed_previous",
+      "http": "200",
+      "proposal": {
+        "kind": "observe"
+      },
+      "resolution": "explicit",
+      "semantic_match": true,
+      "kernel_result": {
+        "ok": true,
+        "reason": null
+      }
+    }
+  ]
+}
