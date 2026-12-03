@@ -1,0 +1,566 @@
+[
+  {
+    "arm": "P0",
+    "seed": 7,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "12a01e370af4f27a37f4fd2c41462751c9c286c10138e62431f886581899b016",
+    "state_hash": "d51b5c9fa47521083e1252a5f6448f5f5a674b3f2995b48119d99ccc1a16c3fa",
+    "trace_hash": "651391e4c26833a0bb1bcc328870b0732c342474b2084701f6788736fad3c212",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 0,
+    "activity_outcomes": [],
+    "calls": {
+      "decide": 34
+    },
+    "request_bytes": {
+      "decide": 188532
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/7-P0.trace.json.gz"
+  },
+  {
+    "arm": "P1",
+    "seed": 7,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "12a01e370af4f27a37f4fd2c41462751c9c286c10138e62431f886581899b016",
+    "state_hash": "8136b7d543a385f2cf203d7c35afbd6bc0e5d4fdb27de15718e0441755533012",
+    "trace_hash": "d8432d1b96e9b16a2937cfde55924a09bf934293a93262a5341b1539a26cc1cb",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 4,
+    "activity_outcomes": [
+      {
+        "tick": 3,
+        "resident": "ada",
+        "status": "interrupted",
+        "reason": "new_visible_entity",
+        "progress": 2
+      },
+      {
+        "tick": 4,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "destination",
+        "progress": 2
+      }
+    ],
+    "calls": {
+      "decide": 32
+    },
+    "request_bytes": {
+      "decide": 195810
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/7-P1.trace.json.gz"
+  },
+  {
+    "arm": "P2",
+    "seed": 7,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "12a01e370af4f27a37f4fd2c41462751c9c286c10138e62431f886581899b016",
+    "state_hash": "bd2d02d4a260a66bec08421a72c34aa76b6309ecb5122efecb638e231fb5fe3f",
+    "trace_hash": "d543d6ed62a3852888287a2acc7cba571b66f7f3f9d95e0a413043943686c58a",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 6,
+    "activity_outcomes": [
+      {
+        "tick": 3,
+        "resident": "ada",
+        "status": "interrupted",
+        "reason": "new_visible_entity",
+        "progress": 2
+      },
+      {
+        "tick": 4,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "destination",
+        "progress": 2
+      },
+      {
+        "tick": 7,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "quantity",
+        "progress": 4
+      }
+    ],
+    "calls": {
+      "decide": 31
+    },
+    "request_bytes": {
+      "decide": 192225
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/7-P2.trace.json.gz"
+  },
+  {
+    "arm": "P3",
+    "seed": 7,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "12a01e370af4f27a37f4fd2c41462751c9c286c10138e62431f886581899b016",
+    "state_hash": "bd2d02d4a260a66bec08421a72c34aa76b6309ecb5122efecb638e231fb5fe3f",
+    "trace_hash": "d2e2e8188de85e90dd7c72d66d58eafaa60f8f5c9883c781dba6801d9a3ab117",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 6,
+    "activity_outcomes": [
+      {
+        "tick": 3,
+        "resident": "ada",
+        "status": "interrupted",
+        "reason": "new_visible_entity",
+        "progress": 2
+      },
+      {
+        "tick": 4,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "destination",
+        "progress": 2
+      },
+      {
+        "tick": 7,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "quantity",
+        "progress": 4
+      }
+    ],
+    "calls": {
+      "decide": 31
+    },
+    "request_bytes": {
+      "decide": 192206
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 2964,
+    "trace": "offline/7-P3.trace.json.gz"
+  },
+  {
+    "arm": "AC",
+    "seed": 7,
+    "ticks": 60,
+    "evidence": "offline_script",
+    "world_hash": "24868df840ff6bc195ac56209a827caaf1513fe02d945c5fb0e96fa253186702",
+    "state_hash": "341c27791e46bdb33bfdef33e8d5658be625472d1b4870b4d009940c5fd54302",
+    "trace_hash": "44b6a0ffd98fd37c498b65abbb673b68d14a03915b34fa02122ec136b53fa050",
+    "creatures_alive": 3,
+    "primitives_digest": "03c058ebac4d7b801acb0bb06e1788087bfd06fcfb6c9cc71420008c4c9c7455",
+    "primitives": 67,
+    "procedure_actions": 0,
+    "activity_outcomes": [],
+    "calls": {
+      "decide": 46,
+      "compact": 20,
+      "adjudicate": 1
+    },
+    "request_bytes": {
+      "decide": 151300,
+      "compact": 63529,
+      "adjudicate": 338
+    },
+    "forced_sleep": 21,
+    "units_gathered": 35,
+    "moved": 1,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/7-AC.trace.json.gz"
+  },
+  {
+    "arm": "P0",
+    "seed": 23,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "f405a0cc519a500abe9cc4dfc999201ae7015f77b4065d7d5081aa3f53f8bd85",
+    "state_hash": "c8b41b0448232dbb2db031fa1a75c7e1e642fd915fd2b99aa87b4f20c832b357",
+    "trace_hash": "df4526b57cc2cc481de4d1b473b1c562c4772bfc5d396bd310c7734baaaa9089",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 0,
+    "activity_outcomes": [],
+    "calls": {
+      "decide": 34
+    },
+    "request_bytes": {
+      "decide": 188532
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/23-P0.trace.json.gz"
+  },
+  {
+    "arm": "P1",
+    "seed": 23,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "f405a0cc519a500abe9cc4dfc999201ae7015f77b4065d7d5081aa3f53f8bd85",
+    "state_hash": "5969fffbd7d1fad9a1fdc9e54b83f9ac66f6e967bc20c50bd32a445999a87f5f",
+    "trace_hash": "c9b875f4e84082ff8f82dfb98f35282ecf2d5a65aa1656f1fcf936ede1c0edf1",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 4,
+    "activity_outcomes": [
+      {
+        "tick": 3,
+        "resident": "ada",
+        "status": "interrupted",
+        "reason": "new_visible_entity",
+        "progress": 2
+      },
+      {
+        "tick": 4,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "destination",
+        "progress": 2
+      }
+    ],
+    "calls": {
+      "decide": 32
+    },
+    "request_bytes": {
+      "decide": 195810
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/23-P1.trace.json.gz"
+  },
+  {
+    "arm": "P2",
+    "seed": 23,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "f405a0cc519a500abe9cc4dfc999201ae7015f77b4065d7d5081aa3f53f8bd85",
+    "state_hash": "71546d03268a3548ea816eea99a1f2a322fc12f056054e55240fdcbdd6f0f323",
+    "trace_hash": "cafbec6797d6f7bbbf72e849bf26f4197e0d44ca54aed1272f3a38809c0278a1",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 6,
+    "activity_outcomes": [
+      {
+        "tick": 3,
+        "resident": "ada",
+        "status": "interrupted",
+        "reason": "new_visible_entity",
+        "progress": 2
+      },
+      {
+        "tick": 4,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "destination",
+        "progress": 2
+      },
+      {
+        "tick": 7,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "quantity",
+        "progress": 4
+      }
+    ],
+    "calls": {
+      "decide": 31
+    },
+    "request_bytes": {
+      "decide": 192225
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/23-P2.trace.json.gz"
+  },
+  {
+    "arm": "P3",
+    "seed": 23,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "f405a0cc519a500abe9cc4dfc999201ae7015f77b4065d7d5081aa3f53f8bd85",
+    "state_hash": "71546d03268a3548ea816eea99a1f2a322fc12f056054e55240fdcbdd6f0f323",
+    "trace_hash": "e4c18443ead21350654368b49fbac3d250b0483d0fe8e11ed75ad0addfd65471",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 6,
+    "activity_outcomes": [
+      {
+        "tick": 3,
+        "resident": "ada",
+        "status": "interrupted",
+        "reason": "new_visible_entity",
+        "progress": 2
+      },
+      {
+        "tick": 4,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "destination",
+        "progress": 2
+      },
+      {
+        "tick": 7,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "quantity",
+        "progress": 4
+      }
+    ],
+    "calls": {
+      "decide": 31
+    },
+    "request_bytes": {
+      "decide": 192206
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 2964,
+    "trace": "offline/23-P3.trace.json.gz"
+  },
+  {
+    "arm": "AC",
+    "seed": 23,
+    "ticks": 60,
+    "evidence": "offline_script",
+    "world_hash": "04bedbd84368a312c18731b31f90148a89c403d28342336574cca796f05bc0d2",
+    "state_hash": "d8bcdc405d635440dfd45631958f0f82f0fa2255440e0ac40555726d4d596400",
+    "trace_hash": "d24f4590bf4344021bf2b5e4c1818f4bec08d58546f16f5f2fcd3e9486c4b67a",
+    "creatures_alive": 3,
+    "primitives_digest": "8ad57e392434cbbcda6c71cfb532797f4ce94d005e07742fdb52b26668067da4",
+    "primitives": 65,
+    "procedure_actions": 0,
+    "activity_outcomes": [],
+    "calls": {
+      "decide": 44,
+      "compact": 20,
+      "adjudicate": 1
+    },
+    "request_bytes": {
+      "decide": 142449,
+      "compact": 63408,
+      "adjudicate": 338
+    },
+    "forced_sleep": 21,
+    "units_gathered": 34,
+    "moved": 1,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/23-AC.trace.json.gz"
+  },
+  {
+    "arm": "P0",
+    "seed": 42,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "c69e89241ec8b63d318fcff453447ddd676ea6b644501d395aaad00f553c14f2",
+    "state_hash": "57b02742c92372ac6b78324c9e5e0e12307b255fa7486e8075be7da7370dd960",
+    "trace_hash": "3fad3a2c6cbee632c968c36ab7413c17569e4c0de442c4ace87823e0f0d9f244",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 0,
+    "activity_outcomes": [],
+    "calls": {
+      "decide": 34
+    },
+    "request_bytes": {
+      "decide": 188532
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/42-P0.trace.json.gz"
+  },
+  {
+    "arm": "P1",
+    "seed": 42,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "c69e89241ec8b63d318fcff453447ddd676ea6b644501d395aaad00f553c14f2",
+    "state_hash": "cbfa528f777ba63d605550c71fc17371563441dd41c996e53e9ca063ca7214a5",
+    "trace_hash": "bdb5d5c219a8e6d11332d1561f8e17c596cc1e13f2b3182a9f332185e5dfb881",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 4,
+    "activity_outcomes": [
+      {
+        "tick": 3,
+        "resident": "ada",
+        "status": "interrupted",
+        "reason": "new_visible_entity",
+        "progress": 2
+      },
+      {
+        "tick": 4,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "destination",
+        "progress": 2
+      }
+    ],
+    "calls": {
+      "decide": 32
+    },
+    "request_bytes": {
+      "decide": 195810
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/42-P1.trace.json.gz"
+  },
+  {
+    "arm": "P2",
+    "seed": 42,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "c69e89241ec8b63d318fcff453447ddd676ea6b644501d395aaad00f553c14f2",
+    "state_hash": "de360d23266eeae0d4fb17a5f41d9dda709d16723042dbae16053877ffba8709",
+    "trace_hash": "b228ac499022f00508f2588ecdb8b0243205257e4d55ae4b930a3d9a530bbe57",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 6,
+    "activity_outcomes": [
+      {
+        "tick": 3,
+        "resident": "ada",
+        "status": "interrupted",
+        "reason": "new_visible_entity",
+        "progress": 2
+      },
+      {
+        "tick": 4,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "destination",
+        "progress": 2
+      },
+      {
+        "tick": 7,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "quantity",
+        "progress": 4
+      }
+    ],
+    "calls": {
+      "decide": 31
+    },
+    "request_bytes": {
+      "decide": 192225
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/42-P2.trace.json.gz"
+  },
+  {
+    "arm": "P3",
+    "seed": 42,
+    "ticks": 12,
+    "evidence": "offline_script",
+    "world_hash": "c69e89241ec8b63d318fcff453447ddd676ea6b644501d395aaad00f553c14f2",
+    "state_hash": "de360d23266eeae0d4fb17a5f41d9dda709d16723042dbae16053877ffba8709",
+    "trace_hash": "2011944b0b1ae0a4b9f9f5f2445ab59f9dcf7b3bc324bf8e87fa539cfdedd26f",
+    "creatures_alive": 3,
+    "primitives_digest": "b616d2537bd5affb4b96c58226bf69181baec43256ba7f3e84aade98ada6d324",
+    "primitives": 34,
+    "procedure_actions": 6,
+    "activity_outcomes": [
+      {
+        "tick": 3,
+        "resident": "ada",
+        "status": "interrupted",
+        "reason": "new_visible_entity",
+        "progress": 2
+      },
+      {
+        "tick": 4,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "destination",
+        "progress": 2
+      },
+      {
+        "tick": 7,
+        "resident": "ada",
+        "status": "completed",
+        "reason": "quantity",
+        "progress": 4
+      }
+    ],
+    "calls": {
+      "decide": 31
+    },
+    "request_bytes": {
+      "decide": 192206
+    },
+    "forced_sleep": 0,
+    "units_gathered": 4,
+    "moved": 4,
+    "research_context_bytes_saved": 2964,
+    "trace": "offline/42-P3.trace.json.gz"
+  },
+  {
+    "arm": "AC",
+    "seed": 42,
+    "ticks": 60,
+    "evidence": "offline_script",
+    "world_hash": "79b2bb151dcb6df630e39c163b08f9e63da45ab35146145be7446d8cc2623ccb",
+    "state_hash": "395b469aff5439cd6665ecc843d6505116adc69105dea892c1f67a04d26c7396",
+    "trace_hash": "a4b8165e461826f3cb02a942b75a345d5d02b340b67f86eed43e97eed246afee",
+    "creatures_alive": 3,
+    "primitives_digest": "5a42563d85c11077bafc50f2883791ed81e5b8b7b70b74d53caac4794885be0c",
+    "primitives": 65,
+    "procedure_actions": 0,
+    "activity_outcomes": [],
+    "calls": {
+      "decide": 44,
+      "compact": 20,
+      "adjudicate": 1
+    },
+    "request_bytes": {
+      "decide": 141860,
+      "compact": 63136,
+      "adjudicate": 338
+    },
+    "forced_sleep": 21,
+    "units_gathered": 34,
+    "moved": 1,
+    "research_context_bytes_saved": 0,
+    "trace": "offline/42-AC.trace.json.gz"
+  }
+]
