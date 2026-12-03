@@ -1,0 +1,22 @@
+{
+  "calibration_evidence": "checked_in_offline_t0_fixture",
+  "caps_bytes": {
+    "100": 369,
+    "50": 184,
+    "75": 276
+  },
+  "fixture": "7-t0.json.gz",
+  "fixture_native_wake_samples": 32,
+  "fixture_sha256": "7f342b3778364492b41cb6aa9a21c14bf133a3ab98796743d55d2f0f40a18042",
+  "lock_rule": "floor(percent * median_low(fixture full optional JSON bytes) / 100)",
+  "median_low_optional_bytes": 369,
+  "optional_byte_frequency": {
+    "332": 2,
+    "369": 20,
+    "370": 7,
+    "507": 1,
+    "544": 1,
+    "545": 1
+  },
+  "version": 1
+}
