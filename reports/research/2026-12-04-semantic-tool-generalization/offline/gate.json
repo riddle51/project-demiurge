@@ -1,0 +1,187 @@
+[
+  {
+    "transport": "text",
+    "profile": "base",
+    "schema_bytes": 1430,
+    "baseline_schema_bytes": 1430,
+    "delta_bytes": {
+      "wire": 0,
+      "visible_content": 0,
+      "action": 0,
+      "chain_wire": 0,
+      "chain_history": 0,
+      "chain_action": 0
+    },
+    "offline_pass": null,
+    "gate_failures": []
+  },
+  {
+    "transport": "text",
+    "profile": "O2",
+    "schema_bytes": 1564,
+    "baseline_schema_bytes": 1430,
+    "delta_bytes": {
+      "wire": 2484,
+      "visible_content": 2412,
+      "action": 2,
+      "chain_wire": 11066,
+      "chain_history": 26,
+      "chain_action": 2
+    },
+    "offline_pass": false,
+    "gate_failures": [
+      "schema_growth",
+      "no_complete_request_saving",
+      "no_cumulative_history_saving"
+    ]
+  },
+  {
+    "transport": "text",
+    "profile": "P2",
+    "schema_bytes": 1531,
+    "baseline_schema_bytes": 1430,
+    "delta_bytes": {
+      "wire": 1818,
+      "visible_content": 1818,
+      "action": 5,
+      "chain_wire": 8074,
+      "chain_history": -6,
+      "chain_action": 2
+    },
+    "offline_pass": false,
+    "gate_failures": [
+      "schema_growth",
+      "no_complete_request_saving"
+    ]
+  },
+  {
+    "transport": "text",
+    "profile": "W2",
+    "schema_bytes": 1532,
+    "baseline_schema_bytes": 1430,
+    "delta_bytes": {
+      "wire": 1764,
+      "visible_content": 1836,
+      "action": 6,
+      "chain_wire": 7900,
+      "chain_history": 60,
+      "chain_action": 6
+    },
+    "offline_pass": false,
+    "gate_failures": [
+      "schema_growth",
+      "no_complete_request_saving",
+      "no_cumulative_history_saving",
+      "reachable_item_creature_id_collision"
+    ]
+  },
+  {
+    "transport": "text",
+    "profile": "G11",
+    "schema_bytes": 1737,
+    "baseline_schema_bytes": 1430,
+    "delta_bytes": {
+      "wire": 5454,
+      "visible_content": 5526,
+      "action": 13,
+      "chain_wire": 24320,
+      "chain_history": 80,
+      "chain_action": 10
+    },
+    "offline_pass": false,
+    "gate_failures": [
+      "schema_growth",
+      "no_complete_request_saving",
+      "no_cumulative_history_saving",
+      "reachable_item_creature_id_collision"
+    ]
+  },
+  {
+    "transport": "native",
+    "profile": "base",
+    "schema_bytes": 4628,
+    "baseline_schema_bytes": 4628,
+    "delta_bytes": {
+      "wire": 0,
+      "visible_content": 0,
+      "action": 0,
+      "chain_wire": 0,
+      "chain_history": 0,
+      "chain_action": 0
+    },
+    "offline_pass": null,
+    "gate_failures": []
+  },
+  {
+    "transport": "native",
+    "profile": "O2",
+    "schema_bytes": 4501,
+    "baseline_schema_bytes": 4628,
+    "delta_bytes": {
+      "wire": -2250,
+      "visible_content": -2250,
+      "action": 2,
+      "chain_wire": -9974,
+      "chain_history": 26,
+      "chain_action": 2
+    },
+    "offline_pass": false,
+    "gate_failures": [
+      "no_cumulative_history_saving"
+    ]
+  },
+  {
+    "transport": "native",
+    "profile": "P2",
+    "schema_bytes": 4389,
+    "baseline_schema_bytes": 4628,
+    "delta_bytes": {
+      "wire": -4266,
+      "visible_content": -4266,
+      "action": 5,
+      "chain_wire": -18966,
+      "chain_history": -6,
+      "chain_action": 2
+    },
+    "offline_pass": true,
+    "gate_failures": []
+  },
+  {
+    "transport": "native",
+    "profile": "W2",
+    "schema_bytes": 4369,
+    "baseline_schema_bytes": 4628,
+    "delta_bytes": {
+      "wire": -4644,
+      "visible_content": -4644,
+      "action": 6,
+      "chain_wire": -20580,
+      "chain_history": 60,
+      "chain_action": 6
+    },
+    "offline_pass": false,
+    "gate_failures": [
+      "no_cumulative_history_saving",
+      "reachable_item_creature_id_collision"
+    ]
+  },
+  {
+    "transport": "native",
+    "profile": "G11",
+    "schema_bytes": 4003,
+    "baseline_schema_bytes": 4628,
+    "delta_bytes": {
+      "wire": -11160,
+      "visible_content": -11160,
+      "action": 13,
+      "chain_wire": -49520,
+      "chain_history": 80,
+      "chain_action": 10
+    },
+    "offline_pass": false,
+    "gate_failures": [
+      "no_cumulative_history_saving",
+      "reachable_item_creature_id_collision"
+    ]
+  }
+]

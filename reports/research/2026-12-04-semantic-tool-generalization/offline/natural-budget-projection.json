@@ -1,0 +1,592 @@
+[
+  {
+    "seed": 7,
+    "transport": "text",
+    "profile": "base",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 896,
+      "schema": 91520,
+      "examples": 47488,
+      "system": 30316,
+      "observation": 0,
+      "history": 302540,
+      "dream": 992,
+      "visible_content": 428056,
+      "wire": 511306,
+      "action": 1531,
+      "max_visible_content": 11719,
+      "projected_soft_limit_crossings": 14
+    }
+  },
+  {
+    "seed": 7,
+    "transport": "text",
+    "profile": "O2",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 832,
+      "schema": 100096,
+      "examples": 47616,
+      "system": 30316,
+      "observation": 0,
+      "history": 302550,
+      "dream": 992,
+      "visible_content": 436642,
+      "wire": 520148,
+      "action": 1533,
+      "max_visible_content": 11855,
+      "projected_soft_limit_crossings": 14
+    }
+  },
+  {
+    "seed": 7,
+    "transport": "text",
+    "profile": "P2",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 832,
+      "schema": 97984,
+      "examples": 47616,
+      "system": 30316,
+      "observation": 0,
+      "history": 302540,
+      "dream": 992,
+      "visible_content": 434520,
+      "wire": 517770,
+      "action": 1531,
+      "max_visible_content": 11820,
+      "projected_soft_limit_crossings": 14
+    }
+  },
+  {
+    "seed": 7,
+    "transport": "text",
+    "profile": "W2",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 832,
+      "schema": 98048,
+      "examples": 47552,
+      "system": 30316,
+      "observation": 0,
+      "history": 302552,
+      "dream": 992,
+      "visible_content": 434596,
+      "wire": 517590,
+      "action": 1537,
+      "max_visible_content": 11827,
+      "projected_soft_limit_crossings": 14
+    }
+  },
+  {
+    "seed": 7,
+    "transport": "text",
+    "profile": "G11",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 704,
+      "schema": 111168,
+      "examples": 47808,
+      "system": 30316,
+      "observation": 0,
+      "history": 302562,
+      "dream": 992,
+      "visible_content": 447726,
+      "wire": 530720,
+      "action": 1539,
+      "max_visible_content": 12034,
+      "projected_soft_limit_crossings": 16
+    }
+  },
+  {
+    "seed": 7,
+    "transport": "native",
+    "profile": "base",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 896,
+      "schema": 296192,
+      "examples": 61312,
+      "system": 27244,
+      "observation": 0,
+      "history": 302540,
+      "dream": 992,
+      "visible_content": 691352,
+      "wire": 769098,
+      "action": 5107,
+      "max_visible_content": 15833,
+      "projected_soft_limit_crossings": 45
+    }
+  },
+  {
+    "seed": 7,
+    "transport": "native",
+    "profile": "O2",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 832,
+      "schema": 288064,
+      "examples": 61440,
+      "system": 27244,
+      "observation": 0,
+      "history": 302550,
+      "dream": 992,
+      "visible_content": 683362,
+      "wire": 761108,
+      "action": 5109,
+      "max_visible_content": 15710,
+      "projected_soft_limit_crossings": 45
+    }
+  },
+  {
+    "seed": 7,
+    "transport": "native",
+    "profile": "P2",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 832,
+      "schema": 280896,
+      "examples": 61440,
+      "system": 27244,
+      "observation": 0,
+      "history": 302540,
+      "dream": 992,
+      "visible_content": 676184,
+      "wire": 753930,
+      "action": 5107,
+      "max_visible_content": 15596,
+      "projected_soft_limit_crossings": 45
+    }
+  },
+  {
+    "seed": 7,
+    "transport": "native",
+    "profile": "W2",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 832,
+      "schema": 279616,
+      "examples": 61376,
+      "system": 27244,
+      "observation": 0,
+      "history": 302552,
+      "dream": 992,
+      "visible_content": 674852,
+      "wire": 752598,
+      "action": 5113,
+      "max_visible_content": 15581,
+      "projected_soft_limit_crossings": 45
+    }
+  },
+  {
+    "seed": 7,
+    "transport": "native",
+    "profile": "G11",
+    "world": "2537d78326030e9da30f8f6da6c515edbe6abe7b42901c62a560aea02d397d6f",
+    "physical_events": "8ec62eacc91bdef0658e8ef4a7ae31b5278d04599f0b34838a0a7ab70bc3d7ac",
+    "calls": {
+      "decide": 64,
+      "compact": 5
+    },
+    "kernel_refusals": [
+      "inaccessible",
+      "invalid_material_inputs",
+      "unreadable",
+      "unreadable",
+      "unreachable"
+    ],
+    "dreams": [
+      {
+        "tick": 13,
+        "resident": "ada",
+        "forced": true
+      },
+      {
+        "tick": 13,
+        "resident": "bo",
+        "forced": true
+      },
+      {
+        "tick": 20,
+        "resident": "cai",
+        "forced": true
+      },
+      {
+        "tick": 25,
+        "resident": "ada",
+        "forced": false
+      },
+      {
+        "tick": 25,
+        "resident": "bo",
+        "forced": true
+      }
+    ],
+    "rendered": {
+      "tools": 704,
+      "schema": 256192,
+      "examples": 61632,
+      "system": 27244,
+      "observation": 0,
+      "history": 302562,
+      "dream": 992,
+      "visible_content": 651694,
+      "wire": 729440,
+      "action": 5115,
+      "max_visible_content": 15221,
+      "projected_soft_limit_crossings": 40
+    }
+  }
+]

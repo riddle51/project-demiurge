@@ -1,0 +1,13 @@
+{
+  "status": "NOT RUN",
+  "blocked_by": ["native_provider_not_on_remote_main", "native_wake_and_post_dream_compatibility_unverified", "separate_budget_authorization_required"],
+  "candidate": "native-P2",
+  "reference": "native-base",
+  "smoke_cases": ["observe", "move", "speak", "wait"],
+  "paired_cases": ["drop", "give", "wrong_target", "take", "capacity_take"],
+  "initial_max_unique_requests": 14,
+  "suggested_hard_max_http_attempts": 48,
+  "cap_includes_compatibility_failure_and_retry": true,
+  "stops": ["smoke_failure", "protocol_failure", "unexpected_world_effect", "two_strict_misses_in_an_arm", "authorized_attempt_cap"],
+  "automatic_expansion": false
+}
