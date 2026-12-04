@@ -75,7 +75,8 @@ for (const id of agents) {
 byId("resident").disabled = agents.length === 0;
 byId("scenario-title").textContent = trace.scenario.name;
 byId("run-description").textContent =
-  "Inspect the recorded world, then follow what each resident could see.";
+  trace.version >= 2 ? "Inspect the recorded world, then follow what each Creature could see."
+    : "Inspect the recorded world, then follow what each resident could see.";
 byId("seed").textContent = trace.seed;
 byId("duration").textContent = trace.ticks + " ticks";
 const offline = trace.modes.resident === "offline_script" && trace.modes.dream === "offline_script"
@@ -148,9 +149,9 @@ function drawResident(frame, perceived) {
     event.kind === "read" && event.resident === selected);
   const details = [
     textLine("Position", point(view.self.position) + " · " + view.tiles.length + " tiles"),
-    textLine("Resources", view.resources.map((entry) => entry.type + " " + entry.amount + " (" + point(entry.position) + ")").join(" · ") || "None"),
-    textLine("People", view.residents.map((entry) => entry.id + " (" + point(entry.position) + ")").join(" · ") || "None"),
-    textLine("Ground items", view.items.map((item) => item.label + " (" + point(item.position) + ")").join(" · ") || "None"),
+    textLine("Resources", view.resources.map((entry) => entry.type + " " + entry.amount + (entry.id ? " · " + entry.id : "") + " (" + point(entry.position) + ")").join(" · ") || "None"),
+    textLine(trace.version >= 2 ? "Creatures" : "People", view.residents.map((entry) => entry.id + " (" + point(entry.position) + ")").join(" · ") || "None"),
+    textLine("Ground items", view.items.map((item) => item.label + (trace.version >= 2 ? " · " + item.id : "") + " (" + point(item.position) + ")").join(" · ") || "None"),
   ];
   for (const event of delivery) details.push(textLine("Heard from " + event.message.from, event.message.text));
   if (lastRecall?.inscription) details.push(textLine("Read · " + lastRecall.inscription.author, lastRecall.inscription.text));

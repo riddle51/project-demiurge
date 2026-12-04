@@ -4,10 +4,13 @@ from collections import Counter
 from copy import deepcopy
 from random import Random
 
-from .actions import MAX_QTY, valid_action
+from .actions import MAX_QTY, RESOURCE_TARGET_VERSION, valid_action
 from .providers import FixtureDemiurgeProvider, ProviderFailure
-from .rules import CAPABILITIES, SCHEMA_VERSION, RejectedRule, make_inputs, signature_for, validate_proposal
+from .rules import (
+    CAPABILITIES, SCHEMA_VERSION, RejectedRule, make_inputs, recipe_version, signature_for, validate_proposal,
+)
 from .scenario import validate, whole
+from .semantic import EntityType, Kind, ORDINAL_LIMIT, ReferenceCodec
 from .world import ItemInstance, Job, MATERIALS, ResidentState, Resource, WorldState, distance
 
 
@@ -19,6 +22,8 @@ class Kernel:
         self.rule_source = "none"
         validate(config)
         self.config = deepcopy(config)
+        self.version = config.get("world_model_version", 1)
+        self.recipe_version = recipe_version(self.version)
         rng = Random(seed)
         terrain = tuple(tuple(config["terrain"][symbol] for symbol in row) for row in config["map"])
         residents = {
@@ -33,6 +38,7 @@ class Kernel:
                 rng.randrange(row["regen_every"]) if row["regen_every"] else 0,
             )
         self.world = WorldState(0, seed, rng, terrain, residents, resources)
+        self.refs = ReferenceCodec(self.world) if self.version > 1 else None
         rule_mode = config.get("rule_mode", "open")
         if rule_mode not in ("fixed", "open"):
             raise ValueError("invalid scenario rule_mode")
@@ -40,14 +46,16 @@ class Kernel:
             for (inputs, steps), spec in FixtureDemiurgeProvider.FIXTURES.items():
                 duration, type_id, label, units, durability, capability = spec
                 proposal = {
-                    "schema_version": SCHEMA_VERSION, "decision": "accept", "inputs": make_inputs(inputs),
+                    "schema_version": self.recipe_version, "decision": "accept", "inputs": make_inputs(inputs),
                     "steps": list(steps), "duration": duration, "output": {
                         "type": type_id, "label": label, "material_units": units, "durability": durability,
                         "capabilities": [dict(capability)],
                     },
                 }
-                signature = signature_for(inputs, steps)
-                self.world.rules[signature] = validate_proposal(proposal, inputs, steps, signature, "fixed_fixture")
+                signature = signature_for(inputs, steps, self.recipe_version, type_id)
+                self.world.rules[signature] = validate_proposal(
+                    proposal, inputs, steps, signature, "fixed_fixture", self.recipe_version,
+                )
         self.events = []
         self.messages = []
         self.sleep_wakes = []
@@ -66,6 +74,8 @@ class Kernel:
         return event
 
     def new_item(self, type_id, label, qty, material_units, **location_and_features):
+        if self.refs and self.world.next_item >= ORDINAL_LIMIT:
+            raise ValueError("semantic reference ordinal exhausted")
         item_id = f"i{self.world.next_item:06d}"
         self.world.next_item += 1
         item = ItemInstance(item_id, type_id, label, qty, material_units, **location_and_features)
@@ -102,6 +112,54 @@ class Kernel:
             return terrain[y][x]
         return None
 
+    def entity_types(self):
+        """Derive registered definitions from the scenario and recipe registry."""
+        definitions = {
+            "creature": EntityType("creature", Kind.CREATURE, "creature", "Creature"),
+        }
+        for material in sorted(MATERIALS):
+            definitions[material] = EntityType(material, Kind.ITEM, material, material)
+            type_id = f"resource_{material}"
+            definitions[type_id] = EntityType(type_id, Kind.RESOURCE, material, material)
+        note = self.config.get("initial_note")
+        if note:
+            definitions["field_note"] = EntityType(
+                "field_note", Kind.ITEM, "field_note", "Field note",
+                (("inscription", "chars", note["chars"]),),
+            )
+        for rule in self.world.rules.values():
+            definitions[rule.output.type] = self.type_for_rule(rule)
+        return definitions
+
+    def creature_ref(self, identity):
+        return self.refs.reference(Kind.CREATURE, identity, identity) if self.refs else identity
+
+    def item_ref(self, item):
+        return self.refs.reference(Kind.ITEM, item.id, item.type) if self.refs else item.id
+
+    def visible_item(self, item):
+        visible = item.visible()
+        visible["id"] = self.item_ref(item)
+        return visible
+
+    def visible_resource(self, resource):
+        visible = resource.visible()
+        if self.refs:
+            visible["id"] = self.refs.reference(Kind.RESOURCE, (resource.position, resource.type), resource.type)
+            visible["type_id"] = f"resource_{resource.type}"
+        return visible
+
+    def visible_creature(self, creature):
+        visible = {"id": self.creature_ref(creature.id), "position": creature.position}
+        if self.refs:
+            visible["type"] = "creature"
+        return visible
+
+    def visible_inscription(self, inscription):
+        if self.refs and inscription:
+            return {**inscription, "author": self.creature_ref(inscription["author"])}
+        return deepcopy(inscription)
+
     def observation(self, resident):
         position = resident.position
         radius = self.config["visibility"]
@@ -115,22 +173,22 @@ class Kernel:
                     tiles.append({"position": location, "terrain": terrain})
         return {
             "tick": self.world.tick, "self": {
-                "id": resident.id, "position": position, "alive": resident.alive,
+                **self.visible_creature(resident), "alive": resident.alive,
                 "hunger": resident.hunger, "fatigue": resident.fatigue,
                 "load": self.load(inventory), "capacity": self.capacity(inventory),
             },
             "tiles": tiles,
-            "inventory": [item.visible() for item in inventory],
+            "inventory": [self.visible_item(item) for item in inventory],
             "resources": [
-                resource.visible() for resource in self.world.resources.values()
+                self.visible_resource(resource) for resource in self.world.resources.values()
                 if distance(position, resource.position) <= radius
             ],
             "items": [
-                item.visible() for item in self.world.items.values()
+                self.visible_item(item) for item in self.world.items.values()
                 if item.position is not None and distance(position, item.position) <= radius
             ],
             "residents": [
-                {"id": other.id, "position": other.position}
+                self.visible_creature(other)
                 for other in self.world.residents.values()
                 if other.id != resident.id and other.alive
                 and distance(position, other.position) <= radius
@@ -168,7 +226,7 @@ class Kernel:
                 self.event("starved", resident=resident.id, position=resident.position)
                 job = self.world.jobs.pop(resident.id, None)
                 if job is not None and job.kind == "craft":
-                    rule = self.world.rules[job.payload["signature"]]
+                    rule = self.job_rule(job)
                     released = [self.new_item(material, material, quantity, quantity,
                                               position=resident.position).id
                                 for material, quantity in rule.inputs]
@@ -219,7 +277,12 @@ class Kernel:
     def accessible_item(self, resident, item_id, seen, *, owned=False, radius=None):
         held = any(item["id"] == item_id for item in seen["inventory"])
         visible = any(item["id"] == item_id for item in seen["items"])
-        item = self.world.items.get(item_id)
+        if not (held or (visible and not owned)):
+            return None
+        identity = self.refs.identity(Kind.ITEM, item_id) if self.refs else item_id
+        item = self.world.items.get(identity)
+        if item is None or self.item_ref(item) != item_id:
+            return None
         if item and held and item.holder == resident.id:
             return item
         if (item and not owned and visible and item.position is not None
@@ -230,18 +293,22 @@ class Kernel:
     def nearby_resident(self, resident, target, seen, radius):
         if not any(other["id"] == target for other in seen["residents"]):
             return None
-        other = self.world.residents.get(target)
+        identity = self.refs.identity(Kind.CREATURE, target) if self.refs else target
+        other = self.world.residents.get(identity)
+        if other is None or self.creature_ref(other.id) != target:
+            return None
         if other and other.alive and distance(resident.position, other.position) <= radius:
             return other
         return None
 
     def settle(self, resident, action, seen, *, forced=False):
-        if not resident.alive or resident.next_ready_tick > self.world.tick:
+        if (not resident.alive or resident.next_ready_tick > self.world.tick
+                or (self.refs and resident.id in self.world.jobs)):
             return self.denied("not_ready")
-        if (seen.get("tick") != self.world.tick or seen.get("self", {}).get("id") != resident.id
+        if (seen.get("tick") != self.world.tick or seen.get("self", {}).get("id") != self.creature_ref(resident.id)
                 or resident is not self.world.residents.get(resident.id)):
             return self.denied("stale_observation")
-        if not valid_action(action):
+        if not valid_action(action, self.version):
             result = self.denied("invalid_action")
             kind = "wait"
             audited_action = {"kind": "invalid"}
@@ -266,7 +333,7 @@ class Kernel:
 
     def do_inspect(self, resident, action, seen):
         item = self.accessible_item(resident, action["item"], seen, radius=self.config["visibility"])
-        return {"ok": True, "item": item.visible()} if item else self.denied("inaccessible")
+        return {"ok": True, "item": self.visible_item(item)} if item else self.denied("inaccessible")
 
     def do_move(self, resident, action, seen):
         position = tuple(action["position"])
@@ -277,20 +344,37 @@ class Kernel:
         self.event("moved", resident=resident.id, before=before, position=position)
         return {"ok": True, "position": position}
 
+    def gather_target(self, resident, action, seen):
+        if self.version == RESOURCE_TARGET_VERSION:
+            reference = action["resource"]
+            if not any(entry["id"] == reference for entry in seen["resources"]):
+                return None
+            identity = self.refs.identity(Kind.RESOURCE, reference)
+            resource = self.world.resources.get(identity)
+            if (resource is None or self.visible_resource(resource)["id"] != reference
+                    or distance(resource.position, resident.position) > self.config["visibility"]):
+                return None
+        else:
+            position = tuple(action["position"])
+            type_id = action["resource"]
+            if not any(tuple(entry["position"]) == position and entry["type"] == type_id
+                       for entry in seen["resources"]):
+                return None
+            resource = self.world.resources[position, type_id]
+        return resource if distance(resource.position, resident.position) <= self.config["contact"] else None
+
     def do_gather(self, resident, action, seen):
-        position = tuple(action["position"])
-        type_id = action["resource"]
-        if (distance(position, resident.position) > self.config["contact"]
-                or not any(tuple(entry["position"]) == position and entry["type"] == type_id
-                           for entry in seen["resources"])):
+        resource = self.gather_target(resident, action, seen)
+        if resource is None:
             return self.denied("inaccessible")
-        resource = self.world.resources[position, type_id]
+        position, type_id = resource.position, resource.type
+        projected = {"resource": action["resource"]} if self.version == RESOURCE_TARGET_VERSION else {}
         if not resource.amount:
-            return self.denied("depleted")
+            return {**self.denied("depleted"), **projected}
         inventory = self.inventory(resident.id)
         free = self.capacity(inventory) - self.load(inventory)
         if not free:
-            return self.denied("capacity")
+            return {**self.denied("capacity"), **projected}
         base = self.config["gather_amount"][type_id]
         tool = next((item for item in inventory if item.capability("cutting")), None) if type_id == "wood" else None
         bonus = tool.capability("cutting")["amount"] if tool else 0
@@ -316,8 +400,9 @@ class Kernel:
             self.event("capability_used", resident=resident.id, capability="cutting", item=tool.id,
                        bonus=gain, quantity=amount, durability=tool.durability)
         self.event("gathered", resident=resident.id, item=item.id, resource=type_id, position=position,
-                   quantity=amount, remaining=resource.amount)
-        return {"ok": True, "item": item.visible(), "bonus": gain}
+                   quantity=amount, remaining=resource.amount,
+                   **({"resource_ref": projected["resource"]} if projected else {}))
+        return {"ok": True, "item": self.visible_item(item), "bonus": gain, **projected}
 
     def do_take(self, resident, action, seen):
         item = self.accessible_item(resident, action["item"], seen, radius=self.config["contact"])
@@ -328,7 +413,7 @@ class Kernel:
             return self.denied("capacity")
         self.transfer(item, holder=resident.id)
         self.event("transferred", resident=resident.id, item=item.id, holder=resident.id)
-        return {"ok": True, "item": item.visible()}
+        return {"ok": True, "item": self.visible_item(item)}
 
     def do_drop(self, resident, action, seen):
         item = self.accessible_item(resident, action["item"], seen, owned=True)
@@ -339,7 +424,7 @@ class Kernel:
             return self.denied("capacity")
         self.transfer(item, position=resident.position)
         self.event("transferred", resident=resident.id, item=item.id, position=resident.position)
-        return {"ok": True, "item": item.visible()}
+        return {"ok": True, "item": self.visible_item(item)}
 
     def do_give(self, resident, action, seen):
         item = self.accessible_item(resident, action["item"], seen, owned=True)
@@ -352,7 +437,7 @@ class Kernel:
             return self.denied("capacity")
         self.transfer(item, holder=other.id)
         self.event("transferred", resident=resident.id, item=item.id, holder=other.id)
-        return {"ok": True, "item": item.visible(), "to": other.id}
+        return {"ok": True, "item": self.visible_item(item), "to": self.creature_ref(other.id)}
 
     def do_eat(self, resident, action, seen):
         item = self.accessible_item(resident, action["item"], seen, owned=True)
@@ -369,10 +454,10 @@ class Kernel:
         other = self.nearby_resident(resident, action["to"], seen, self.config["communication"])
         if other is None:
             return self.denied("inaccessible")
-        message = {"from": resident.id, "text": action["text"], "tick": self.world.tick}
+        message = {"from": self.creature_ref(resident.id), "text": action["text"], "tick": self.world.tick}
         self.messages.append((other.id, message))
         self.event("speech_sent", resident=resident.id, to=other.id, text=action["text"])
-        return {"ok": True, "to": other.id}
+        return {"ok": True, "to": self.creature_ref(other.id)}
 
     def do_read(self, resident, action, seen):
         item = self.accessible_item(resident, action["item"], seen, radius=self.config["contact"])
@@ -381,7 +466,7 @@ class Kernel:
         if item.capability("inscription") is None:
             return self.denied("unreadable")
         self.event("read", resident=resident.id, item=item.id, inscription=item.text)
-        return {"ok": True, "item": item.id, "inscription": deepcopy(item.text)}
+        return {"ok": True, "item": self.item_ref(item), "inscription": self.visible_inscription(item.text)}
 
     def do_write(self, resident, action, seen):
         item = self.accessible_item(resident, action["item"], seen, radius=self.config["contact"])
@@ -392,7 +477,7 @@ class Kernel:
             return self.denied("unwritable")
         item.text = {"text": action["text"], "author": resident.id, "tick": self.world.tick}
         self.event("written", resident=resident.id, item=item.id, inscription=item.text)
-        return {"ok": True, "item": item.id, "inscription": deepcopy(item.text)}
+        return {"ok": True, "item": self.item_ref(item), "inscription": self.visible_inscription(item.text)}
 
     def craft_inputs(self, resident, action, seen):
         selected = []
@@ -411,6 +496,8 @@ class Kernel:
         return selected, tuple(sorted(totals.items()))
 
     def do_craft(self, resident, action, seen):
+        if self.refs:
+            return self.produce(resident, action, seen)
         try:
             selected, inputs = self.craft_inputs(resident, action, seen)
         except RejectedRule as exc:
@@ -451,15 +538,104 @@ class Kernel:
         else:
             self.event("rule_reused", **recipe_event, rule=rule.public(), source=rule.source)
 
+        return self.start_craft(resident, selected, rule)
+
+    @staticmethod
+    def type_for_rule(rule):
+        output = rule.output
+        return EntityType(
+            output.type, Kind.ITEM, output.type, output.label,
+            tuple((cap.kind, cap.parameter, cap.value) for cap in output.capabilities),
+        )
+
+    def produce(self, resident, action, seen):
+        try:
+            selected, inputs = self.craft_inputs(resident, action, seen)
+        except RejectedRule as exc:
+            return self.denied(exc.reason)
+
+        matches = [rule for rule in self.world.rules.values()
+                   if rule.output.type == action["target"] and rule.inputs == inputs]
+        if "recipe" in action:
+            matches = [rule for rule in matches if rule.id == action["recipe"]]
+        if len(matches) != 1:
+            return self.denied("recipe_required" if matches else "recipe_unavailable")
+        rule = matches[0]
+        self.event("rule_reused", resident=resident.id, signature=rule.signature, rule=rule.public(), source=rule.source)
+        return self.start_craft(resident, selected, rule)
+
+    def do_invent(self, resident, action, seen):
+        try:
+            _, inputs = self.craft_inputs(resident, action, seen)
+        except RejectedRule as exc:
+            return self.denied(exc.reason)
+        if self.config.get("rule_mode") == "fixed":
+            return self.denied("fixed_registry")
+        if self.adjudicate is None:
+            return self.denied("unsupported_recipe")
+        steps = tuple(action["steps"])
+        request = {"schema_version": self.recipe_version, "inputs": make_inputs(inputs),
+                   "steps": steps, "goal": action["goal"]}
+        registry = self.world.rules
+        relevant = [
+            {**rule.public(), "label": rule.output.label,
+             "capabilities": [cap.as_item_capability() for cap in rule.output.capabilities]}
+            for rule in registry.values() if rule.inputs == inputs or rule.output.type == action["goal"]
+        ]
+        audit = {"resident": resident.id, "source": self.rule_source}
+        self.event("adjudication_requested", **audit, request=request)
+        try:
+            proposal = self.adjudicate(resident.id, request, deepcopy(CAPABILITIES), relevant)
+            rule = validate_proposal(proposal, inputs, steps, None, self.rule_source, self.recipe_version)
+            selected, current_inputs = self.craft_inputs(resident, action, seen)
+            if inputs != current_inputs:
+                raise RejectedRule("recipe_mismatch")
+            if not resident.alive or resident.id in self.world.jobs or resident.next_ready_tick > self.world.tick:
+                raise RejectedRule("not_ready")
+            current = registry.get(rule.signature)
+            if current:
+                if (rule.inputs, rule.steps, rule.output, rule.duration) != (
+                    current.inputs, current.steps, current.output, current.duration
+                ):
+                    raise RejectedRule("rule_conflict")
+                rule = current
+            else:
+                entity_type = self.entity_types().get(rule.output.type)
+                if entity_type is not None and entity_type != self.type_for_rule(rule):
+                    raise RejectedRule("type_conflict")
+                if any(existing.id == rule.id for existing in registry.values()):
+                    raise RejectedRule("rule_conflict")
+        except (ProviderFailure, RejectedRule) as exc:
+            reason = exc.code if isinstance(exc, ProviderFailure) else exc.reason
+            self.event("adjudication_rejected", **audit, reason=reason)
+            return self.denied(reason)
+        registry[rule.signature] = rule
+        self.event("rule_reused" if current else "rule_registered", resident=resident.id,
+                   signature=rule.signature, rule=rule.public(), source=rule.source)
+        return self.start_craft(resident, selected, rule)
+
+    def start_craft(self, resident, selected, rule):
         for item, qty in selected:
             self.consume(item, qty)
         due = self.world.tick + rule.duration
-        self.world.jobs[resident.id] = Job(resident.id, "craft", due, {"signature": signature})
-        self.event("craft_started", **recipe_event, rule_id=rule.id, due=due, inputs=make_inputs(rule.inputs))
+        payload = {"signature": rule.signature}
+        if self.refs:
+            payload.update(recipe_id=rule.id, recipe_version=rule.version)
+        self.world.jobs[resident.id] = Job(resident.id, "craft", due, payload)
+        self.event("craft_started", resident=resident.id, signature=rule.signature,
+                   rule_id=rule.id, due=due, inputs=make_inputs(rule.inputs))
         return {"ok": True, "due": due, "rule": rule.public()}
 
-    def finish_craft(self, resident, job):
+    def job_rule(self, job):
         rule = self.world.rules[job.payload["signature"]]
+        if self.refs and job.payload != {
+            "signature": rule.signature, "recipe_id": rule.id, "recipe_version": rule.version,
+        }:
+            raise ValueError("craft job recipe pin differs from registry")
+        return rule
+
+    def finish_craft(self, resident, job):
+        rule = self.job_rule(job)
         output = rule.output
         capabilities = tuple(cap.as_item_capability() for cap in output.capabilities)
         item = self.new_item(output.type, output.label, 1, output.material_units, holder=resident.id,
@@ -499,6 +675,8 @@ class Kernel:
         world = self.world
         if not whole(world.tick) or not whole(world.next_item, 1):
             raise ValueError("invalid world tick or item counter")
+        if self.refs and world.next_item > ORDINAL_LIMIT:
+            raise ValueError("invalid semantic reference ordinal")
         for resident in world.residents.values():
             if self.terrain_at(resident.position) in (None, "water"):
                 raise ValueError(f"invalid resident position: {resident.id}")
@@ -513,6 +691,8 @@ class Kernel:
                     or not whole(resource.amount) or resource.amount > resource.maximum):
                 raise ValueError(f"invalid resource: {resource.position}")
         for key, item in world.items.items():
+            if self.refs and item.text is not None and item.text.get("author") not in world.residents:
+                raise ValueError(f"invalid inscription author: {item.id}")
             if (key != item.id or (item.holder is None) == (item.position is None)
                     or not whole(item.qty, 1) or not whole(item.material_units, 1)
                     or not key.startswith("i") or not key[1:].isascii() or not key[1:].isdigit()
@@ -526,13 +706,28 @@ class Kernel:
             if (resident != job.resident or job.kind not in ("sleep", "craft") or not whole(job.due)
                     or job.due <= world.tick or world.residents[resident].next_ready_tick != job.due):
                 raise ValueError(f"invalid pending job: {resident}")
-        if len({rule.id for rule in world.rules.values()}) != len(world.rules) or len(
-            {rule.output.type for rule in world.rules.values()}
-        ) != len(world.rules):
+        if len({rule.id for rule in world.rules.values()}) != len(world.rules):
+            raise ValueError("duplicate registered rule")
+        if self.version == 1 and len({rule.output.type for rule in world.rules.values()}) != len(world.rules):
             raise ValueError("duplicate registered rule")
         for key, rule in world.rules.items():
-            if (key != rule.signature or key != signature_for(rule.inputs, rule.steps)
+            if (rule.version != self.recipe_version or key != rule.signature
+                    or key != signature_for(rule.inputs, rule.steps, self.recipe_version, rule.output.type)
                     or rule.output.material_units > sum(qty for _, qty in rule.inputs)):
                 raise ValueError(f"invalid rule: {rule.id}")
-        if any(job.kind == "craft" and job.payload["signature"] not in world.rules for job in world.jobs.values()):
-            raise ValueError("craft job references a missing rule")
+        for job in world.jobs.values():
+            if job.kind == "craft":
+                if job.payload.get("signature") not in world.rules:
+                    raise ValueError("craft job references a missing rule")
+                self.job_rule(job)
+        if self.refs:
+            definitions = self.entity_types()
+            for rule in world.rules.values():
+                if definitions[rule.output.type] != self.type_for_rule(rule):
+                    raise ValueError(f"inconsistent item type: {rule.output.type}")
+            for item in world.items.values():
+                definition = definitions.get(item.type)
+                if (definition is None or definition.kind != Kind.ITEM or item.label != definition.label
+                        or item.capabilities != tuple({"kind": kind, parameter: value}
+                                                     for kind, parameter, value in definition.capabilities)):
+                    raise ValueError(f"item differs from its type: {item.id}")

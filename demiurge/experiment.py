@@ -7,6 +7,7 @@ from difflib import unified_diff
 import json
 from pathlib import Path
 
+from .actions import WORLD_VERSIONS
 from .providers import ProviderFailure
 from .runtime import Simulation
 from .world import canonical, state_hash
@@ -71,7 +72,7 @@ def run_experiment(config, seed, ticks, **providers):
     for _ in range(ticks):
         frames.append(frame_for(run, run.step()))
     snapshot = run.snapshot()
-    trace = {"version": TRACE_VERSION, "scenario": deepcopy(run.kernel.config), "seed": seed, "ticks": ticks,
+    trace = {"version": run.kernel.version, "scenario": deepcopy(run.kernel.config), "seed": seed, "ticks": ticks,
              "modes": modes, "budget_unit": "utf8_json_bytes",
              "terrain": run.kernel.world.terrain, "frames": frames, "calls": deepcopy(run.journal.entries),
              "final_world_hash": state_hash(snapshot["world"]), "final_state_hash": state_hash(snapshot)}
@@ -79,7 +80,8 @@ def run_experiment(config, seed, ticks, **providers):
 
 
 def replay(trace, *, on_request=None, **unused_providers):
-    if trace.get("version") != TRACE_VERSION:
+    if (type(trace.get("version")) is not int or trace["version"] not in WORLD_VERSIONS
+            or trace["version"] != trace["scenario"].get("world_model_version", TRACE_VERSION)):
         raise ValueError("unsupported trace version")
     journal = RecordedJournal(trace["calls"], on_request=on_request)
     reconstructed, snapshot = run_experiment(

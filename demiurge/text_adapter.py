@@ -194,6 +194,8 @@ class TextDemiurgeProvider:
 
 
 def configured_providers(config, scenario, *, transport=send_http):
+    if scenario.get("world_model_version", 1) > 1:
+        raise ValueError("SWM is available through the offline demo, checkpoint and replay")
     if not isinstance(config, dict) or not config or config.keys() - {"resident", "dream", "demiurge"}:
         raise ValueError("providers must configure resident, dream or demiurge")
     endpoints = {part: ChatEndpoint(Endpoint.from_mapping(spec), transport) for part, spec in config.items()}

@@ -1,11 +1,19 @@
-"""Validate the bounded crafting DSL before Kernel commits a rule or a job."""
+"""Validate the bounded crafting DSL before Kernel commits a recipe or job.
+
+Production and Invention are original project designs implemented from
+SWM_HANDOFF (REFERENCES.md). Output identity joins the v2 signature so
+material-equivalent declarations can produce different types. Model
+understanding of goals and recipe discovery remain empirical questions.
+"""
 
 from dataclasses import dataclass
 
 from .actions import MAX_QTY, MAX_TEXT, bounded_text, valid_id
+from .semantic import public_type_name
 from .world import MATERIALS, state_hash
 
 SCHEMA_VERSION = 1
+SWM_VERSION = 2
 DURATION_LIMIT = 20
 DURABILITY_LIMIT = 50
 CAPABILITIES = {
@@ -13,6 +21,10 @@ CAPABILITIES = {
     "cutting": {"parameter": "amount", "minimum": 1, "maximum": 4},
     "inscription": {"parameter": "chars", "minimum": 1, "maximum": MAX_TEXT},
 }
+
+
+def recipe_version(world_version):
+    return SWM_VERSION if world_version > SCHEMA_VERSION else SCHEMA_VERSION
 
 
 class RejectedRule(Exception):
@@ -60,8 +72,11 @@ def make_inputs(inputs):
     return [{"type": material, "qty": qty} for material, qty in inputs]
 
 
-def signature_for(inputs, steps):
-    return state_hash({"schema_version": SCHEMA_VERSION, "inputs": make_inputs(sorted(inputs)), "steps": steps})
+def signature_for(inputs, steps, version=SCHEMA_VERSION, output_type=None):
+    identity = {"schema_version": version, "inputs": make_inputs(sorted(inputs)), "steps": steps}
+    if version == SWM_VERSION:
+        identity["output_type"] = output_type
+    return state_hash(identity)
 
 
 def has_fields(value, fields):
@@ -72,10 +87,10 @@ def integer_in(value, minimum, maximum):
     return type(value) is int and minimum <= value <= maximum
 
 
-def proposal_shape(proposal):
+def proposal_shape(proposal, version=SCHEMA_VERSION):
     if not isinstance(proposal, dict) or type(proposal.get("schema_version")) is not int:
         return False
-    if proposal["schema_version"] != SCHEMA_VERSION:
+    if proposal["schema_version"] != version:
         return False
     if proposal.get("decision") == "reject":
         return proposal.keys() == {"schema_version", "decision"}
@@ -83,8 +98,8 @@ def proposal_shape(proposal):
             and proposal.keys() == {"schema_version", "decision", "inputs", "steps", "duration", "output"})
 
 
-def validate_proposal(proposal, inputs, steps, signature, source):
-    if not proposal_shape(proposal):
+def validate_proposal(proposal, inputs, steps, signature, source, version=SCHEMA_VERSION):
+    if not proposal_shape(proposal, version):
         raise RejectedRule("invalid_schema")
     if proposal["decision"] == "reject":
         raise RejectedRule("provider_rejected")
@@ -108,6 +123,10 @@ def validate_proposal(proposal, inputs, steps, signature, source):
     if (not valid_id(type_id) or type_id in MATERIALS or type_id == "field_note"
             or not bounded_text(label) or not 1 <= len(label) <= 48 or not label.isprintable()):
         raise RejectedRule("invalid_output")
+    if version == SWM_VERSION:
+        if (not public_type_name(type_id, label) or type_id == "creature" or type_id.startswith("resource_")):
+            raise RejectedRule("invalid_output")
+        signature = signature_for(inputs, steps, version, type_id)
     if not integer_in(output["material_units"], 1, sum(qty for _, qty in inputs)):
         raise RejectedRule("invalid_material_balance")
     if not integer_in(output["durability"], 1, DURABILITY_LIMIT):
@@ -131,5 +150,5 @@ def validate_proposal(proposal, inputs, steps, signature, source):
         id=f"rule-{signature[:16]}", signature=signature, inputs=inputs, steps=steps, duration=duration,
         output=Output(type_id, label, output["material_units"], output["durability"],
                       tuple(capabilities[kind] for kind in sorted(capabilities))),
-        version=SCHEMA_VERSION, source=source,
+        version=version, source=source,
     )

@@ -1,0 +1,8 @@
+# Research references
+
+| Key | Source |
+| --- | --- |
+| SWM_HANDOFF | Project Demiurge Semantic World Model Handoff（项目内部设计交接）, 2026-12-04 |
+| RDF11 | W3C, [RDF 1.1 Concepts and Abstract Syntax §1.3](https://www.w3.org/TR/rdf11-concepts/#section-IRIs), 2014 |
+| THOR | AI2-THOR, [Object Metadata](https://ai2thor.allenai.org/ithor/documentation/environment-state/#object-metadata) and [Object State Changes](https://ai2thor.allenai.org/ithor/documentation/object-state-changes/) |
+| SWI_PRIOR | [Semantic World Interface research archive](https://github.com/riddle51/project-demiurge/tree/research/semantic-world-interface-2026-12-04/reports/research/2026-12-04-semantic-world-interface/) |

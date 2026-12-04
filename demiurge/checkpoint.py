@@ -6,9 +6,9 @@ from pathlib import Path
 from random import Random
 from tempfile import NamedTemporaryFile
 
-from .actions import STEPS, MAX_STEPS
+from .actions import STEPS, MAX_STEPS, WORLD_VERSIONS
 from .providers import FixtureDemiurgeProvider, ScriptedResidentProvider
-from .rules import make_inputs, signature_for, validate_proposal, RejectedRule
+from .rules import make_inputs, recipe_version, signature_for, validate_proposal, RejectedRule
 from .runtime import AgentRuntimeState, Simulation
 from .world import ItemInstance, Job, ResidentState, Resource, WorldState, canonical, state_hash, strict_json
 
@@ -38,7 +38,7 @@ def save_checkpoint(run, path):
     """Publish a complete JSON file using same-directory atomic replacement."""
     require(run.at_tick_boundary, "cannot save during an incomplete tick")
     world = run.kernel.world
-    content = {"version": VERSION, "scenario": run.kernel.config, "modes": run.modes,
+    content = {"version": run.kernel.version, "scenario": run.kernel.config, "modes": run.modes,
                "providers": provider_ids(run), "state": run.snapshot(),
                "item_order": list(world.items), "rule_order": list(world.rules)}
     packed = canonical({"checkpoint": content, "digest": state_hash(content)})
@@ -63,17 +63,17 @@ def ordered(rows, keys):
     return ((key, rows[key]) for key in keys)
 
 
-def read_rule(raw, signature):
+def read_rule(raw, signature, version):
     inputs = tuple(tuple(pair) for pair in raw["inputs"])
     steps = raw["steps"]
     require(1 <= len(steps) <= MAX_STEPS and all(step in STEPS for step in steps), "unknown rule steps")
-    require(signature == signature_for(inputs, steps), "rule signature mismatch")
+    require(signature == signature_for(inputs, steps, version, raw["output"]["type"]), "rule signature mismatch")
     output = raw["output"].copy()
     output["capabilities"] = [{"kind": cap["kind"], cap["parameter"]: cap["value"]}
                               for cap in output["capabilities"]]
     proposal = {"schema_version": raw["version"], "decision": "accept", "inputs": make_inputs(inputs),
                 "steps": steps, "duration": raw["duration"], "output": output}
-    rule = validate_proposal(proposal, inputs, steps, signature, raw["source"])
+    rule = validate_proposal(proposal, inputs, steps, signature, raw["source"], version)
     require(canonical(asdict(rule)) == canonical(raw), "rule definition differs from validated DSL")
     return rule
 
@@ -104,7 +104,8 @@ def decode_world(content, initial):
         items[key] = ItemInstance(**{**row, "position": tuple(position) if position is not None else None,
                                      "capabilities": tuple(row["capabilities"])})
     jobs = {key: Job(**row) for key, row in state["jobs"].items()}
-    rules = {key: read_rule(row, key) for key, row in ordered(state["rules"], content["rule_order"])}
+    version = recipe_version(content["version"])
+    rules = {key: read_rule(row, key, version) for key, row in ordered(state["rules"], content["rule_order"])}
     require(all(key in rules and rules[key] == val for key, val in initial.rules.items()), "fixed rule changed")
     world = WorldState(state["tick"], initial.seed, rng, initial.terrain, residents, resources,
                        items, jobs, rules, state["next_item"])
@@ -117,7 +118,8 @@ def load_checkpoint(path, *, resident_provider=None, demiurge_provider=None, jou
     try:
         packed = strict_json(Path(path).read_text(encoding="ascii"))
         content = packed["checkpoint"]
-        require(type(content["version"]) is int and content["version"] == VERSION, "unsupported format")
+        require(type(content["version"]) is int and content["version"] in WORLD_VERSIONS
+                and content["version"] == content["scenario"].get("world_model_version", VERSION), "unsupported format")
         require(state_hash(content) == packed["digest"], "content digest mismatch")
         seed = content["state"]["world"]["seed"]
         run = Simulation(content["scenario"], seed, resident_provider=resident_provider,

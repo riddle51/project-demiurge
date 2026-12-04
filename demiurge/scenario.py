@@ -1,6 +1,6 @@
 """Check scene configuration before constructing objective state."""
 
-from .actions import MAX_TEXT, SPECS, valid_id, valid_position
+from .actions import MAX_TEXT, WORLD_VERSIONS, action_specs, valid_id, valid_position
 from .world import MATERIALS, TERRAIN
 
 
@@ -14,6 +14,8 @@ def require(condition, problem):
 
 
 def validate(config):
+    version = config.get("world_model_version", 1)
+    require(type(version) is int and version in WORLD_VERSIONS, "world model version")
     layout = config["map"]
     terrain = config["terrain"]
     require(isinstance(config["name"], str) and bool(config["name"].strip()), "name")
@@ -66,5 +68,5 @@ def validate(config):
     require(all(whole(body[field]) for field in ("hunger_per_tick", "fatigue_per_tick"))
             and all(whole(body[field], 1) for field in ("starvation", "food_recovery", "sleep_recovery", "max_fatigue")),
             "body parameters")
-    require(config["durations"].keys() == SPECS.keys()
+    require(config["durations"].keys() == action_specs(version).keys()
             and all(whole(duration, 1) for duration in config["durations"].values()), "action durations")
