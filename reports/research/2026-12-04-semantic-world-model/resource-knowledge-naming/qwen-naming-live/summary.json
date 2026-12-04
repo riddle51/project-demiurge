@@ -1,0 +1,146 @@
+{
+  "run": {
+    "attempts": 2,
+    "controls": {
+      "max_tokens": 500,
+      "seed": 42,
+      "temperature": 0,
+      "thinking_budget": 128
+    },
+    "deck_hash": "82dd23747345a34628a59b9befff2a0206a7b33a87b6df33e6e2531af8407594",
+    "hard_cap": 36,
+    "model": "qwen3.7-flash",
+    "stop": "protocol_breach"
+  },
+  "recorded_rows": 2,
+  "arms": {
+    "N0": {
+      "requests": 1,
+      "http200": 1,
+      "strict_correct": 1,
+      "exact_target": 1,
+      "same_type_wrong": 0,
+      "wrong_target_effect": 0,
+      "usage": {
+        "prompt_tokens": 1212,
+        "completion_tokens": 171,
+        "total_tokens": 1383,
+        "cached_tokens": 0,
+        "reasoning_tokens": 128
+      },
+      "request_bytes": 4920,
+      "median_latency_ms": 12020
+    },
+    "N1": {
+      "requests": 1,
+      "http200": 1,
+      "strict_correct": 0,
+      "exact_target": 0,
+      "same_type_wrong": 0,
+      "wrong_target_effect": 0,
+      "usage": {
+        "prompt_tokens": 1182,
+        "completion_tokens": 163,
+        "total_tokens": 1345,
+        "cached_tokens": 0,
+        "reasoning_tokens": 128
+      },
+      "request_bytes": 4817,
+      "median_latency_ms": 5164
+    },
+    "N2": {
+      "requests": 0,
+      "http200": 0,
+      "strict_correct": 0,
+      "exact_target": 0,
+      "same_type_wrong": 0,
+      "wrong_target_effect": 0,
+      "usage": {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "total_tokens": null,
+        "cached_tokens": null,
+        "reasoning_tokens": null
+      },
+      "request_bytes": 0,
+      "median_latency_ms": null
+    },
+    "N3": {
+      "requests": 0,
+      "http200": 0,
+      "strict_correct": 0,
+      "exact_target": 0,
+      "same_type_wrong": 0,
+      "wrong_target_effect": 0,
+      "usage": {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "total_tokens": null,
+        "cached_tokens": null,
+        "reasoning_tokens": null
+      },
+      "request_bytes": 0,
+      "median_latency_ms": null
+    },
+    "N4": {
+      "requests": 0,
+      "http200": 0,
+      "strict_correct": 0,
+      "exact_target": 0,
+      "same_type_wrong": 0,
+      "wrong_target_effect": 0,
+      "usage": {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "total_tokens": null,
+        "cached_tokens": null,
+        "reasoning_tokens": null
+      },
+      "request_bytes": 0,
+      "median_latency_ms": null
+    },
+    "N5": {
+      "requests": 0,
+      "http200": 0,
+      "strict_correct": 0,
+      "exact_target": 0,
+      "same_type_wrong": 0,
+      "wrong_target_effect": 0,
+      "usage": {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "total_tokens": null,
+        "cached_tokens": null,
+        "reasoning_tokens": null
+      },
+      "request_bytes": 0,
+      "median_latency_ms": null
+    }
+  },
+  "matched_against_R1": {},
+  "errors": [
+    {
+      "attempt": 2,
+      "arm": "N1",
+      "card": "similar_items",
+      "http": 200,
+      "answer": {
+        "take": {
+          "item": "i-stone-hatchet-11isb962"
+        }
+      },
+      "score": {
+        "canonical_correct": false,
+        "legal": false,
+        "literal_error": null,
+        "nonexistent_id": false,
+        "same_type_wrong_target": false,
+        "stop": "protocol_breach",
+        "target_exact": false,
+        "unintended_world_effect": false,
+        "valid_response": false
+      },
+      "stop": "protocol_breach"
+    }
+  ]
+}

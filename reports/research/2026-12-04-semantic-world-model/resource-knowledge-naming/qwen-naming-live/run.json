@@ -1,0 +1,1 @@
+{"attempts": 2, "controls": {"max_tokens": 500, "seed": 42, "temperature": 0, "thinking_budget": 128}, "deck_hash": "82dd23747345a34628a59b9befff2a0206a7b33a87b6df33e6e2531af8407594", "hard_cap": 36, "model": "qwen3.7-flash", "stop": "protocol_breach"}
