@@ -1,0 +1,679 @@
+{
+  "freeze_format": 1,
+  "world_model_version": 2,
+  "implementation_commit": "f03a5ce0d371db474dee6607d5bac54829a3b1b1",
+  "research_branch": "research/semantic-world-model-2026-12-04",
+  "remote_main_baseline": "e7593cfacbfe80cccd7c19bdf2442f5ca1169380",
+  "handoff_baseline_ancestor": "ca05ab12438f45962bb5a00ce7d25be104bda97a",
+  "http_request_limit": 0,
+  "http_requests": 0,
+  "kinds": {
+    "c": "Creature",
+    "i": "Item",
+    "r": "Resource"
+  },
+  "entity_type": {
+    "fields": [
+      "id",
+      "kind",
+      "slug",
+      "label",
+      "capabilities"
+    ],
+    "builtin_ids": {
+      "creature": "creature",
+      "material_item": "<material>",
+      "resource": "resource_<material>",
+      "writing_item": "field_note"
+    },
+    "dynamic_id": "[a-z][a-z0-9]*(?:_[a-z0-9]+)* (up to 32 ASCII characters)",
+    "invariants": [
+      "label",
+      "capability kinds and parameters"
+    ],
+    "recipe_fields": [
+      "duration",
+      "durability",
+      "material_units"
+    ],
+    "capabilities": {
+      "carry_bonus": {
+        "parameter": "amount",
+        "minimum": 1,
+        "maximum": 8
+      },
+      "cutting": {
+        "parameter": "amount",
+        "minimum": 1,
+        "maximum": 4
+      },
+      "inscription": {
+        "parameter": "chars",
+        "minimum": 1,
+        "maximum": 192
+      }
+    }
+  },
+  "semantic_reference": {
+    "codec": 2,
+    "format": "R1",
+    "max_characters": 32,
+    "scope": "one world",
+    "grammar": "(c|i|r)_<stem>_<8 lowercase base32 digits 0-9a-v>",
+    "domain": 1099511627776,
+    "algorithm": "sha256('demiurge/swm/v2/' + seed) first five bytes odd multiplier, next five offset; affine permutation modulo 2^40",
+    "ordinals": {
+      "c": "sorted scenario Creature IDs, zero-based",
+      "r": "sorted (position,type), zero-based",
+      "i": "existing item counter, one-based"
+    },
+    "projection": {
+      "observation": [
+        "self.id",
+        "residents[].id",
+        "inventory[].id",
+        "items[].id",
+        "resources[].id"
+      ],
+      "action": [
+        "item",
+        "to",
+        "inputs[].item"
+      ],
+      "feedback": [
+        "item",
+        "item.id",
+        "to",
+        "inscription.author",
+        "observation (authorized nested)"
+      ],
+      "inbox": [
+        "from"
+      ],
+      "runtime": [
+        "Creature prefix",
+        "projected structured Dream source"
+      ],
+      "verbatim": [
+        "goal",
+        "speech.text",
+        "inscription.text",
+        "Dream text"
+      ]
+    },
+    "authorization": "exact ref plus original observation, current distance/possession checks"
+  },
+  "tool_schema": {
+    "actions": {
+      "observe": {},
+      "inspect": {
+        "item": "id"
+      },
+      "move": {
+        "position": "position"
+      },
+      "gather": {
+        "position": "position",
+        "resource": "resource"
+      },
+      "take": {
+        "item": "id"
+      },
+      "drop": {
+        "item": "id"
+      },
+      "give": {
+        "item": "id",
+        "to": "id"
+      },
+      "eat": {
+        "item": "id"
+      },
+      "speak": {
+        "to": "id",
+        "text": "text"
+      },
+      "read": {
+        "item": "id"
+      },
+      "write": {
+        "item": "id",
+        "text": "text"
+      },
+      "craft": {
+        "target": "type_id",
+        "inputs": "inputs",
+        "recipe": "optional_recipe_id"
+      },
+      "sleep": {},
+      "wait": {},
+      "invent": {
+        "goal": "goal",
+        "inputs": "inputs",
+        "steps": "steps"
+      }
+    },
+    "materials": [
+      "food",
+      "wood",
+      "stone",
+      "fiber"
+    ],
+    "steps": [
+      "cut",
+      "bind",
+      "weave",
+      "shape",
+      "inscribe"
+    ],
+    "limits": {
+      "max_text_chars": 192,
+      "max_input_items": 8,
+      "max_input_quantity": 24,
+      "max_steps": 5
+    },
+    "world_model_version": 2,
+    "protocol": {
+      "references": "Copy an observed item or Creature id exactly. References do not grant access.",
+      "gather": "Use the observed resource position and material type.",
+      "craft": "Declare a registered item type and exact quantities. Supply a recipe id if required.",
+      "invent": "Declare your goal, exact quantities, and ordered process steps."
+    }
+  },
+  "recipe": {
+    "knowledge_policy": "guess or learn via authorized result, speech or note; no Creature registry broadcast",
+    "signature": [
+      "schema_version",
+      "output_type",
+      "normalized exact material quantities",
+      "ordered steps"
+    ],
+    "job_pin": [
+      "signature",
+      "recipe_id",
+      "recipe_version"
+    ],
+    "known_craft_adjudication_calls": 0,
+    "open_valid_invent_requires_adjudication": true,
+    "closed_invent_status": "fixed_registry",
+    "unknown_type_or_no_recipe_status": "recipe_unavailable",
+    "ambiguous_recipe_status": "recipe_required",
+    "inaccessible_status": "inaccessible",
+    "proposal_conflicts": [
+      "rule_conflict",
+      "type_conflict"
+    ],
+    "time": {
+      "invalid_schema": "wait duration",
+      "valid_but_refused": "attempted action duration",
+      "stale_or_unready": "unchanged",
+      "started": "recipe duration"
+    }
+  },
+  "compatibility": {
+    "v1": "original unprojected codec, signatures and replay; Dream untouched",
+    "v2": "explicit scenario, trace and checkpoint version; defaults opt out"
+  },
+  "fixtures": {
+    "seeds": [
+      7,
+      42,
+      91
+    ],
+    "b0": [
+      "common-b0-7.trace.json",
+      "common-b0-42.trace.json",
+      "common-b0-91.trace.json"
+    ],
+    "b0_runner": "python -m tools.semantic_world_model_fixtures --out /tmp/swm-evidence",
+    "same_material_distinct_types": [
+      "stone_hatchet",
+      "stone_marker"
+    ],
+    "default_tape_reference_bytes": {
+      "R0": {
+        "counts": {
+          "adjudicate": 6,
+          "compact": 177,
+          "decide": 468,
+          "settled_action": 654
+        },
+        "peaks": {
+          "action": 149,
+          "adjudication_payload": 334,
+          "dream_output": 201,
+          "dream_source": 4381,
+          "dream_text": 201,
+          "epoch_budget": 5501,
+          "history": 4327,
+          "observation": 1456,
+          "result": 1097,
+          "schema": 1026,
+          "schema_instructions_examples": 2044,
+          "wire": 7206
+        },
+        "totals": {
+          "action": 13110,
+          "adjudication_payload": 1902,
+          "dream_output": 16389,
+          "dream_source": 648923,
+          "dream_text": 50313,
+          "epoch_budget": 1752129,
+          "history": 1124021,
+          "observation": 554814,
+          "result": 20060,
+          "schema": 480168,
+          "schema_instructions_examples": 956487,
+          "wire": 3241454
+        },
+        "wire_by_operation": {
+          "compact": 840917,
+          "decide": 2400537
+        }
+      },
+      "R1": {
+        "counts": {
+          "adjudicate": 6,
+          "compact": 177,
+          "decide": 468,
+          "settled_action": 654
+        },
+        "peaks": {
+          "action": 166,
+          "adjudication_payload": 334,
+          "dream_output": 201,
+          "dream_source": 4795,
+          "dream_text": 201,
+          "epoch_budget": 5926,
+          "history": 4741,
+          "observation": 1619,
+          "result": 1221,
+          "schema": 1026,
+          "schema_instructions_examples": 2089,
+          "wire": 7713
+        },
+        "totals": {
+          "action": 13704,
+          "adjudication_payload": 1902,
+          "dream_output": 16389,
+          "dream_source": 710120,
+          "dream_text": 50313,
+          "epoch_budget": 1870092,
+          "history": 1235111,
+          "observation": 617736,
+          "result": 21176,
+          "schema": 480168,
+          "schema_instructions_examples": 977547,
+          "wire": 3457214
+        },
+        "wire_by_operation": {
+          "compact": 909266,
+          "decide": 2547948
+        }
+      },
+      "R1_without_resource_ref": {
+        "counts": {
+          "adjudicate": 6,
+          "compact": 177,
+          "decide": 468,
+          "settled_action": 654
+        },
+        "peaks": {
+          "action": 166,
+          "adjudication_payload": 334,
+          "dream_output": 201,
+          "dream_source": 4513,
+          "dream_text": 201,
+          "epoch_budget": 5644,
+          "history": 4459,
+          "observation": 1525,
+          "result": 1127,
+          "schema": 1026,
+          "schema_instructions_examples": 2089,
+          "wire": 7383
+        },
+        "totals": {
+          "action": 13704,
+          "adjudication_payload": 1902,
+          "dream_output": 16389,
+          "dream_source": 668102,
+          "dream_text": 50313,
+          "epoch_budget": 1790568,
+          "history": 1157561,
+          "observation": 573744,
+          "result": 20612,
+          "schema": 480168,
+          "schema_instructions_examples": 977547,
+          "wire": 3314984
+        },
+        "wire_by_operation": {
+          "compact": 860096,
+          "decide": 2454888
+        }
+      },
+      "R2": {
+        "counts": {
+          "adjudicate": 6,
+          "compact": 177,
+          "decide": 468,
+          "settled_action": 654
+        },
+        "peaks": {
+          "action": 164,
+          "adjudication_payload": 334,
+          "dream_output": 201,
+          "dream_source": 4771,
+          "dream_text": 201,
+          "epoch_budget": 5901,
+          "history": 4717,
+          "observation": 1609,
+          "result": 1214,
+          "schema": 1026,
+          "schema_instructions_examples": 2084,
+          "wire": 7684
+        },
+        "totals": {
+          "action": 13635,
+          "adjudication_payload": 1902,
+          "dream_output": 16389,
+          "dream_source": 706589,
+          "dream_text": 50313,
+          "epoch_budget": 1863210,
+          "history": 1228730,
+          "observation": 614172,
+          "result": 21095,
+          "schema": 480168,
+          "schema_instructions_examples": 975207,
+          "wire": 3444929
+        },
+        "wire_by_operation": {
+          "compact": 905735,
+          "decide": 2539194
+        }
+      },
+      "Rtyped": {
+        "counts": {
+          "adjudicate": 6,
+          "compact": 177,
+          "decide": 468,
+          "settled_action": 654
+        },
+        "peaks": {
+          "action": 155,
+          "adjudication_payload": 334,
+          "dream_output": 201,
+          "dream_source": 4660,
+          "dream_text": 201,
+          "epoch_budget": 5788,
+          "history": 4606,
+          "observation": 1555,
+          "result": 1186,
+          "schema": 1026,
+          "schema_instructions_examples": 2063,
+          "wire": 7553
+        },
+        "totals": {
+          "action": 13317,
+          "adjudication_payload": 1902,
+          "dream_output": 16389,
+          "dream_source": 690131,
+          "dream_text": 50313,
+          "epoch_budget": 1832610,
+          "history": 1199609,
+          "observation": 597534,
+          "result": 20735,
+          "schema": 480168,
+          "schema_instructions_examples": 965484,
+          "wire": 3389447
+        },
+        "wire_by_operation": {
+          "compact": 889277,
+          "decide": 2500170
+        }
+      },
+      "resource_ref_delta": {
+        "action": 0,
+        "adjudication_payload": 0,
+        "dream_output": 0,
+        "dream_source": 42018,
+        "dream_text": 0,
+        "epoch_budget": 79524,
+        "history": 77550,
+        "observation": 43992,
+        "result": 564,
+        "schema": 0,
+        "schema_instructions_examples": 0,
+        "wire": 142230
+      }
+    },
+    "manufacturing_tape_reference_bytes": {
+      "R0": {
+        "counts": {
+          "adjudicate": 12,
+          "compact": 6,
+          "decide": 402,
+          "settled_action": 402
+        },
+        "peaks": {
+          "action": 152,
+          "adjudication_payload": 1031,
+          "dream_output": 32,
+          "dream_source": 41634,
+          "dream_text": 32,
+          "epoch_budget": 52817,
+          "history": 50312,
+          "observation": 1896,
+          "result": 188,
+          "schema": 1026,
+          "schema_instructions_examples": 2044,
+          "wire": 62934
+        },
+        "totals": {
+          "action": 9921,
+          "adjudication_payload": 8166,
+          "dream_output": 192,
+          "dream_source": 225828,
+          "dream_text": 1536,
+          "epoch_budget": 9704561,
+          "history": 8846251,
+          "observation": 508498,
+          "result": 10650,
+          "schema": 412452,
+          "schema_instructions_examples": 821622,
+          "wire": 12002117
+        },
+        "wire_by_operation": {
+          "compact": 269226,
+          "decide": 11732891
+        }
+      },
+      "R1": {
+        "counts": {
+          "adjudicate": 12,
+          "compact": 6,
+          "decide": 402,
+          "settled_action": 402
+        },
+        "peaks": {
+          "action": 169,
+          "adjudication_payload": 1031,
+          "dream_output": 32,
+          "dream_source": 45848,
+          "dream_text": 32,
+          "epoch_budget": 58036,
+          "history": 55396,
+          "observation": 2098,
+          "result": 188,
+          "schema": 1026,
+          "schema_instructions_examples": 2089,
+          "wire": 68859
+        },
+        "totals": {
+          "action": 10278,
+          "adjudication_payload": 8166,
+          "dream_output": 192,
+          "dream_source": 248280,
+          "dream_text": 1536,
+          "epoch_budget": 10634228,
+          "history": 9736327,
+          "observation": 566119,
+          "result": 10956,
+          "schema": 412452,
+          "schema_instructions_examples": 839712,
+          "wire": 13080176
+        },
+        "wire_by_operation": {
+          "compact": 293694,
+          "decide": 12786482
+        }
+      },
+      "R1_without_resource_ref": {
+        "counts": {
+          "adjudicate": 12,
+          "compact": 6,
+          "decide": 402,
+          "settled_action": 402
+        },
+        "peaks": {
+          "action": 169,
+          "adjudication_payload": 1031,
+          "dream_output": 32,
+          "dream_source": 43592,
+          "dream_text": 32,
+          "epoch_budget": 54088,
+          "history": 51542,
+          "observation": 2004,
+          "result": 188,
+          "schema": 1026,
+          "schema_instructions_examples": 2089,
+          "wire": 64239
+        },
+        "totals": {
+          "action": 10278,
+          "adjudication_payload": 8166,
+          "dream_output": 192,
+          "dream_source": 236436,
+          "dream_text": 1536,
+          "epoch_budget": 9986474,
+          "history": 9114517,
+          "observation": 528331,
+          "result": 10956,
+          "schema": 412452,
+          "schema_instructions_examples": 839712,
+          "wire": 12308306
+        },
+        "wire_by_operation": {
+          "compact": 279834,
+          "decide": 12028472
+        }
+      },
+      "R2": {
+        "counts": {
+          "adjudicate": 12,
+          "compact": 6,
+          "decide": 402,
+          "settled_action": 402
+        },
+        "peaks": {
+          "action": 167,
+          "adjudication_payload": 1031,
+          "dream_output": 32,
+          "dream_source": 45587,
+          "dream_text": 32,
+          "epoch_budget": 57741,
+          "history": 55109,
+          "observation": 2086,
+          "result": 188,
+          "schema": 1026,
+          "schema_instructions_examples": 2084,
+          "wire": 68560
+        },
+        "totals": {
+          "action": 10236,
+          "adjudication_payload": 8166,
+          "dream_output": 192,
+          "dream_source": 246873,
+          "dream_text": 1536,
+          "epoch_budget": 10580033,
+          "history": 9684496,
+          "observation": 562750,
+          "result": 10920,
+          "schema": 412452,
+          "schema_instructions_examples": 837702,
+          "wire": 13022966
+        },
+        "wire_by_operation": {
+          "compact": 292287,
+          "decide": 12730679
+        }
+      },
+      "Rtyped": {
+        "counts": {
+          "adjudicate": 12,
+          "compact": 6,
+          "decide": 402,
+          "settled_action": 402
+        },
+        "peaks": {
+          "action": 158,
+          "adjudication_payload": 1031,
+          "dream_output": 32,
+          "dream_source": 44073,
+          "dream_text": 32,
+          "epoch_budget": 56562,
+          "history": 53961,
+          "observation": 2001,
+          "result": 188,
+          "schema": 1026,
+          "schema_instructions_examples": 2063,
+          "wire": 67363
+        },
+        "totals": {
+          "action": 10047,
+          "adjudication_payload": 8166,
+          "dream_output": 192,
+          "dream_source": 238743,
+          "dream_text": 1536,
+          "epoch_budget": 10338881,
+          "history": 9453013,
+          "observation": 546091,
+          "result": 10758,
+          "schema": 412452,
+          "schema_instructions_examples": 829326,
+          "wire": 12766448
+        },
+        "wire_by_operation": {
+          "compact": 284157,
+          "decide": 12482291
+        }
+      },
+      "resource_ref_delta": {
+        "action": 0,
+        "adjudication_payload": 0,
+        "dream_output": 0,
+        "dream_source": 11844,
+        "dream_text": 0,
+        "epoch_budget": 647754,
+        "history": 621810,
+        "observation": 37788,
+        "result": 0,
+        "schema": 0,
+        "schema_instructions_examples": 0,
+        "wire": 771870
+      }
+    },
+    "raw": [
+      "manufacturing-bytes.json",
+      "demo-bytes.json"
+    ]
+  },
+  "pending": [
+    "independent reviewer signoff",
+    "user acceptance",
+    "interactive viewer check",
+    "real-model inference",
+    "natural live Dream frequency",
+    "token and cost",
+    "post-SWM Interface handoff"
+  ]
+}
