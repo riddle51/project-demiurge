@@ -1,0 +1,23 @@
+{
+  "category_codes": {
+    "c": "Creature",
+    "i": "Item",
+    "r": "Resource"
+  },
+  "decision_basis": "accuracy tie on the collision-free paired fixtures; retain the existing scoped R1 scheme with category separation, not a model win",
+  "deck_sha256": "5e67497dcb084e95c7fde8ce9c24746be7870371edf1db4ca4d944cc6916c9c2",
+  "formal_attempts": 30,
+  "interface_changed": false,
+  "journal_sha256": "f0a58cfe2b399c14ea8fc7f1767037709d68d84785e2efd74d2baacde6e0df7f",
+  "main_merged": false,
+  "model": "qwen3.7-flash",
+  "per_arm_questions": 5,
+  "pilot_attempts_excluded": 2,
+  "runner_sha256": "95aa82cbaf74d89d08383e37126cf3e49214524733609f9f0abaafbc4394cd68",
+  "selected": "N0",
+  "selected_format": "<category>_<snake_case_stem>_<8-character suffix>",
+  "source_candidate_commit": "4468e56672faf0a930d2b4958121e31d24cbfa43",
+  "status": "ready_for_merge_review",
+  "swi_started": false,
+  "unused_requests": 4
+}

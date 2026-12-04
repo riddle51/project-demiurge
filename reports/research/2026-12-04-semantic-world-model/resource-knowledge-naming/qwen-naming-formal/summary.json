@@ -1,0 +1,446 @@
+{
+  "arms": {
+    "N0": {
+      "answered": 5,
+      "attempted": 5,
+      "entity_assessable": 5,
+      "entity_correct": 5,
+      "entity_rate": 1.0,
+      "exact": 5,
+      "exact_rate": 1.0,
+      "not_run_or_unreturned": 0,
+      "planned": 5,
+      "reported_usage": {
+        "cached_tokens": {
+          "responses_reporting": 5,
+          "total": 0
+        },
+        "completion_tokens": {
+          "responses_reporting": 5,
+          "total": 713
+        },
+        "prompt_tokens": {
+          "responses_reporting": 5,
+          "total": 5790
+        },
+        "reasoning_tokens": {
+          "responses_reporting": 5,
+          "total": 640
+        },
+        "total_tokens": {
+          "responses_reporting": 5,
+          "total": 6503
+        }
+      },
+      "request_bytes": 22308,
+      "unassessable": 0
+    },
+    "N1": {
+      "answered": 5,
+      "attempted": 5,
+      "entity_assessable": 5,
+      "entity_correct": 5,
+      "entity_rate": 1.0,
+      "exact": 5,
+      "exact_rate": 1.0,
+      "not_run_or_unreturned": 0,
+      "planned": 5,
+      "reported_usage": {
+        "cached_tokens": {
+          "responses_reporting": 5,
+          "total": 0
+        },
+        "completion_tokens": {
+          "responses_reporting": 5,
+          "total": 713
+        },
+        "prompt_tokens": {
+          "responses_reporting": 5,
+          "total": 5790
+        },
+        "reasoning_tokens": {
+          "responses_reporting": 5,
+          "total": 640
+        },
+        "total_tokens": {
+          "responses_reporting": 5,
+          "total": 6503
+        }
+      },
+      "request_bytes": 22308,
+      "unassessable": 0
+    },
+    "N2": {
+      "answered": 5,
+      "attempted": 5,
+      "entity_assessable": 5,
+      "entity_correct": 5,
+      "entity_rate": 1.0,
+      "exact": 5,
+      "exact_rate": 1.0,
+      "not_run_or_unreturned": 0,
+      "planned": 5,
+      "reported_usage": {
+        "cached_tokens": {
+          "responses_reporting": 5,
+          "total": 0
+        },
+        "completion_tokens": {
+          "responses_reporting": 5,
+          "total": 704
+        },
+        "prompt_tokens": {
+          "responses_reporting": 5,
+          "total": 5647
+        },
+        "reasoning_tokens": {
+          "responses_reporting": 5,
+          "total": 640
+        },
+        "total_tokens": {
+          "responses_reporting": 5,
+          "total": 6351
+        }
+      },
+      "request_bytes": 22043,
+      "unassessable": 0
+    },
+    "N3": {
+      "answered": 5,
+      "attempted": 5,
+      "entity_assessable": 5,
+      "entity_correct": 5,
+      "entity_rate": 1.0,
+      "exact": 5,
+      "exact_rate": 1.0,
+      "not_run_or_unreturned": 0,
+      "planned": 5,
+      "reported_usage": {
+        "cached_tokens": {
+          "responses_reporting": 5,
+          "total": 0
+        },
+        "completion_tokens": {
+          "responses_reporting": 5,
+          "total": 704
+        },
+        "prompt_tokens": {
+          "responses_reporting": 5,
+          "total": 5641
+        },
+        "reasoning_tokens": {
+          "responses_reporting": 5,
+          "total": 640
+        },
+        "total_tokens": {
+          "responses_reporting": 5,
+          "total": 6345
+        }
+      },
+      "request_bytes": 22118,
+      "unassessable": 0
+    },
+    "N4": {
+      "answered": 5,
+      "attempted": 5,
+      "entity_assessable": 5,
+      "entity_correct": 5,
+      "entity_rate": 1.0,
+      "exact": 5,
+      "exact_rate": 1.0,
+      "not_run_or_unreturned": 0,
+      "planned": 5,
+      "reported_usage": {
+        "cached_tokens": {
+          "responses_reporting": 5,
+          "total": 0
+        },
+        "completion_tokens": {
+          "responses_reporting": 5,
+          "total": 704
+        },
+        "prompt_tokens": {
+          "responses_reporting": 5,
+          "total": 5641
+        },
+        "reasoning_tokens": {
+          "responses_reporting": 5,
+          "total": 640
+        },
+        "total_tokens": {
+          "responses_reporting": 5,
+          "total": 6345
+        }
+      },
+      "request_bytes": 22118,
+      "unassessable": 0
+    },
+    "N5": {
+      "answered": 5,
+      "attempted": 5,
+      "entity_assessable": 5,
+      "entity_correct": 5,
+      "entity_rate": 1.0,
+      "exact": 5,
+      "exact_rate": 1.0,
+      "not_run_or_unreturned": 0,
+      "planned": 5,
+      "reported_usage": {
+        "cached_tokens": {
+          "responses_reporting": 5,
+          "total": 0
+        },
+        "completion_tokens": {
+          "responses_reporting": 5,
+          "total": 699
+        },
+        "prompt_tokens": {
+          "responses_reporting": 5,
+          "total": 5540
+        },
+        "reasoning_tokens": {
+          "responses_reporting": 5,
+          "total": 640
+        },
+        "total_tokens": {
+          "responses_reporting": 5,
+          "total": 6239
+        }
+      },
+      "request_bytes": 21948,
+      "unassessable": 0
+    }
+  },
+  "attempts": 30,
+  "attempts_without_result": [],
+  "complete": true,
+  "deck_sha256": "5e67497dcb084e95c7fde8ce9c24746be7870371edf1db4ca4d944cc6916c9c2",
+  "mode": "live",
+  "model_results": true,
+  "paired": {
+    "delayed": {
+      "N0": {
+        "attributed_id": "i_field_marker7_182d5m86",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N1": {
+        "attributed_id": "i-field-marker7-182d5m86",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N2": {
+        "attributed_id": "iFieldMarker7182d5m86",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N3": {
+        "attributed_id": "field_marker7_182d5m86",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N4": {
+        "attributed_id": "field-marker7-182d5m86",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N5": {
+        "attributed_id": "fieldMarker7182d5m86",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      }
+    },
+    "recognition": {
+      "N0": {
+        "attributed_id": "i_stone_hatchet_0vv04lth",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N1": {
+        "attributed_id": "i-stone-hatchet-0vv04lth",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N2": {
+        "attributed_id": "iStoneHatchet0vv04lth",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N3": {
+        "attributed_id": "stone_hatchet_0vv04lth",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N4": {
+        "attributed_id": "stone-hatchet-0vv04lth",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N5": {
+        "attributed_id": "stoneHatchet0vv04lth",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      }
+    },
+    "shared": {
+      "N0": {
+        "attributed_id": "r_wood_0m7mt2ab",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N1": {
+        "attributed_id": "r-wood-0m7mt2ab",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N2": {
+        "attributed_id": "rWood0m7mt2ab",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N3": {
+        "attributed_id": "wood_0m7mt2ab",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N4": {
+        "attributed_id": "wood-0m7mt2ab",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N5": {
+        "attributed_id": "wood0m7mt2ab",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      }
+    },
+    "similar_items": {
+      "N0": {
+        "attributed_id": "i_stone_hatchet_11isb962",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N1": {
+        "attributed_id": "i-stone-hatchet-11isb962",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N2": {
+        "attributed_id": "iStoneHatchet11isb962",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N3": {
+        "attributed_id": "stone_hatchet_11isb962",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N4": {
+        "attributed_id": "stone-hatchet-11isb962",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N5": {
+        "attributed_id": "stoneHatchet11isb962",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      }
+    },
+    "similar_resources": {
+      "N0": {
+        "attributed_id": "r_wood_0kjqmf1q",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N1": {
+        "attributed_id": "r-wood-0kjqmf1q",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N2": {
+        "attributed_id": "rWood0kjqmf1q",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N3": {
+        "attributed_id": "wood_0kjqmf1q",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N4": {
+        "attributed_id": "wood-0kjqmf1q",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      },
+      "N5": {
+        "attributed_id": "wood0kjqmf1q",
+        "category": "exact",
+        "entity_assessable": true,
+        "entity_correct": true,
+        "exact": true
+      }
+    }
+  },
+  "responses": 30,
+  "stop": null,
+  "unspent_formal_slots": 0,
+  "unspent_from_34": 4
+}
