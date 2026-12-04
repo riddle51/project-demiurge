@@ -1,0 +1,230 @@
+[
+  {
+    "seed": 7,
+    "arm": "B0",
+    "world_hash": "0ea9b758bd379e4411f7b09c5e7ec561017200941b4dbd5763cb92e1a743bd96",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 737559,
+    "dream_wire_bytes": 11569,
+    "native": {},
+    "max_budget": 13438
+  },
+  {
+    "seed": 7,
+    "arm": "B1",
+    "world_hash": "0ea9b758bd379e4411f7b09c5e7ec561017200941b4dbd5763cb92e1a743bd96",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 1017479,
+    "dream_wire_bytes": 11569,
+    "native": {},
+    "max_budget": 19659
+  },
+  {
+    "seed": 7,
+    "arm": "B2",
+    "world_hash": "0ea9b758bd379e4411f7b09c5e7ec561017200941b4dbd5763cb92e1a743bd96",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 1121942,
+    "dream_wire_bytes": 11569,
+    "native": {
+      "wire": 1121942,
+      "budget_proxy_peak": 23651,
+      "schema_once": 4249,
+      "decisions": 80,
+      "native_history_bytes": 238707,
+      "system_bytes": 44450,
+      "user_bytes": 382230
+    },
+    "max_budget": 22778
+  },
+  {
+    "seed": 7,
+    "arm": "B3",
+    "world_hash": "0ea9b758bd379e4411f7b09c5e7ec561017200941b4dbd5763cb92e1a743bd96",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 1188067,
+    "dream_wire_bytes": 13025,
+    "native": {
+      "wire": 1188067,
+      "budget_proxy_peak": 25155,
+      "schema_once": 4249,
+      "decisions": 80,
+      "native_history_bytes": 246105,
+      "system_bytes": 44450,
+      "user_bytes": 439581
+    },
+    "max_budget": 24126
+  },
+  {
+    "seed": 23,
+    "arm": "B0",
+    "world_hash": "15ba057f9a3920ccbf7b573946192a5c5c0ac60b0d5d5bcb3a8596b03cbbc618",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 737559,
+    "dream_wire_bytes": 11569,
+    "native": {},
+    "max_budget": 13438
+  },
+  {
+    "seed": 23,
+    "arm": "B1",
+    "world_hash": "15ba057f9a3920ccbf7b573946192a5c5c0ac60b0d5d5bcb3a8596b03cbbc618",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 1017479,
+    "dream_wire_bytes": 11569,
+    "native": {},
+    "max_budget": 19659
+  },
+  {
+    "seed": 23,
+    "arm": "B2",
+    "world_hash": "15ba057f9a3920ccbf7b573946192a5c5c0ac60b0d5d5bcb3a8596b03cbbc618",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 1121942,
+    "dream_wire_bytes": 11569,
+    "native": {
+      "wire": 1121942,
+      "budget_proxy_peak": 23651,
+      "schema_once": 4249,
+      "decisions": 80,
+      "native_history_bytes": 238707,
+      "system_bytes": 44450,
+      "user_bytes": 382230
+    },
+    "max_budget": 22778
+  },
+  {
+    "seed": 23,
+    "arm": "B3",
+    "world_hash": "15ba057f9a3920ccbf7b573946192a5c5c0ac60b0d5d5bcb3a8596b03cbbc618",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 1188067,
+    "dream_wire_bytes": 13025,
+    "native": {
+      "wire": 1188067,
+      "budget_proxy_peak": 25155,
+      "schema_once": 4249,
+      "decisions": 80,
+      "native_history_bytes": 246105,
+      "system_bytes": 44450,
+      "user_bytes": 439581
+    },
+    "max_budget": 24126
+  },
+  {
+    "seed": 42,
+    "arm": "B0",
+    "world_hash": "62a58e969875fe989dd89bd68e3974165eeb1b981f66940685a51a7a85840ac9",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 737559,
+    "dream_wire_bytes": 11569,
+    "native": {},
+    "max_budget": 13438
+  },
+  {
+    "seed": 42,
+    "arm": "B1",
+    "world_hash": "62a58e969875fe989dd89bd68e3974165eeb1b981f66940685a51a7a85840ac9",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 1017479,
+    "dream_wire_bytes": 11569,
+    "native": {},
+    "max_budget": 19659
+  },
+  {
+    "seed": 42,
+    "arm": "B2",
+    "world_hash": "62a58e969875fe989dd89bd68e3974165eeb1b981f66940685a51a7a85840ac9",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 1121942,
+    "dream_wire_bytes": 11569,
+    "native": {
+      "wire": 1121942,
+      "budget_proxy_peak": 23651,
+      "schema_once": 4249,
+      "decisions": 80,
+      "native_history_bytes": 238707,
+      "system_bytes": 44450,
+      "user_bytes": 382230
+    },
+    "max_budget": 22778
+  },
+  {
+    "seed": 42,
+    "arm": "B3",
+    "world_hash": "62a58e969875fe989dd89bd68e3974165eeb1b981f66940685a51a7a85840ac9",
+    "settlement_hash": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "decision_wire_bytes": 1188067,
+    "dream_wire_bytes": 13025,
+    "native": {
+      "wire": 1188067,
+      "budget_proxy_peak": 25155,
+      "schema_once": 4249,
+      "decisions": 80,
+      "native_history_bytes": 246105,
+      "system_bytes": 44450,
+      "user_bytes": 439581
+    },
+    "max_budget": 24126
+  }
+]

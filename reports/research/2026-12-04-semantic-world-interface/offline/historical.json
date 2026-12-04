@@ -1,0 +1,87 @@
+[
+  {
+    "seed": 7,
+    "ticks": 30,
+    "trace_state": "07964e701cf6cfcf338e1bb5a7f142d422215e1640933bb28216818ce94e963d",
+    "shadow": {
+      "B0": {
+        "size_sum": 754133,
+        "size_peak": 19264,
+        "calls": 70
+      },
+      "B1": {
+        "size_sum": 1156289,
+        "size_peak": 26551,
+        "calls": 70
+      },
+      "B2": {
+        "size_sum": 1231825,
+        "size_peak": 28877,
+        "calls": 70
+      },
+      "B3": {
+        "size_sum": 1413516,
+        "size_peak": 33524,
+        "calls": 70
+      }
+    }
+  },
+  {
+    "seed": 23,
+    "ticks": 30,
+    "trace_state": "d2ab96fb35e6d71c00558247d4cce37a43dcba4e230bb86dd3512d399c11c8cc",
+    "shadow": {
+      "B0": {
+        "size_sum": 780199,
+        "size_peak": 18760,
+        "calls": 73
+      },
+      "B1": {
+        "size_sum": 1198022,
+        "size_peak": 26019,
+        "calls": 73
+      },
+      "B2": {
+        "size_sum": 1280375,
+        "size_peak": 28341,
+        "calls": 73
+      },
+      "B3": {
+        "size_sum": 1445271,
+        "size_peak": 32179,
+        "calls": 73
+      }
+    }
+  },
+  {
+    "seed": 7,
+    "ticks": 42,
+    "trace_state": "3031dfdc28a3a9c498265c9b04e161c809cc52aec3231ac00ec02e4c31dd96bf",
+    "shadow": {
+      "B0": {
+        "size_sum": 866199,
+        "size_peak": 19349,
+        "calls": 85,
+        "dream_source": 52473
+      },
+      "B1": {
+        "size_sum": 1345874,
+        "size_peak": 26938,
+        "calls": 85,
+        "dream_source": 52473
+      },
+      "B2": {
+        "size_sum": 1429774,
+        "size_peak": 29159,
+        "calls": 85,
+        "dream_source": 52473
+      },
+      "B3": {
+        "size_sum": 1637046,
+        "size_peak": 34491,
+        "calls": 85,
+        "dream_source": 65532
+      }
+    }
+  }
+]
