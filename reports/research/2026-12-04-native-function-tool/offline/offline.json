@@ -1,0 +1,92 @@
+[
+  {
+    "seed": 7,
+    "arm": "T0",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "world": "0ea9b758bd379e4411f7b09c5e7ec561017200941b4dbd5763cb92e1a743bd96",
+    "physical": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "wire_bytes": 737559,
+    "history_bytes": 549962,
+    "dream_input_bytes": 11569,
+    "max_runtime_bytes": 13438
+  },
+  {
+    "seed": 7,
+    "arm": "N1",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "world": "0ea9b758bd379e4411f7b09c5e7ec561017200941b4dbd5763cb92e1a743bd96",
+    "physical": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "wire_bytes": 1017479,
+    "history_bytes": 549962,
+    "dream_input_bytes": 11569,
+    "max_runtime_bytes": 19659
+  },
+  {
+    "seed": 23,
+    "arm": "T0",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "world": "15ba057f9a3920ccbf7b573946192a5c5c0ac60b0d5d5bcb3a8596b03cbbc618",
+    "physical": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "wire_bytes": 737559,
+    "history_bytes": 549962,
+    "dream_input_bytes": 11569,
+    "max_runtime_bytes": 13438
+  },
+  {
+    "seed": 23,
+    "arm": "N1",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "world": "15ba057f9a3920ccbf7b573946192a5c5c0ac60b0d5d5bcb3a8596b03cbbc618",
+    "physical": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "wire_bytes": 1017479,
+    "history_bytes": 549962,
+    "dream_input_bytes": 11569,
+    "max_runtime_bytes": 19659
+  },
+  {
+    "seed": 42,
+    "arm": "T0",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "world": "62a58e969875fe989dd89bd68e3974165eeb1b981f66940685a51a7a85840ac9",
+    "physical": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "wire_bytes": 737559,
+    "history_bytes": 549962,
+    "dream_input_bytes": 11569,
+    "max_runtime_bytes": 13438
+  },
+  {
+    "seed": 42,
+    "arm": "N1",
+    "calls": {
+      "decide": 80,
+      "adjudicate": 1,
+      "compact": 1
+    },
+    "world": "62a58e969875fe989dd89bd68e3974165eeb1b981f66940685a51a7a85840ac9",
+    "physical": "7396917c1b4bf7c31f544b7584cf18c5df78a287997a34dbb9568b0d681414e8",
+    "wire_bytes": 1017479,
+    "history_bytes": 549962,
+    "dream_input_bytes": 11569,
+    "max_runtime_bytes": 19659
+  }
+]
