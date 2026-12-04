@@ -1,0 +1,499 @@
+{
+  "status": "READY FOR MERGE REVIEW / WAITING FOR APPROVAL",
+  "library_revision": {
+    "version_id": "1"
+  },
+  "branch": "research/semantic-world-model-2026-12-04",
+  "implementation_commit": "a4475dd33ff18afc31f3f6e412be157de5bdb84b",
+  "remote_main_base": "30aa280aaa681bcebd3068dffc0e638bf89bb594",
+  "prior_public_archive": "a0d523fa9be5b8b8777158ee1dc6bc037e22a899",
+  "prior_local_candidate": "6b02b9700642b9a9214cea3f3412e356a038b1d3",
+  "patch_base": "e7593cfacbfe80cccd7c19bdf2442f5ca1169380",
+  "archived_patch_sha256": "98b9d780c8e14601b280881313e4bb9670b9f32ec90c88c60f4bdc37d875b4ca",
+  "versions": {
+    "world": 3,
+    "actions": 3,
+    "trace": 3,
+    "checkpoint": 3,
+    "entity_ref_codec": 2,
+    "recipe": 2
+  },
+  "compatibility": {
+    "legacy_world_versions": [
+      1,
+      2
+    ],
+    "legacy_gather": [
+      "position",
+      "resource_material"
+    ],
+    "migration": "none",
+    "default_scenario": "scenarios/valley.json"
+  },
+  "entity_kinds": [
+    "Creature",
+    "Item",
+    "Resource"
+  ],
+  "codec": {
+    "selected": "N0/R1",
+    "grammar": "(c|i|r)_<normalized bounded stem>_<8 lowercase base32 digits>",
+    "scope": "one world; per-kind ordinals; stable across regeneration and checkpoint",
+    "positions_are_not_public_identifiers": true
+  },
+  "tool_schema": {
+    "actions": {
+      "observe": {},
+      "inspect": {
+        "item": "id"
+      },
+      "move": {
+        "position": "position"
+      },
+      "gather": {
+        "resource": "id"
+      },
+      "take": {
+        "item": "id"
+      },
+      "drop": {
+        "item": "id"
+      },
+      "give": {
+        "item": "id",
+        "to": "id"
+      },
+      "eat": {
+        "item": "id"
+      },
+      "speak": {
+        "to": "id",
+        "text": "text"
+      },
+      "read": {
+        "item": "id"
+      },
+      "write": {
+        "item": "id",
+        "text": "text"
+      },
+      "craft": {
+        "target": "type_id",
+        "inputs": "inputs",
+        "recipe": "optional_recipe_id"
+      },
+      "sleep": {},
+      "wait": {},
+      "invent": {
+        "goal": "goal",
+        "inputs": "inputs",
+        "steps": "steps"
+      }
+    },
+    "materials": [
+      "food",
+      "wood",
+      "stone",
+      "fiber"
+    ],
+    "steps": [
+      "cut",
+      "bind",
+      "weave",
+      "shape",
+      "inscribe"
+    ],
+    "limits": {
+      "max_text_chars": 192,
+      "max_input_items": 8,
+      "max_input_quantity": 24,
+      "max_steps": 5
+    },
+    "world_model_version": 3,
+    "protocol": {
+      "references": "Copy the observed item, Creature or Resource id exactly. References do not grant access.",
+      "gather": "Target the exact observed Resource id; no coordinates are needed.",
+      "craft": "Declare a registered item type and exact quantities. Supply a recipe id if required.",
+      "invent": "Declare your goal, exact quantities, and ordered process steps."
+    }
+  },
+  "gather": {
+    "action": {
+      "kind": "gather",
+      "resource": "<observed Resource reference>"
+    },
+    "success_keys": [
+      "ok",
+      "item",
+      "bonus",
+      "resource"
+    ],
+    "authorized_refusal_keys": [
+      "ok",
+      "reason",
+      "resource"
+    ],
+    "unauthorized_refusal": {
+      "ok": false,
+      "reason": "inaccessible"
+    },
+    "authorization": [
+      "fresh trusted observation",
+      "exact Resource ref",
+      "current visibility",
+      "contact range",
+      "stock",
+      "capacity"
+    ],
+    "public_projection": [
+      "observation.resources[].id",
+      "action.resource",
+      "feedback.result.resource",
+      "structured Dream input",
+      "authored exact shared refs in speech/note"
+    ],
+    "research_projection": [
+      "gathered.resource_ref",
+      "gathered.position",
+      "gathered.resource"
+    ]
+  },
+  "recipe_knowledge": {
+    "physical_eligibility_owner": "Kernel",
+    "cognition_owner": "Creature",
+    "sources": [
+      "authorized action result",
+      "observation",
+      "speech",
+      "note",
+      "context/Dream"
+    ],
+    "known_craft_demiurge_calls": 0,
+    "invent": "Kernel preflight, bounded Demiurge proposal, Kernel validation and commit",
+    "job_pin": [
+      "signature",
+      "recipe_id",
+      "recipe_version"
+    ],
+    "registry_broadcast": false,
+    "global_knowledge_database": false,
+    "learned_proficiency": "deferred"
+  },
+  "naming": {
+    "deck": "naming-deck.json",
+    "deck_value_sha256": "82dd23747345a34628a59b9befff2a0206a7b33a87b6df33e6e2531af8407594",
+    "arms": {
+      "N0": [
+        true,
+        "snake"
+      ],
+      "N1": [
+        true,
+        "kebab"
+      ],
+      "N2": [
+        true,
+        "camel"
+      ],
+      "N3": [
+        false,
+        "snake"
+      ],
+      "N4": [
+        false,
+        "kebab"
+      ],
+      "N5": [
+        false,
+        "camel"
+      ]
+    },
+    "cards": [
+      "recognition",
+      "similar_items",
+      "similar_resources",
+      "copy",
+      "delayed",
+      "shared"
+    ],
+    "expected": "oracle outputs are mechanical evidence",
+    "byte_summary": {
+      "N0": {
+        "answer": {
+          "max": 70,
+          "median": 48.0,
+          "min": 46,
+          "total": 310
+        },
+        "history": {
+          "max": 2681,
+          "median": 54.0,
+          "min": 2,
+          "total": 3224
+        },
+        "identifier": {
+          "max": 32,
+          "median": 16.0,
+          "min": 13,
+          "total": 406
+        },
+        "observation": {
+          "max": 2634,
+          "median": 2634.0,
+          "min": 2634,
+          "total": 15804
+        },
+        "result": {
+          "max": 217,
+          "median": 131.0,
+          "min": 70,
+          "total": 857
+        },
+        "wire_messages": {
+          "max": 7786,
+          "median": 4789.0,
+          "min": 4649,
+          "total": 31912
+        }
+      },
+      "N1": {
+        "answer": {
+          "max": 70,
+          "median": 48.0,
+          "min": 46,
+          "total": 310
+        },
+        "history": {
+          "max": 2681,
+          "median": 54.0,
+          "min": 2,
+          "total": 3224
+        },
+        "identifier": {
+          "max": 32,
+          "median": 16.0,
+          "min": 13,
+          "total": 406
+        },
+        "observation": {
+          "max": 2634,
+          "median": 2634.0,
+          "min": 2634,
+          "total": 15804
+        },
+        "result": {
+          "max": 217,
+          "median": 131.0,
+          "min": 70,
+          "total": 857
+        },
+        "wire_messages": {
+          "max": 7786,
+          "median": 4789.0,
+          "min": 4649,
+          "total": 31912
+        }
+      },
+      "N2": {
+        "answer": {
+          "max": 67,
+          "median": 45.5,
+          "min": 44,
+          "total": 295
+        },
+        "history": {
+          "max": 2637,
+          "median": 52.0,
+          "min": 2,
+          "total": 3165
+        },
+        "identifier": {
+          "max": 27,
+          "median": 13.5,
+          "min": 11,
+          "total": 350
+        },
+        "observation": {
+          "max": 2592,
+          "median": 2592.0,
+          "min": 2592,
+          "total": 15552
+        },
+        "result": {
+          "max": 214,
+          "median": 127.0,
+          "min": 67,
+          "total": 836
+        },
+        "wire_messages": {
+          "max": 7700,
+          "median": 4745.0,
+          "min": 4607,
+          "total": 31601
+        }
+      },
+      "N3": {
+        "answer": {
+          "max": 68,
+          "median": 46.0,
+          "min": 44,
+          "total": 298
+        },
+        "history": {
+          "max": 2649,
+          "median": 52.0,
+          "min": 2,
+          "total": 3180
+        },
+        "identifier": {
+          "max": 30,
+          "median": 14.0,
+          "min": 11,
+          "total": 362
+        },
+        "observation": {
+          "max": 2604,
+          "median": 2604.0,
+          "min": 2604,
+          "total": 15624
+        },
+        "result": {
+          "max": 215,
+          "median": 127.0,
+          "min": 68,
+          "total": 839
+        },
+        "wire_messages": {
+          "max": 7724,
+          "median": 4757.0,
+          "min": 4619,
+          "total": 31688
+        }
+      },
+      "N4": {
+        "answer": {
+          "max": 68,
+          "median": 46.0,
+          "min": 44,
+          "total": 298
+        },
+        "history": {
+          "max": 2649,
+          "median": 52.0,
+          "min": 2,
+          "total": 3180
+        },
+        "identifier": {
+          "max": 30,
+          "median": 14.0,
+          "min": 11,
+          "total": 362
+        },
+        "observation": {
+          "max": 2604,
+          "median": 2604.0,
+          "min": 2604,
+          "total": 15624
+        },
+        "result": {
+          "max": 215,
+          "median": 127.0,
+          "min": 68,
+          "total": 839
+        },
+        "wire_messages": {
+          "max": 7724,
+          "median": 4757.0,
+          "min": 4619,
+          "total": 31688
+        }
+      },
+      "N5": {
+        "answer": {
+          "max": 66,
+          "median": 44.5,
+          "min": 43,
+          "total": 289
+        },
+        "history": {
+          "max": 2621,
+          "median": 51.0,
+          "min": 2,
+          "total": 3143
+        },
+        "identifier": {
+          "max": 26,
+          "median": 12.5,
+          "min": 10,
+          "total": 328
+        },
+        "observation": {
+          "max": 2577,
+          "median": 2577.0,
+          "min": 2577,
+          "total": 15462
+        },
+        "result": {
+          "max": 213,
+          "median": 125.0,
+          "min": 66,
+          "total": 827
+        },
+        "wire_messages": {
+          "max": 7669,
+          "median": 4729.0,
+          "min": 4592,
+          "total": 31489
+        }
+      }
+    },
+    "excluded_canonical_ids": [
+      "i_food_0r3bgs3u",
+      "i_food_0sn7nfcf",
+      "r_food_0r3bgs3u",
+      "r_food_0sn7nfcf"
+    ],
+    "exact_target_tokenizer": "NOT AVAILABLE",
+    "surrogate_tokenizer": "NOT USED",
+    "provider_usage": "NOT RUN",
+    "real_recognition": "NOT RUN",
+    "selection": "N0/R1 retained"
+  },
+  "requests": {
+    "authorized_http_attempts": 0,
+    "actual_attempts": 0,
+    "proposed_cap_including_retries": 36,
+    "retry_default": 0,
+    "separate_approval": [
+      "endpoint",
+      "channel and snapshot",
+      "attempt budget",
+      "fixed model settings",
+      "parent-managed credentials and actual requests"
+    ],
+    "stop": [
+      "protocol or permission breach",
+      "wrong-target effect",
+      "exhausted budget",
+      "unresolved in-flight request"
+    ]
+  },
+  "verification": {
+    "tests": 92,
+    "cli_replays": 25,
+    "seeds": [
+      7,
+      42,
+      91
+    ],
+    "v1_v2_checkpoint_comparison": "byte-identical",
+    "v3_checkpoint_pending_recipe": "passed, restored with recipe schema 2",
+    "seed_42_v3_state_sha256": "33c6ce703994fbfd68fc876a5e3150c7c2e2d0afd0235d0ed97f8d8df25e82ec"
+  },
+  "pending": [
+    "independent parent review",
+    "Scarlett merge approval",
+    "optional separately approved recognition diagnostic",
+    "interactive browser review"
+  ]
+}
