@@ -72,6 +72,8 @@ PYTHONPATH=. python tests/viewer_smoke.py --screenshot runs/demo/preview.png
 
 批量参数扫描、检查点恢复、离线研究视图与真实模型实验计划见 [R1 运行手册](R1.md)。实测结果和复审记录见 [R1 最终报告](reports/r1/FINAL.md)。
 
+后续实验与自然运行回放门禁见 [研究索引](reports/RESEARCH.md)。
+
 ## 可视化 Web UI
 
 研究工作台读入 Valley 实际录制轨迹和 R1 的 17 项批量结果。总览包含地图、时间轴、居民局部视角、Dream 和 Context。事件归档可以搜索和定位 tick，规则注册表可查看候选裁定和复用记录，点击背包物品可检查来源与流转。
