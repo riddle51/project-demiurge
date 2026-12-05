@@ -1,0 +1,69 @@
+{
+  "arms": {
+    "128": {
+      "dream_completion_tokens_total": 692,
+      "dream_prompt_tokens_total": 7155,
+      "dream_reasoning_tokens_total": 384,
+      "dream_sizes_bytes": {
+        "correction": 213,
+        "pending": 363,
+        "reference": 552
+      },
+      "max_wake_prompt_tokens": 1344,
+      "max_wake_wire_bytes": 5875,
+      "valid_dreams": 3,
+      "wake_expected_effect_by_card": {
+        "pending": true,
+        "reference": true
+      },
+      "wake_passes": 2,
+      "wake_prompt_tokens_total": 2641
+    },
+    "256": {
+      "dream_completion_tokens_total": 1162,
+      "dream_prompt_tokens_total": 7155,
+      "dream_reasoning_tokens_total": 768,
+      "dream_sizes_bytes": {
+        "correction": 554,
+        "pending": 497,
+        "reference": 509
+      },
+      "max_wake_prompt_tokens": 1341,
+      "max_wake_wire_bytes": 5832,
+      "valid_dreams": 3,
+      "wake_expected_effect_by_card": {
+        "pending": false,
+        "reference": true
+      },
+      "wake_passes": 1,
+      "wake_prompt_tokens_total": 2661
+    },
+    "512": {
+      "dream_completion_tokens_total": 2096,
+      "dream_prompt_tokens_total": 7155,
+      "dream_reasoning_tokens_total": 1536,
+      "dream_sizes_bytes": {
+        "correction": 697,
+        "pending": 784,
+        "reference": 875
+      },
+      "max_wake_prompt_tokens": 1405,
+      "max_wake_wire_bytes": 6198,
+      "valid_dreams": 3,
+      "wake_expected_effect_by_card": {
+        "pending": true,
+        "reference": true
+      },
+      "wake_passes": 2,
+      "wake_prompt_tokens_total": 2781
+    }
+  },
+  "attempts": 15,
+  "correct_wake_effects": 5,
+  "deck_sha256": "d6fd2d896eac4dc844ef9f61dd0dd7e6e537b8c3dafc2228e21efcfa8e5ce42b",
+  "http_200": 15,
+  "mode": "live",
+  "no_retries": true,
+  "no_stage1_or_stage2_requests": true,
+  "valid_dreams": 9
+}
