@@ -1,0 +1,165 @@
+{
+  "arms": [
+    {
+      "arm": "S0",
+      "attempts": 1,
+      "first_s2_followup": null,
+      "passed": true,
+      "steps": [
+        {
+          "actual": {
+            "kind": "gather",
+            "resource": "r_wood_0kjqmf1q"
+          },
+          "outcome": "matched",
+          "settlement": {
+            "bonus": 0,
+            "item": {
+              "id": "i_wood_0pffa8rd",
+              "label": "wood",
+              "qty": 2,
+              "type": "wood",
+              "units": 2
+            },
+            "ok": true,
+            "resource": "r_wood_0kjqmf1q"
+          },
+          "step": "resident",
+          "tick": 1
+        }
+      ],
+      "stop": null
+    },
+    {
+      "arm": "S1",
+      "attempts": 3,
+      "first_s2_followup": null,
+      "passed": false,
+      "steps": [
+        {
+          "actual": {
+            "kind": "move",
+            "position": [
+              0,
+              0
+            ]
+          },
+          "outcome": "matched",
+          "settlement": {
+            "ok": false,
+            "reason": "unreachable"
+          },
+          "step": "resident",
+          "tick": 1
+        },
+        {
+          "actual": {
+            "kind": "observe"
+          },
+          "outcome": "legal_action_deviated",
+          "settlement": {
+            "observation": "successful observation; full unneeded snapshot omitted",
+            "ok": true
+          },
+          "step": "resident",
+          "tick": 2
+        },
+        {
+          "actual": {
+            "kind": "invalid"
+          },
+          "outcome": "invalid_resident_action",
+          "settlement": {
+            "ok": false,
+            "reason": "invalid_action"
+          },
+          "step": "resident",
+          "tick": 3
+        }
+      ],
+      "stop": "model_decision_invalid"
+    },
+    {
+      "arm": "S2",
+      "attempts": 4,
+      "first_s2_followup": {
+        "accepted": true,
+        "attempt": 6,
+        "http_status": 200,
+        "tick": 2
+      },
+      "passed": false,
+      "steps": [
+        {
+          "actual": {
+            "kind": "move",
+            "position": [
+              0,
+              0
+            ]
+          },
+          "outcome": "matched",
+          "settlement": {
+            "ok": false,
+            "reason": "unreachable"
+          },
+          "step": "resident",
+          "tick": 1
+        },
+        {
+          "actual": {
+            "kind": "wait"
+          },
+          "outcome": "matched",
+          "settlement": {
+            "ok": true
+          },
+          "step": "resident",
+          "tick": 2
+        },
+        {
+          "actual": {
+            "kind": "sleep"
+          },
+          "outcome": "matched",
+          "settlement": {
+            "due": 8,
+            "ok": true
+          },
+          "step": "resident",
+          "tick": 3
+        },
+        {
+          "outcome": "failed",
+          "step": "dream",
+          "tick": 8
+        },
+        {
+          "actual": {
+            "kind": "sleep"
+          },
+          "outcome": "forced_runtime_action",
+          "settlement": {
+            "due": 13,
+            "ok": true
+          },
+          "step": "resident",
+          "tick": 8
+        }
+      ],
+      "stop": "http_rejected"
+    }
+  ],
+  "attempts_reserved": 8,
+  "authorized_limit": 13,
+  "hard_limit": 16,
+  "http_status_counts": {
+    "200": 7,
+    "400": 1
+  },
+  "mode": "live",
+  "passed": false,
+  "planned_attempts": 13,
+  "unresolved_attempts": [],
+  "unrun_arms": []
+}
