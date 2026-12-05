@@ -1,0 +1,8 @@
+{"before":8,"ceiling":16,"diagnostics":["omit_reasoning_effort","thinking_budget_256"],"event":"plan","incremental_limit":3,"original_sha256":"cbc602fbbb1bb15f3c3682ad58dbf5bdb6a1287a5116b2969ae4317b92461b55"}
+{"changed_from_original":["reasoning_effort"],"diagnostic":1,"event":"reserve","stage1_attempt":9,"variant":"omit_reasoning_effort","wire_bytes":5675,"wire_sha256":"e8b40ca344f196d5a5cf70af789c5b769fdd0e61fb8a8be2f4dc205309fa2410"}
+{"diagnostic":1,"event":"status","http_status":200}
+{"decoder_error":"bad_response","diagnostic":1,"dream_json_string_bytes":null,"dream_limit_1024_ok":null,"event":"result","finish_reason":"length","outcome":"received","output_format_ok":false,"usage":{"completion_tokens":1024,"completion_tokens_details":{"reasoning_tokens":1024},"prompt_tokens":1440,"prompt_tokens_details":{"cached_tokens":0},"total_tokens":2464}}
+{"changed_from_original":["reasoning_effort","thinking_budget"],"diagnostic":2,"event":"reserve","stage1_attempt":10,"variant":"thinking_budget_256","wire_bytes":5697,"wire_sha256":"d62c891e4dff4a016497b4f8ffc1bef4e2eb4522fd727793ffdf3aa5d6255013"}
+{"diagnostic":2,"event":"status","http_status":200}
+{"decoder_error":null,"diagnostic":2,"dream_json_string_bytes":732,"dream_limit_1024_ok":true,"event":"result","finish_reason":"stop","outcome":"received","output_format_ok":true,"usage":{"completion_tokens":420,"completion_tokens_details":{"reasoning_tokens":256},"prompt_tokens":1440,"prompt_tokens_details":{"cached_tokens":1280},"total_tokens":1860}}
+{"event":"end"}

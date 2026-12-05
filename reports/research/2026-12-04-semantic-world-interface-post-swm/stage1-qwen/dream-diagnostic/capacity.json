@@ -1,0 +1,19 @@
+{
+  "dream_input_wire_bytes": 3081,
+  "dream_json_string_bytes": 732,
+  "dream_output_reserve_bytes": 1024,
+  "evidence": "cached_tick8_snapshot_render_only",
+  "external_wake_requests": 0,
+  "fits_epoch": true,
+  "hard_limit_bytes": 24500,
+  "reserve_bytes": 2100,
+  "variant": "thinking_budget_256",
+  "wake_roles": [
+    "system",
+    "user",
+    "assistant",
+    "tool",
+    "user"
+  ],
+  "wake_wire_bytes": 9308
+}

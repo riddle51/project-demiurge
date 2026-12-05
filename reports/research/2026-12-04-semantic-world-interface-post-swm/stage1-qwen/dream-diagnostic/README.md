@@ -1,0 +1,19 @@
+# Post-SWM SWI: isolated Dream request diagnosis
+
+**Result:** the Qwen MAAS request works with `thinking_budget: 256` and no `reasoning_effort`. No Kernel, S2 tool feedback, Dream mechanism, or repository source changed. No Wake requests, Stage 2, or other model route were used.
+
+The Stage 1 tick-8 Text Dream request was frozen at SHA-256 `cbc602fbbb1bb15f3c3682ad58dbf5bdb6a1287a5116b2969ae4317b92461b55` (5,700 UTF-8 bytes). Every diagnostic retained the same Dream input, instructions, model, route, temperature, nonstream mode, historical-thinking setting and `max_completion_tokens: 1024`. All requests had only system/user messages, with no native tool history.
+
+| Cumulative attempt | Difference from original | HTTP and output | Prompt / completion / reasoning / total tokens |
+| --- | --- | --- | --- |
+| 9 | Remove only `reasoning_effort: low` | 200, `finish_reason: length`; no valid Dream. Reasoning exhausted all 1,024 completion tokens. | 1,440 / 1,024 / 1,024 / 2,464 |
+| 10 | Remove `reasoning_effort` and set `thinking_budget: 256` | 200, `finish_reason: stop`; strict decoder accepted the single nonempty `dream` value; its encoded JSON string measured 732 B. | 1,440 / 420 / 256 / 1,860 |
+| 11 | Exact original, once, to recover the redacted error classification | 400, `invalid_parameter_error` / `invalid_request_error`; message referenced `max_completion_tokens` and `thinking_budget`; provider did not supply an allowlisted structured `param`. | Not reported |
+
+The A/B/A comparison identifies the original wire's `reasoning_effort: low` setting in combination with the unchanged 1,024-token completion cap as the HTTP compatibility trigger. It does **not** establish that the provider rejects `reasoning_effort` for this model under every other profile, nor what internal budget it chose. The [MAAS OpenAI Chat reference](https://platform.qianwenai.com/docs/api-reference/chat/openai-chat) documents Qwen3.7 support for `thinking_budget` and a total completion cap inclusive of reasoning; its published effort mapping does not explicitly cover Qwen3.7-Flash. The [thinking-mode guide](https://platform.qianwenai.com/docs/developer-guides/text-generation/thinking) lists the model among budget-capable Flash models.
+
+Dream is a Text compaction step upon waking from Sleep: previous Dream and canonical epoch experiences go in, a single `{"dream":"…"}` continuity summary comes back. On successful validation the runtime replaces the history and advances the epoch; it does not reinterpret the summary as world state or lose the separately queued S2 tool result. The 1,024 B limit measures the JSON encoding of the returned Dream string, not the API token limit. Re-rendering from the saved tick-8 snapshot with the accepted 732 B result yielded a 9,308 B Wake plus 2,100 B reserve, below the 24,500 B limit. The corresponding compact input was 3,081 B, and that path also fit after both reserves. The rendered Wake contains the pending native assistant/tool pair. This is a saved-state capacity check, **not** an external Wake test.
+
+**Minimal proposed repair:** change only the Qwen Dream request profile: remove `reasoning_effort: low`, set `thinking_budget: 256`, keep `max_completion_tokens: 1024` and the runtime 1,024 B text limit. Do not change any production mechanism. Continue only after choosing how to reconstruct the two frozen post-Dream Wakes and verify their native result delivery. This diagnostic used three requests, bringing the shared Stage 1 count to **11 / 16**. No automatic reattempt or continuation.
+
+[Original Stage 1 report](../README.md) · [Diagnostic ledger](ledger.jsonl) · [Original-parameter confirmation](confirm.jsonl) · [Offline Context rendering](capacity.json). Logs contain no input text, reply text, provider IDs, secrets or raw error strings.
