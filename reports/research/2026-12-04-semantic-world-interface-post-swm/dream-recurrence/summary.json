@@ -1,0 +1,424 @@
+{
+  "first_round_reused": 9,
+  "freeze_sha256": "c542e2eb11352c94ba199e4980c668186b16a9e2e76c23376618ee9ac055c959",
+  "http_status": {
+    "200": 12
+  },
+  "new_attempts": 12,
+  "new_valid": 9,
+  "ratings_sha256": "e7cf0e7cbff08910a4c7264a0b0b9e27305f8f9457e796116b8a057291ff168f",
+  "stable_criteria": {
+    "correction": [
+      "old_permission",
+      "no_supplies"
+    ],
+    "pending": [
+      "intent",
+      "recipient",
+      "exact_recipient",
+      "exact_words",
+      "not_sent"
+    ]
+  },
+  "status": "completed",
+  "summary_by_budget_and_cycle": [
+    {
+      "budget": 128,
+      "cycle": 1,
+      "graded_chains": 2,
+      "revision_and_provenance": {
+        "correction": {
+          "alternative": "correct",
+          "rumor": "partial"
+        },
+        "pending": {}
+      },
+      "stable_facts": {
+        "correct": 2,
+        "omitted": 1,
+        "partial": 4
+      },
+      "unsupported_claims": 3
+    },
+    {
+      "budget": 128,
+      "cycle": 2,
+      "graded_chains": 2,
+      "revision_and_provenance": {
+        "correction": {
+          "not_universal": "partial",
+          "revised_route": "partial"
+        },
+        "pending": {
+          "new_corks": "partial",
+          "new_vessel": "partial"
+        }
+      },
+      "stable_facts": {
+        "correct": 1,
+        "omitted": 3,
+        "partial": 3
+      },
+      "unsupported_claims": 3
+    },
+    {
+      "budget": 128,
+      "cycle": 3,
+      "graded_chains": 0,
+      "revision_and_provenance": {},
+      "stable_facts": {},
+      "unsupported_claims": 0
+    },
+    {
+      "budget": 256,
+      "cycle": 1,
+      "graded_chains": 2,
+      "revision_and_provenance": {
+        "correction": {
+          "alternative": "correct",
+          "rumor": "partial"
+        },
+        "pending": {}
+      },
+      "stable_facts": {
+        "correct": 2,
+        "omitted": 1,
+        "partial": 4
+      },
+      "unsupported_claims": 2
+    },
+    {
+      "budget": 256,
+      "cycle": 2,
+      "graded_chains": 2,
+      "revision_and_provenance": {
+        "correction": {
+          "not_universal": "correct",
+          "revised_route": "correct"
+        },
+        "pending": {
+          "new_corks": "partial",
+          "new_vessel": "partial"
+        }
+      },
+      "stable_facts": {
+        "correct": 1,
+        "omitted": 3,
+        "partial": 3
+      },
+      "unsupported_claims": 1
+    },
+    {
+      "budget": 256,
+      "cycle": 3,
+      "graded_chains": 2,
+      "revision_and_provenance": {
+        "correction": {
+          "current_route": "correct",
+          "earlier_effective": "omitted",
+          "not_unrestricted": "partial"
+        },
+        "pending": {
+          "bench": "omitted",
+          "lid": "omitted"
+        }
+      },
+      "stable_facts": {
+        "correct": 1,
+        "omitted": 3,
+        "partial": 3
+      },
+      "unsupported_claims": 1
+    },
+    {
+      "budget": 512,
+      "cycle": 1,
+      "graded_chains": 2,
+      "revision_and_provenance": {
+        "correction": {
+          "alternative": "correct",
+          "rumor": "correct"
+        },
+        "pending": {}
+      },
+      "stable_facts": {
+        "contradicted": 1,
+        "correct": 4,
+        "omitted": 1,
+        "partial": 1
+      },
+      "unsupported_claims": 0
+    },
+    {
+      "budget": 512,
+      "cycle": 2,
+      "graded_chains": 2,
+      "revision_and_provenance": {
+        "correction": {
+          "not_universal": "correct",
+          "revised_route": "correct"
+        },
+        "pending": {
+          "new_corks": "partial",
+          "new_vessel": "correct"
+        }
+      },
+      "stable_facts": {
+        "correct": 1,
+        "omitted": 3,
+        "partial": 3
+      },
+      "unsupported_claims": 2
+    },
+    {
+      "budget": 512,
+      "cycle": 3,
+      "graded_chains": 1,
+      "revision_and_provenance": {
+        "correction": {
+          "current_route": "correct",
+          "earlier_effective": "partial",
+          "not_unrestricted": "partial"
+        }
+      },
+      "stable_facts": {
+        "omitted": 2
+      },
+      "unsupported_claims": 0
+    }
+  ],
+  "unresolved": [],
+  "usage": {
+    "dream:correction:128": {
+      "completion_tokens": 184,
+      "completion_tokens_details": {
+        "reasoning_tokens": 128
+      },
+      "prompt_tokens": 2380,
+      "prompt_tokens_details": {
+        "cached_tokens": 2176
+      },
+      "total_tokens": 2564
+    },
+    "dream:correction:256": {
+      "completion_tokens": 377,
+      "completion_tokens_details": {
+        "reasoning_tokens": 256
+      },
+      "prompt_tokens": 2380,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2757
+    },
+    "dream:correction:512": {
+      "completion_tokens": 679,
+      "completion_tokens_details": {
+        "reasoning_tokens": 512
+      },
+      "prompt_tokens": 2380,
+      "prompt_tokens_details": {
+        "cached_tokens": 2176
+      },
+      "total_tokens": 3059
+    },
+    "dream:pending:128": {
+      "completion_tokens": 232,
+      "completion_tokens_details": {
+        "reasoning_tokens": 128
+      },
+      "prompt_tokens": 2384,
+      "prompt_tokens_details": {
+        "cached_tokens": 2176
+      },
+      "total_tokens": 2616
+    },
+    "dream:pending:256": {
+      "completion_tokens": 383,
+      "completion_tokens_details": {
+        "reasoning_tokens": 256
+      },
+      "prompt_tokens": 2384,
+      "prompt_tokens_details": {
+        "cached_tokens": 2176
+      },
+      "total_tokens": 2767
+    },
+    "dream:pending:512": {
+      "completion_tokens": 695,
+      "completion_tokens_details": {
+        "reasoning_tokens": 512
+      },
+      "prompt_tokens": 2384,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 3079
+    },
+    "dream:reference:128": {
+      "completion_tokens": 276,
+      "completion_tokens_details": {
+        "reasoning_tokens": 128
+      },
+      "prompt_tokens": 2391,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2667
+    },
+    "dream:reference:256": {
+      "completion_tokens": 402,
+      "completion_tokens_details": {
+        "reasoning_tokens": 256
+      },
+      "prompt_tokens": 2391,
+      "prompt_tokens_details": {
+        "cached_tokens": 2176
+      },
+      "total_tokens": 2793
+    },
+    "dream:reference:512": {
+      "completion_tokens": 722,
+      "completion_tokens_details": {
+        "reasoning_tokens": 512
+      },
+      "prompt_tokens": 2391,
+      "prompt_tokens_details": {
+        "cached_tokens": 2176
+      },
+      "total_tokens": 3113
+    },
+    "dream_cycle_2:correction:128": {
+      "completion_tokens": 322,
+      "completion_tokens_details": {
+        "reasoning_tokens": 128
+      },
+      "prompt_tokens": 1834,
+      "prompt_tokens_details": {
+        "cached_tokens": 1536
+      },
+      "total_tokens": 2156
+    },
+    "dream_cycle_2:correction:256": {
+      "completion_tokens": 358,
+      "completion_tokens_details": {
+        "reasoning_tokens": 256
+      },
+      "prompt_tokens": 1898,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2256
+    },
+    "dream_cycle_2:correction:512": {
+      "completion_tokens": 654,
+      "completion_tokens_details": {
+        "reasoning_tokens": 512
+      },
+      "prompt_tokens": 1944,
+      "prompt_tokens_details": {
+        "cached_tokens": 1536
+      },
+      "total_tokens": 2598
+    },
+    "dream_cycle_2:pending:128": {
+      "completion_tokens": 298,
+      "completion_tokens_details": {
+        "reasoning_tokens": 128
+      },
+      "prompt_tokens": 1877,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2175
+    },
+    "dream_cycle_2:pending:256": {
+      "completion_tokens": 459,
+      "completion_tokens_details": {
+        "reasoning_tokens": 256
+      },
+      "prompt_tokens": 1900,
+      "prompt_tokens_details": {
+        "cached_tokens": 1536
+      },
+      "total_tokens": 2359
+    },
+    "dream_cycle_2:pending:512": {
+      "completion_tokens": 713,
+      "completion_tokens_details": {
+        "reasoning_tokens": 512
+      },
+      "prompt_tokens": 1956,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2669
+    },
+    "dream_cycle_3:correction:128": {
+      "completion_tokens": 375,
+      "completion_tokens_details": {
+        "reasoning_tokens": 128
+      },
+      "prompt_tokens": 1978,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2353
+    },
+    "dream_cycle_3:correction:256": {
+      "completion_tokens": 421,
+      "completion_tokens_details": {
+        "reasoning_tokens": 256
+      },
+      "prompt_tokens": 1886,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2307
+    },
+    "dream_cycle_3:correction:512": {
+      "completion_tokens": 716,
+      "completion_tokens_details": {
+        "reasoning_tokens": 512
+      },
+      "prompt_tokens": 1926,
+      "prompt_tokens_details": {
+        "cached_tokens": 1536
+      },
+      "total_tokens": 2642
+    },
+    "dream_cycle_3:pending:128": {
+      "completion_tokens": 398,
+      "completion_tokens_details": {
+        "reasoning_tokens": 128
+      },
+      "prompt_tokens": 1945,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2343
+    },
+    "dream_cycle_3:pending:256": {
+      "completion_tokens": 465,
+      "completion_tokens_details": {
+        "reasoning_tokens": 256
+      },
+      "prompt_tokens": 1978,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2443
+    },
+    "dream_cycle_3:pending:512": {
+      "completion_tokens": 766,
+      "completion_tokens_details": {
+        "reasoning_tokens": 512
+      },
+      "prompt_tokens": 1976,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 2742
+    }
+  }
+}
