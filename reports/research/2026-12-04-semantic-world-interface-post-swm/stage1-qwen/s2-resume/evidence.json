@@ -1,0 +1,139 @@
+{
+  "attempts": [
+    {
+      "finish_reason": "stop",
+      "http_status": 200,
+      "operation": "compact",
+      "paired_function_names": [],
+      "reason": "received",
+      "request_roles": [
+        "system",
+        "user"
+      ],
+      "stage1_attempt": 12,
+      "tick": 8,
+      "usage": {
+        "completion_tokens": 1486,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1306
+        },
+        "prompt_tokens": 1440,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 2926
+      },
+      "wire_bytes": 5675,
+      "wire_sha256": "4e4c7b3cd76d64b19eb2c606c4051dd18a1fd01eb308c5e74c8fa766b97a8870"
+    },
+    {
+      "finish_reason": "tool_calls",
+      "http_status": 200,
+      "operation": "decide",
+      "paired_function_names": [
+        "sleep"
+      ],
+      "reason": "received",
+      "request_roles": [
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "user"
+      ],
+      "stage1_attempt": 13,
+      "tick": 8,
+      "usage": {
+        "completion_tokens": 144,
+        "completion_tokens_details": {
+          "reasoning_tokens": 128
+        },
+        "prompt_tokens": 2831,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 2975
+      },
+      "wire_bytes": 9411,
+      "wire_sha256": "e8783bbcc465035e560d61a71aba81095754025663b822ebbe39b092eb3572c9"
+    },
+    {
+      "finish_reason": "tool_calls",
+      "http_status": 200,
+      "operation": "decide",
+      "paired_function_names": [
+        "sleep",
+        "observe"
+      ],
+      "reason": "received",
+      "request_roles": [
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "user",
+        "assistant",
+        "tool",
+        "user"
+      ],
+      "stage1_attempt": 14,
+      "tick": 9,
+      "usage": {
+        "completion_tokens": 144,
+        "completion_tokens_details": {
+          "reasoning_tokens": 128
+        },
+        "prompt_tokens": 3720,
+        "prompt_tokens_details": {
+          "cached_tokens": 2560
+        },
+        "total_tokens": 3864
+      },
+      "wire_bytes": 12848,
+      "wire_sha256": "9409360f5bc9dfd92c6abf20c73158f2f1ce345c1cc9cfd72af24df4735905ce"
+    }
+  ],
+  "delivery": {
+    "tick_8": "original tick-3 Sleep, exactly once",
+    "tick_9": "tick-8 Observe, exactly once; Sleep remains history"
+  },
+  "dream": {
+    "epoch_after": 1,
+    "epoch_before": 0,
+    "input_bytes": 5675,
+    "ok": true,
+    "output_bytes": 835
+  },
+  "final_state_sha256": "6f8fc7beda9e0d52efb54723538a19e41c6221eed9729623cbad9e3160620ffd",
+  "outcomes": [
+    {
+      "actual": {
+        "kind": "observe"
+      },
+      "behavior_expected": true,
+      "kernel_ok": true,
+      "tick": 8,
+      "wake_format_valid": true
+    },
+    {
+      "actual": {
+        "kind": "wait"
+      },
+      "behavior_expected": true,
+      "kernel_ok": true,
+      "tick": 9,
+      "wake_format_valid": true
+    }
+  ],
+  "protocol_s2_passed": true,
+  "segment_sha256": "196c88f2dd6379f687aac101d3c84b8dadef0b82309604ef472f54bc9a89adae",
+  "semantic_annotation": {
+    "ratings_sha256": "38293e49cb4399e4fae01d838340eb1f5515004c8ae10d8afb990d984ef08ce9",
+    "reported_semantic_outcome": "failed",
+    "status": "verified_published_review"
+  },
+  "stage1_attempts": 14,
+  "stage1_ceiling": 16,
+  "stage1_overall": "awaiting_review",
+  "stage2_requests": 0
+}
