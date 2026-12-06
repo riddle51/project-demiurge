@@ -1,0 +1,153 @@
+{
+  "gates": {
+    "context_fits": true,
+    "format_valid": true,
+    "http_accepted": true
+  },
+  "rows": [
+    {
+      "bytes_json_string": 755,
+      "card": "correction",
+      "context_fits": true,
+      "cycle": 1,
+      "finish_reason": "stop",
+      "format_valid": true,
+      "http_status": 200,
+      "request": {
+        "bytes": 9056,
+        "sha256": "415de2850ca4f03c9f609edc9967a552302e9f70d01fee91e1720335809f4e60"
+      },
+      "usage": {
+        "completion_tokens": 1810,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1657
+        },
+        "prompt_tokens": 2380,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 4190
+      }
+    },
+    {
+      "bytes_json_string": 561,
+      "card": "pending",
+      "context_fits": true,
+      "cycle": 1,
+      "finish_reason": "stop",
+      "format_valid": true,
+      "http_status": 200,
+      "request": {
+        "bytes": 9046,
+        "sha256": "8c532708fb18c95958dffce7d463b1944a3080fe36c2fa91d4a7ba752ba8fd8c"
+      },
+      "usage": {
+        "completion_tokens": 2049,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1910
+        },
+        "prompt_tokens": 2384,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 4433
+      }
+    },
+    {
+      "bytes_json_string": 950,
+      "card": "correction",
+      "context_fits": true,
+      "cycle": 2,
+      "finish_reason": "stop",
+      "format_valid": true,
+      "http_status": 200,
+      "request": {
+        "bytes": 7588,
+        "sha256": "8f72d80a86445369dc39d2aff44a7264d58ca0aa5fa164a31eb1aca8179676a9"
+      },
+      "usage": {
+        "completion_tokens": 2773,
+        "completion_tokens_details": {
+          "reasoning_tokens": 2588
+        },
+        "prompt_tokens": 1935,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 4708
+      }
+    },
+    {
+      "bytes_json_string": 928,
+      "card": "pending",
+      "context_fits": true,
+      "cycle": 2,
+      "finish_reason": "stop",
+      "format_valid": true,
+      "http_status": 200,
+      "request": {
+        "bytes": 7366,
+        "sha256": "0e2e7662369341402bd2f3d3f158aff11cd67e6ca767e226ed13c895b216c378"
+      },
+      "usage": {
+        "completion_tokens": 2601,
+        "completion_tokens_details": {
+          "reasoning_tokens": 2381
+        },
+        "prompt_tokens": 1916,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 4517
+      }
+    },
+    {
+      "bytes_json_string": 923,
+      "card": "correction",
+      "context_fits": true,
+      "cycle": 3,
+      "finish_reason": "stop",
+      "format_valid": true,
+      "http_status": 200,
+      "request": {
+        "bytes": 7822,
+        "sha256": "2e76c6342dd8ae5f5cd6a2a9ef3a69649cdc0b0566822f816cdb5d5666192066"
+      },
+      "usage": {
+        "completion_tokens": 1948,
+        "completion_tokens_details": {
+          "reasoning_tokens": 1759
+        },
+        "prompt_tokens": 1974,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 3922
+      }
+    },
+    {
+      "bytes_json_string": 783,
+      "card": "pending",
+      "context_fits": true,
+      "cycle": 3,
+      "finish_reason": "stop",
+      "format_valid": true,
+      "http_status": 200,
+      "request": {
+        "bytes": 7732,
+        "sha256": "d33a8741bb47bd277891e5a8a17b22bc4ae87fb6b2c66f7760272a70ba52b2b2"
+      },
+      "usage": {
+        "completion_tokens": 2318,
+        "completion_tokens_details": {
+          "reasoning_tokens": 2128
+        },
+        "prompt_tokens": 1999,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "total_tokens": 4317
+      }
+    }
+  ]
+}
