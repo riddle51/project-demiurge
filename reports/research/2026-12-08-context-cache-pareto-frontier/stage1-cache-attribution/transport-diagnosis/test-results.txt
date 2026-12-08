@@ -1,0 +1,12 @@
+test_await_response (__main__.TestTransport.test_await_response) ... ok
+test_dns (__main__.TestTransport.test_dns) ... ok
+test_redirect_has_no_second_request (__main__.TestTransport.test_redirect_has_no_second_request) ... ok
+test_request_send (__main__.TestTransport.test_request_send) ... ok
+test_response_read (__main__.TestTransport.test_response_read) ... ok
+test_tcp_connect (__main__.TestTransport.test_tcp_connect) ... ok
+test_tls (__main__.TestTransport.test_tls) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.031s
+
+OK

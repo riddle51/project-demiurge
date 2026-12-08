@@ -1,0 +1,136 @@
+--- a/reports/research/2026-12-08-context-cache-pareto-frontier/stage1.py
++++ b/reports/research/2026-12-08-context-cache-pareto-frontier/stage1.py
+@@ -9,14 +9,17 @@
+ 
+ import argparse
+ from collections import Counter, defaultdict
++from contextlib import contextmanager, suppress
+ from datetime import datetime, timezone
+ from decimal import Decimal, InvalidOperation
+ import gzip
+ from hashlib import sha256
+-from http.client import HTTPSConnection, HTTPException
++from http.client import HTTPConnection, HTTPSConnection, HTTPException
+ import os
+ from pathlib import Path
+ import re
++import socket
++import ssl
+ from statistics import median
+ from time import monotonic_ns
+ from urllib.parse import urlsplit
+@@ -167,20 +170,93 @@
+     return round((now - prior) / 1_000_000, 3) if prior is not None else None
+ 
+ 
++class TransportFailure(Exception):
++    """An error record safe to leave in the redacted campaign ledger."""
++
++    def __init__(self, stage, error, duration_ms):
++        super().__init__(stage)
++        error_type = type(error)
++        errno = getattr(error, "errno", None)
++        certificate = isinstance(error, ssl.SSLCertVerificationError)
++        self.details = {
++            "stage": stage,
++            "exception_type": error_type.__name__ if error_type.__module__ in
++            {"builtins", "socket", "ssl", "http.client"} else "other",
++            "errno": errno if type(errno) is int else None,
++            "category": ("timeout" if isinstance(error, TimeoutError) else
++                         "dns_error" if isinstance(error, socket.gaierror) else
++                         "certificate_error" if certificate else
++                         "tls_error" if isinstance(error, ssl.SSLError) else
++                         "http_error" if isinstance(error, HTTPException) else
++                         "io_error" if isinstance(error, OSError) else "invalid_transport_input"),
++            "stage_elapsed_ms": duration_ms,
++            "http_request_bytes_possible": stage not in {"dns", "tcp_connect", "tls_handshake"},
++        }
++
++
++@contextmanager
++def observe_transport(stage):
++    start = monotonic_ns()
++    try:
++        yield
++    except (OSError, HTTPException, ValueError) as error:
++        raise TransportFailure(stage, error, elapsed_ms(monotonic_ns(), start)) from None
++
++
++def connect_direct(address, timeout, source_address):
++    """Split DNS and TCP timing while keeping stdlib same-host address fallback."""
++    with observe_transport("dns"):
++        addresses = socket.getaddrinfo(*address, type=socket.SOCK_STREAM)
++        if not addresses:
++            raise socket.gaierror(socket.EAI_NONAME, "no addresses")
++    with observe_transport("tcp_connect"):
++        for family, kind, protocol, _, peer in addresses:
++            sock = None
++            try:
++                sock = socket.socket(family, kind, protocol)
++                sock.settimeout(timeout)
++                if source_address:
++                    sock.bind(source_address)
++                sock.connect(peer)
++                return sock
++            except OSError as exc:
++                last_error = exc
++                if sock is not None:
++                    with suppress(OSError):
++                        sock.close()
++        raise last_error
++
++
++class ObservedDirectHTTPSConnection(HTTPSConnection):
++    def connect(self):
++        self._create_connection = connect_direct
++        with observe_transport("tcp_connect"):
++            HTTPConnection.connect(self)
++        with observe_transport("tls_handshake"):
++            self.sock = self._context.wrap_socket(self.sock, server_hostname=self.host)
++
++
+ def direct_sender(credential):
+     """POST directly over TLS to the single pinned MAAS route without redirects."""
+     route = urlsplit(ENDPOINT)
+ 
+     def send(body, on_status):
+-        connection = HTTPSConnection(route.hostname, timeout=60)
++        connection = ObservedDirectHTTPSConnection(route.hostname, timeout=60)
++        connection.auto_open = 0  # The one explicit connection below must not be recreated by request().
+         try:
+-            connection.request("POST", route.path, body, {"Authorization": "Bearer " + credential,
+-                "Content-Type": "application/json", "Accept": "application/json"})
+-            with connection.getresponse() as response:
++            connection.connect()
++            with observe_transport("request_send"):
++                connection.request("POST", route.path, body, {"Authorization": "Bearer " + credential,
++                    "Content-Type": "application/json", "Accept": "application/json"})
++            with observe_transport("await_response"):
++                response = connection.getresponse()
++            with response:
+                 on_status(response.status)
+-                return response.read(MAX_RESPONSE_BYTES + 1)
++                with observe_transport("response_read"):
++                    return response.read(MAX_RESPONSE_BYTES + 1)
+         finally:
+-            connection.close()
++            with suppress(OSError, HTTPException):
++                connection.close()
+ 
+     return send
+ 
+@@ -298,9 +374,12 @@
+ 
+         try:
+             raw = send(body.encode("utf-8"), headers)
+-        except (OSError, HTTPException):
++        except (TransportFailure, OSError, HTTPException) as error:
++            failure = error if isinstance(error, TransportFailure) else TransportFailure(
++                "unclassified", error, None)
+             ledger.append({"event": "stopped", "slot": attempt,
+-                           "reason": "response_read_failed" if status is not None else "send_outcome_uncertain"})
++                           "reason": "response_read_failed" if status is not None else "send_outcome_uncertain",
++                           "elapsed_ms": elapsed_ms(monotonic_ns(), now), "transport": failure.details})
+             break
+         if status != 200:
+             ledger.append({"event": "stopped", "slot": attempt, "reason": "non_200_response",
