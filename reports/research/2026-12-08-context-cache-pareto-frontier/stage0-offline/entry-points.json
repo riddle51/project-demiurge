@@ -1,0 +1,216 @@
+{
+    "cli": {
+        "configured_run_fixture_requests": 53,
+        "inspect": true,
+        "profile": "CLI default research envelope, injectable in-process transport",
+        "replay": true,
+        "state_sha256": "3394170a34122b2a28546294ec00963e63fc9c1cd189b5cbf7dbfad7e415fabd"
+    },
+    "large_observation": {
+        "C1": {
+            "dynamic_wakes": 14,
+            "final_state_sha256": "511af90de0d456a25d58f0e7b2766c11b075519b5f5325a9c2e0f8941d659c68",
+            "first": {
+                "action": "gather",
+                "actor": "bo",
+                "arm": "S2",
+                "bytes": 15255,
+                "capacity": "C1",
+                "components_B": {
+                    "canonical_action": 67,
+                    "canonical_feedback": 91,
+                    "canonical_history_framing": 10,
+                    "canonical_observation": 7208,
+                    "dream": 37,
+                    "dynamic_call_id": 154,
+                    "examples": 420,
+                    "native_call": 306,
+                    "native_result": 429,
+                    "observation_tick": 6,
+                    "role_framing": 425,
+                    "schema": 4901,
+                    "system": 881,
+                    "user_framing": 85,
+                    "wire_framing": 186,
+                    "wire_settings": 49
+                },
+                "components_wire_lexical_units": {
+                    "canonical_action": 44,
+                    "canonical_feedback": 61,
+                    "canonical_history_framing": 10,
+                    "canonical_observation": 4927,
+                    "dream": 21,
+                    "dynamic_call_id": 102,
+                    "examples": 268,
+                    "native_call": 190,
+                    "native_result": 309,
+                    "observation_tick": 3,
+                    "role_framing": 246,
+                    "schema": 2705,
+                    "system": 398,
+                    "user_framing": 52,
+                    "wire_framing": 95,
+                    "wire_settings": 23
+                },
+                "epoch": 1,
+                "input_lexical_proxy": 7890,
+                "kernel_ok": true,
+                "kernel_reason": null,
+                "max_completion_tokens": 500,
+                "native_pairs": 3,
+                "observation_B": 2107,
+                "operation": "decide",
+                "previous_global": {
+                    "actor": "dia",
+                    "bytes": 95,
+                    "epoch": 1,
+                    "first_changed": [
+                        "system",
+                        "system"
+                    ],
+                    "operation": "decide",
+                    "same_body_sha256": false,
+                    "sequence": 44,
+                    "tick": 17,
+                    "wire_prefix_lexical_units": 46
+                },
+                "previous_same_actor": {
+                    "actor": "bo",
+                    "bytes": 7237,
+                    "epoch": 1,
+                    "first_changed": [
+                        "role_framing",
+                        "role_framing"
+                    ],
+                    "operation": "decide",
+                    "same_body_sha256": false,
+                    "sequence": 42,
+                    "tick": 17,
+                    "wire_prefix_lexical_units": 4656
+                },
+                "protocol_valid": true,
+                "reserve_B": 2203,
+                "seed": 42,
+                "sequence": 45,
+                "sha256": "7f9728e2cefb0e8a80fe1bee65297b4c4ab6a7d454c4198738ade1ca99e06f63",
+                "tick": 18,
+                "tier_screen_proxy": 8914,
+                "usage": null
+            },
+            "fixture_requests": 86,
+            "peak_observation_B": 2651,
+            "peak_reserve_B": 2747,
+            "settled_gather_drop": {
+                "drop": 14,
+                "gather": 16
+            }
+        },
+        "C2": {
+            "dynamic_wakes": 26,
+            "final_state_sha256": "e277b95414fe8b493d693258b1b3a34eb012ef16485e93038c588dd37c5e7f38",
+            "first": {
+                "action": "gather",
+                "actor": "ada",
+                "arm": "S2",
+                "bytes": 28717,
+                "capacity": "C2",
+                "components_B": {
+                    "canonical_history_framing": 18,
+                    "canonical_observation": 18662,
+                    "dream": 4,
+                    "dynamic_call_id": 420,
+                    "examples": 420,
+                    "native_call": 816,
+                    "native_result": 1152,
+                    "observation_tick": 12,
+                    "role_framing": 1035,
+                    "schema": 4901,
+                    "system": 882,
+                    "user_framing": 160,
+                    "wire_framing": 186,
+                    "wire_settings": 49
+                },
+                "components_wire_lexical_units": {
+                    "canonical_history_framing": 18,
+                    "canonical_observation": 12677,
+                    "dream": 4,
+                    "dynamic_call_id": 256,
+                    "examples": 268,
+                    "native_call": 504,
+                    "native_result": 820,
+                    "observation_tick": 9,
+                    "role_framing": 596,
+                    "schema": 2705,
+                    "system": 397,
+                    "user_framing": 97,
+                    "wire_framing": 95,
+                    "wire_settings": 23
+                },
+                "epoch": 0,
+                "input_lexical_proxy": 14834,
+                "kernel_ok": true,
+                "kernel_reason": null,
+                "max_completion_tokens": 500,
+                "native_pairs": 8,
+                "observation_B": 2108,
+                "operation": "decide",
+                "previous_global": {
+                    "actor": "cai",
+                    "bytes": 95,
+                    "epoch": 0,
+                    "first_changed": [
+                        "system",
+                        "system"
+                    ],
+                    "operation": "decide",
+                    "same_body_sha256": false,
+                    "sequence": 40,
+                    "tick": 12,
+                    "wire_prefix_lexical_units": 46
+                },
+                "previous_same_actor": {
+                    "actor": "ada",
+                    "bytes": 20700,
+                    "epoch": 0,
+                    "first_changed": [
+                        "role_framing",
+                        "role_framing"
+                    ],
+                    "operation": "decide",
+                    "same_body_sha256": false,
+                    "sequence": 38,
+                    "tick": 12,
+                    "wire_prefix_lexical_units": 13675
+                },
+                "protocol_valid": true,
+                "reserve_B": 2204,
+                "seed": 42,
+                "sequence": 41,
+                "sha256": "b65d08199b89540dd36a1d3d54b45d995717e9c5dc780639a849875b4f66c68d",
+                "tick": 13,
+                "tier_screen_proxy": 15858,
+                "usage": null
+            },
+            "fixture_requests": 112,
+            "peak_observation_B": 2905,
+            "peak_reserve_B": 3001,
+            "settled_gather_drop": {
+                "drop": 17,
+                "gather": 17
+            }
+        }
+    },
+    "research_checkpoint": {
+        "capacity": "C4",
+        "checkpoint_load_requests": 0,
+        "checkpoint_tick": 6,
+        "dream_tick": 11,
+        "final_state_sha256": "c7ccbe991da572346340367efab626f56d611521cf2566f17519a473a518680b",
+        "invalid_dream_continuity_unchanged": true,
+        "invalid_dream_failure_counter": 1,
+        "invalid_dream_reason": "invalid_dream",
+        "invalid_dream_test_stopped_at_first_ada_failure": true,
+        "request_suffix_matches": true,
+        "sleep_pair_delivery_tick": 11
+    }
+}

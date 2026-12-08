@@ -1,0 +1,50 @@
+{
+    "conditional_zero_cache_planning_amounts": {
+        "stage1_36_wakes": 0.2448,
+        "stage2_144_wakes_plus_36_dreams": 1.4455296,
+        "stage3_360_all_at_dream_guard": 4.663296
+    },
+    "currency": "CNY",
+    "limits_are_proposed_unapproved": true,
+    "maas_cache_source": "https://platform.qianwenai.com/docs/developer-guides/run-and-scale/context-cache",
+    "maas_documented_cache_min_tokens": 1024,
+    "maas_documented_cached_input_fraction": 0.2,
+    "maas_endpoint": "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions",
+    "maas_exact_rate_rounding_region_snapshot_and_discount_unverified": true,
+    "maas_public_model_page": "https://www.qianwenai.com/models/qwen3.7-flash",
+    "maas_tariff_source": "https://platform.qianwenai.com/docs/developer-guides/getting-started/model-prices",
+    "prefix_scenarios": {
+        "half_global_prefix": "half of previous global byte share",
+        "idealized_same_actor_prefix": "entire previous actor byte share; not a service bound",
+        "zero": "no cache"
+    },
+    "projection_output_tokens": {
+        "demiurge": "local fixture; no provider billing",
+        "dream": 2250,
+        "wake": 173
+    },
+    "source_unknowns": [
+        "service tokenizer and serialization",
+        "routing and deployed snapshot",
+        "cache scope minimum and lifetime",
+        "discount mapping and billing rounding",
+        "any unverified future Demiurge route and tariff"
+    ],
+    "tariff_scenarios": [
+        {
+            "cache_hit": 0.04,
+            "input": 0.2,
+            "max_prompt_tokens_screen": 32000,
+            "output": 0.8
+        },
+        {
+            "cache_hit": 0.12,
+            "input": 0.6,
+            "max_prompt_tokens_screen": 256000,
+            "output": 2.4
+        }
+    ],
+    "tier_screen": "max(ceil(exact_wire_bytes / 2), decoded_lexical_proxy) + 1024; no service bound",
+    "units": "per million tokens",
+    "verified_public_bailian_reference": "https://help.aliyun.com/zh/model-studio/qwen3-7-flash"
+}

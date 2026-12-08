@@ -1,0 +1,3208 @@
+{
+    "42-C1-S0": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 18,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 15
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 16
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 16
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 25
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 29
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 31
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 31
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 39
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 43
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 53
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 57
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 61
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 61
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 67
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 71
+            }
+        ],
+        "dreams_per_wake": 0.09278350515463918,
+        "final_state_sha256": "1cdddda79569076003caf3b19ea8ff549be5e947eebd3d8398268eab2252341b",
+        "final_world_sha256": "07f169edcb733c29e35abd0bcb786d8864a7bf637554209f848c6d8578f1018d",
+        "forced_sleep": 19,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 11183,
+        "native_deliveries": 0,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 17207,
+        "peak_observation_B": 1385,
+        "peak_wake_B": 20009,
+        "post_dream_wakes": 18,
+        "projection_CNY": {
+            "half_global_prefix": 0.3215759713485892,
+            "idealized_same_actor_prefix": 0.19585518510255245,
+            "zero": 0.32481300000000013
+        },
+        "separate_dream_CNY_zero": 0.0628246,
+        "separate_wake_CNY_zero": 0.2619884000000001,
+        "settled_wakes": 193,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 10
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 11
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 11
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 20
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 24
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 26
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 26
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 34
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 38
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 48
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 52
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 56
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 56
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 62
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 66
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 72
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 72
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "59f6c6b2ea5715341bfe14f98d39c4a0c841b2bb6b7eea64bb4f5a3b6d3a5cf1",
+        "voluntary_sleep": 1,
+        "wake_count": 194,
+        "zero_CNY_at_output_guards": 0.4611281999999998,
+        "zero_per_100_active_creature_ticks": 0.1127822916666667,
+        "zero_per_100_alive_creature_ticks": 0.1127822916666667,
+        "zero_per_100_world_ticks": 0.4511291666666668,
+        "zero_per_dream": 0.0034902555555555554,
+        "zero_per_settled_wake": 0.001682968911917099,
+        "zero_per_wake": 0.0016742938144329903
+    },
+    "42-C1-S1": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 21,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 13
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 14
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 14
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 23
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 25
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 27
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 27
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 35
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 37
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 40
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 40
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 47
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 53
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 53
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 59
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 61
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 66
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 66
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 71
+            }
+        ],
+        "dreams_per_wake": 0.11797752808988764,
+        "final_state_sha256": "fc36b4183d5b70106b7e2d2bebab890e74b2c2a3539a79197e5c076fb04beda4",
+        "final_world_sha256": "f058d98bc58f70764f9a14acead303c82c628eb1edaaabd0b8c4fe5b70eb9a8f",
+        "forced_sleep": 21,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 11296,
+        "native_deliveries": 0,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 13872,
+        "peak_observation_B": 1385,
+        "peak_wake_B": 19832,
+        "post_dream_wakes": 21,
+        "projection_CNY": {
+            "half_global_prefix": 0.3383188458111823,
+            "idealized_same_actor_prefix": 0.2441425682153964,
+            "zero": 0.3433113999999999
+        },
+        "separate_dream_CNY_zero": 0.0664144,
+        "separate_wake_CNY_zero": 0.2768969999999999,
+        "settled_wakes": 177,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 8
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 9
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 9
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 18
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 20
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 22
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 22
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 30
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 32
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 35
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 35
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 42
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 48
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 48
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 54
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 56
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 61
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 61
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 66
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 68
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "15f98cf567ea14fb617f92336303a0439eaf5c33144ebca2f5729af91ead41d1",
+        "voluntary_sleep": 1,
+        "wake_count": 178,
+        "zero_CNY_at_output_guards": 0.4897018000000002,
+        "zero_per_100_active_creature_ticks": 0.11920534722222219,
+        "zero_per_100_alive_creature_ticks": 0.11920534722222219,
+        "zero_per_100_world_ticks": 0.47682138888888875,
+        "zero_per_dream": 0.0031625904761904762,
+        "zero_per_settled_wake": 0.0019396124293785304,
+        "zero_per_wake": 0.001928715730337078
+    },
+    "42-C1-S2": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 21,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 13
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 14
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 14
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 22
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 25
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 26
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 26
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 33
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 37
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 38
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 38
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 44
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 50
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 50
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 56
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 61
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 63
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 63
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 68
+            }
+        ],
+        "dreams_per_wake": 0.12138728323699421,
+        "final_state_sha256": "d403658463fccaff0bff0959a4f51be071c0b395606849031a8f0fcd43a4b989",
+        "final_world_sha256": "f5f5428e15bbbc7f8a39df87bc65f175d4590ec0101d0c892ab36e3f625d7d18",
+        "forced_sleep": 24,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 11304,
+        "native_deliveries": 169,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 13420,
+        "peak_observation_B": 1385,
+        "peak_wake_B": 20276,
+        "post_dream_wakes": 21,
+        "projection_CNY": {
+            "half_global_prefix": 0.32918082199857157,
+            "idealized_same_actor_prefix": 0.23774498862016588,
+            "zero": 0.3332347999999998
+        },
+        "separate_dream_CNY_zero": 0.0647056,
+        "separate_wake_CNY_zero": 0.2685291999999998,
+        "settled_wakes": 172,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 8
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 9
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 9
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 17
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 20
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 21
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 21
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 28
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 32
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 33
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 33
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 39
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 45
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 45
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 51
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 56
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 58
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 58
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 63
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 68
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 71
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 71
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "3001e376a805a7043057f9c3330c3b445f57bdaa84d94b04ee0c2d6c78aadfd2",
+        "voluntary_sleep": 0,
+        "wake_count": 173,
+        "zero_CNY_at_output_guards": 0.4783172,
+        "zero_per_100_active_creature_ticks": 0.11570652777777769,
+        "zero_per_100_alive_creature_ticks": 0.11570652777777769,
+        "zero_per_100_world_ticks": 0.46282611111111077,
+        "zero_per_dream": 0.0030812190476190477,
+        "zero_per_settled_wake": 0.0019374116279069755,
+        "zero_per_wake": 0.0019262127167630045
+    },
+    "42-C2-S0": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 9,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 25
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 28
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 28
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 35
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 55
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 55
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 59
+            }
+        ],
+        "dreams_per_wake": 0.03765690376569038,
+        "final_state_sha256": "f18c4d814b101d47df973df97e204e44590e002fedefe4ef020842e900e0151b",
+        "final_world_sha256": "ce8b39cf86b87151882459453b44c5f4722e98d019181284d9b3b7ca283ea280",
+        "forced_sleep": 9,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 20843,
+        "native_deliveries": 0,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 35686,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 38488,
+        "post_dream_wakes": 9,
+        "projection_CNY": {
+            "half_global_prefix": 0.5718844902933248,
+            "idealized_same_actor_prefix": 0.25186207543301625,
+            "zero": 0.5778364000000001
+        },
+        "separate_dream_CNY_zero": 0.0467654,
+        "separate_wake_CNY_zero": 0.5310710000000002,
+        "settled_wakes": 238,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 20
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 23
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 23
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 30
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 50
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 50
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 54
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 69
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "6c56adfd3ae772b91a081901d097a45758251f2a1fd0fca9debe9b9f54093313",
+        "voluntary_sleep": 1,
+        "wake_count": 239,
+        "zero_CNY_at_output_guards": 0.6831412000000001,
+        "zero_per_100_active_creature_ticks": 0.20063763888888894,
+        "zero_per_100_alive_creature_ticks": 0.20063763888888894,
+        "zero_per_100_world_ticks": 0.8025505555555558,
+        "zero_per_dream": 0.005196155555555556,
+        "zero_per_settled_wake": 0.002427884033613446,
+        "zero_per_wake": 0.002417725523012553
+    },
+    "42-C2-S1": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 10,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 23
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 26
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 26
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 33
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 45
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 55
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 68
+            }
+        ],
+        "dreams_per_wake": 0.0425531914893617,
+        "final_state_sha256": "57dedfbccdea6c44144aadec2672213ec6252bc48d21557b3cb02296e8a9cd9e",
+        "final_world_sha256": "a4957df0e8000a3c7b9f83ddec6bdb76c021a02ff89cef4e4b8f265fa9bd6f1d",
+        "forced_sleep": 11,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 21029,
+        "native_deliveries": 0,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 32514,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 38474,
+        "post_dream_wakes": 10,
+        "projection_CNY": {
+            "half_global_prefix": 0.6303926066277628,
+            "idealized_same_actor_prefix": 0.32547628921810273,
+            "zero": 0.6338004000000003
+        },
+        "separate_dream_CNY_zero": 0.049065,
+        "separate_wake_CNY_zero": 0.5847354000000002,
+        "settled_wakes": 234,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 18
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 21
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 21
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 28
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 40
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 46
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 46
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 50
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 63
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 72
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 72
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "9a88f2f5e0db7a92686b8d112c19ee05b81fed920d1a81fc515e2f9311e2016f",
+        "voluntary_sleep": 1,
+        "wake_count": 235,
+        "zero_CNY_at_output_guards": 0.7428123999999998,
+        "zero_per_100_active_creature_ticks": 0.22006958333333343,
+        "zero_per_100_alive_creature_ticks": 0.22006958333333343,
+        "zero_per_100_world_ticks": 0.8802783333333337,
+        "zero_per_dream": 0.004906499999999999,
+        "zero_per_settled_wake": 0.002708548717948719,
+        "zero_per_wake": 0.0026970229787234056
+    },
+    "42-C2-S2": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 12,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 22
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 24
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 24
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 32
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 43
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 47
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 47
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 53
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 65
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 71
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 71
+            }
+        ],
+        "dreams_per_wake": 0.053811659192825115,
+        "final_state_sha256": "971e70282fbc61eba6ca7f071732c67d42376086363f72327bf956e0b9efdeb3",
+        "final_world_sha256": "ce76a685f6428ffe149fad52c431e17ee259f2da657700c006e87cdd105a3a23",
+        "forced_sleep": 12,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 20436,
+        "native_deliveries": 219,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 30314,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 38450,
+        "post_dream_wakes": 12,
+        "projection_CNY": {
+            "half_global_prefix": 0.5875981276787148,
+            "idealized_same_actor_prefix": 0.31527165018498643,
+            "zero": 0.5937778000000001
+        },
+        "separate_dream_CNY_zero": 0.056516800000000006,
+        "separate_wake_CNY_zero": 0.5372610000000001,
+        "settled_wakes": 222,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 17
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 19
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 19
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 27
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 38
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 42
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 42
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 48
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 60
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 66
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 66
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 71
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "14d17326b6ffac61f0cdf4f21eb0ee52c070bd8d2295a78e8ba66678e7112360",
+        "voluntary_sleep": 1,
+        "wake_count": 223,
+        "zero_CNY_at_output_guards": 0.7091578000000005,
+        "zero_per_100_active_creature_ticks": 0.2061728472222223,
+        "zero_per_100_alive_creature_ticks": 0.2061728472222223,
+        "zero_per_100_world_ticks": 0.8246913888888892,
+        "zero_per_dream": 0.004709733333333334,
+        "zero_per_settled_wake": 0.0026746747747747753,
+        "zero_per_wake": 0.00266268071748879
+    },
+    "42-C4-S0": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 5,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 56
+            }
+        ],
+        "dreams_per_wake": 0.019083969465648856,
+        "final_state_sha256": "edc0905b7f05e7971238551ea1badea20e177328cd8dc1067a3dcd5a266e33b3",
+        "final_world_sha256": "337cd397a33e9a775a47aabeda13b5bcd00f3962db12ef054c4debdc8563ee9a",
+        "forced_sleep": 4,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 40061,
+        "native_deliveries": 0,
+        "over_32k_screen": 42,
+        "paused": [],
+        "peak_dream_B": 72800,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 75601,
+        "post_dream_wakes": 5,
+        "projection_CNY": {
+            "half_global_prefix": 1.5880421160254095,
+            "idealized_same_actor_prefix": 0.5515717501871594,
+            "zero": 1.5980021999999996
+        },
+        "separate_dream_CNY_zero": 0.11485260000000001,
+        "separate_wake_CNY_zero": 1.4831495999999995,
+        "settled_wakes": 261,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 46
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 46
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 51
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "241526a748125455206f10eca97094598793cd999c19f6ed93ce4d95689d8756",
+        "voluntary_sleep": 1,
+        "wake_count": 262,
+        "zero_CNY_at_output_guards": 1.7482197999999998,
+        "zero_per_100_active_creature_ticks": 0.5548618749999998,
+        "zero_per_100_alive_creature_ticks": 0.5548618749999998,
+        "zero_per_100_world_ticks": 2.2194474999999994,
+        "zero_per_dream": 0.02297052,
+        "zero_per_settled_wake": 0.0061226137931034465,
+        "zero_per_wake": 0.006099245038167937
+    },
+    "42-C4-S1": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 5,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 44
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 54
+            }
+        ],
+        "dreams_per_wake": 0.019083969465648856,
+        "final_state_sha256": "ad8b9bb7a627485c52a6254165792b48162dcf52f00dd0ba8adf1c1e65a6e0f5",
+        "final_world_sha256": "32c1581733cea4459d841b24a609f2bbc594e079b58e1f0c4ea9004eeb24603d",
+        "forced_sleep": 4,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 40082,
+        "native_deliveries": 0,
+        "over_32k_screen": 42,
+        "paused": [],
+        "peak_dream_B": 69195,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 75155,
+        "post_dream_wakes": 5,
+        "projection_CNY": {
+            "half_global_prefix": 1.6540998211207385,
+            "idealized_same_actor_prefix": 0.6497761378261706,
+            "zero": 1.6640061999999993
+        },
+        "separate_dream_CNY_zero": 0.11067780000000002,
+        "separate_wake_CNY_zero": 1.5533283999999994,
+        "settled_wakes": 261,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 39
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 49
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "f4477725bebf8d5dcee837295a77bc7ad9c2e19f9ae8a98b929ee516332eae15",
+        "voluntary_sleep": 1,
+        "wake_count": 262,
+        "zero_CNY_at_output_guards": 1.814223800000001,
+        "zero_per_100_active_creature_ticks": 0.5777799305555553,
+        "zero_per_100_alive_creature_ticks": 0.5777799305555553,
+        "zero_per_100_world_ticks": 2.3111197222222213,
+        "zero_per_dream": 0.022135560000000006,
+        "zero_per_settled_wake": 0.006375502681992335,
+        "zero_per_wake": 0.006351168702290074
+    },
+    "42-C4-S2": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 5,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 41
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            }
+        ],
+        "dreams_per_wake": 0.019157088122605363,
+        "final_state_sha256": "cfd0cba4ddc6f3f6199afa7dbe5b0fef8c166a37f47c1d6c90fa07f197ac4652",
+        "final_world_sha256": "31cb771067399006dfe80574e189b4b8afb5e534b1c3a94e7b68552375f4f172",
+        "forced_sleep": 4,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 38694,
+        "native_deliveries": 257,
+        "over_32k_screen": 36,
+        "paused": [],
+        "peak_dream_B": 63922,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 74880,
+        "post_dream_wakes": 5,
+        "projection_CNY": {
+            "half_global_prefix": 1.5461785473283216,
+            "idealized_same_actor_prefix": 0.6127463042224489,
+            "zero": 1.5553195999999982
+        },
+        "separate_dream_CNY_zero": 0.10437240000000002,
+        "separate_wake_CNY_zero": 1.4509471999999983,
+        "settled_wakes": 260,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 36
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 46
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "2ed60223ddd548ee33db4a20b3a6315c2bdf8e93d121a26a62a485290c9f2d7f",
+        "voluntary_sleep": 1,
+        "wake_count": 261,
+        "zero_CNY_at_output_guards": 1.7021363999999992,
+        "zero_per_100_active_creature_ticks": 0.5400415277777771,
+        "zero_per_100_alive_creature_ticks": 0.5400415277777771,
+        "zero_per_100_world_ticks": 2.1601661111111086,
+        "zero_per_dream": 0.020874480000000004,
+        "zero_per_settled_wake": 0.005981998461538455,
+        "zero_per_wake": 0.005959078927203059
+    },
+    "7-C1-S0": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 18,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 15
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 16
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 16
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 25
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 29
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 31
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 31
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 39
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 43
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 53
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 57
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 61
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 61
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 67
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 71
+            }
+        ],
+        "dreams_per_wake": 0.09278350515463918,
+        "final_state_sha256": "530fa3a83afe4fa08b5bc19d5a190851879ec9e6ff8237baffbf1f03ad7d8817",
+        "final_world_sha256": "9814bae326e3651060b4e7d925e8600b3bcdd6641cf86d0b45d7122e40fa00b3",
+        "forced_sleep": 19,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 11144,
+        "native_deliveries": 0,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 17207,
+        "peak_observation_B": 1385,
+        "peak_wake_B": 20009,
+        "post_dream_wakes": 18,
+        "projection_CNY": {
+            "half_global_prefix": 0.32043527207146205,
+            "idealized_same_actor_prefix": 0.1952705490002739,
+            "zero": 0.32366100000000014
+        },
+        "separate_dream_CNY_zero": 0.0626666,
+        "separate_wake_CNY_zero": 0.2609944000000001,
+        "settled_wakes": 193,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 10
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 11
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 11
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 20
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 24
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 26
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 26
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 34
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 38
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 48
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 52
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 56
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 56
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 62
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 66
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 72
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 72
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "4ece5e8986fe007c5b22fffd90326722b0d0f93d09dff2b3c2f2c0aed368bba6",
+        "voluntary_sleep": 1,
+        "wake_count": 194,
+        "zero_CNY_at_output_guards": 0.4599762,
+        "zero_per_100_active_creature_ticks": 0.11238229166666673,
+        "zero_per_100_alive_creature_ticks": 0.11238229166666673,
+        "zero_per_100_world_ticks": 0.4495291666666669,
+        "zero_per_dream": 0.003481477777777778,
+        "zero_per_settled_wake": 0.0016770000000000008,
+        "zero_per_wake": 0.0016683556701030935
+    },
+    "7-C1-S1": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 21,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 13
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 14
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 14
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 23
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 25
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 27
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 27
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 35
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 37
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 40
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 40
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 47
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 53
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 53
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 59
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 61
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 66
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 66
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 71
+            }
+        ],
+        "dreams_per_wake": 0.11797752808988764,
+        "final_state_sha256": "26ad70543a56f725c415a83a471e4ee3af57a0711b9c2bc285bf3be26cbd9d46",
+        "final_world_sha256": "c54f21242239ae6f145b7defa9200c1f7169441f14426824767c275b61720ba0",
+        "forced_sleep": 21,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 11263,
+        "native_deliveries": 0,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 13872,
+        "peak_observation_B": 1385,
+        "peak_wake_B": 19832,
+        "post_dream_wakes": 21,
+        "projection_CNY": {
+            "half_global_prefix": 0.3374331204091966,
+            "idealized_same_actor_prefix": 0.24356262798526285,
+            "zero": 0.34240980000000004
+        },
+        "separate_dream_CNY_zero": 0.0662632,
+        "separate_wake_CNY_zero": 0.2761466,
+        "settled_wakes": 177,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 8
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 9
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 9
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 18
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 20
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 22
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 22
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 30
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 32
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 35
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 35
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 42
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 48
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 48
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 54
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 56
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 61
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 61
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 66
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 68
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "be7b7aa31034844da111e31b63e2bdb1925908061309fe4418d3cf709d452774",
+        "voluntary_sleep": 1,
+        "wake_count": 178,
+        "zero_CNY_at_output_guards": 0.48880019999999974,
+        "zero_per_100_active_creature_ticks": 0.11889229166666669,
+        "zero_per_100_alive_creature_ticks": 0.11889229166666669,
+        "zero_per_100_world_ticks": 0.47556916666666676,
+        "zero_per_dream": 0.003155390476190476,
+        "zero_per_settled_wake": 0.0019345186440677968,
+        "zero_per_wake": 0.0019236505617977531
+    },
+    "7-C1-S2": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 21,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 13
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 14
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 14
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 23
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 25
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 26
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 26
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 34
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 37
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 38
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 38
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 45
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 50
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 50
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 57
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 61
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 63
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 63
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 69
+            }
+        ],
+        "dreams_per_wake": 0.12138728323699421,
+        "final_state_sha256": "ca99289afa192368d51646971ebc6d26b1defaf55b9da35c9cfb8e85192809e7",
+        "final_world_sha256": "5419367a83eb3a16806d80901c0ff4d90dec08184f7cdc9cae7fe5851f206356",
+        "forced_sleep": 24,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 11325,
+        "native_deliveries": 169,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 13559,
+        "peak_observation_B": 1385,
+        "peak_wake_B": 20428,
+        "post_dream_wakes": 21,
+        "projection_CNY": {
+            "half_global_prefix": 0.33005778613647785,
+            "idealized_same_actor_prefix": 0.23747010569544108,
+            "zero": 0.3331096000000001
+        },
+        "separate_dream_CNY_zero": 0.06474239999999999,
+        "separate_wake_CNY_zero": 0.26836720000000014,
+        "settled_wakes": 172,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 8
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 9
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 9
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 18
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 20
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 21
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 21
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 29
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 32
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 33
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 33
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 40
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 45
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 45
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 52
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 56
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 58
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 58
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 64
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 68
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 71
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 71
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "b755ae8bf37be51aa583152ef4e0ea8a7d06bd83e3c74f586df07774e558fd42",
+        "voluntary_sleep": 0,
+        "wake_count": 173,
+        "zero_CNY_at_output_guards": 0.47819200000000023,
+        "zero_per_100_active_creature_ticks": 0.11566305555555559,
+        "zero_per_100_alive_creature_ticks": 0.11566305555555559,
+        "zero_per_100_world_ticks": 0.46265222222222235,
+        "zero_per_dream": 0.0030829714285714282,
+        "zero_per_settled_wake": 0.0019366837209302333,
+        "zero_per_wake": 0.0019254890173410412
+    },
+    "7-C2-S0": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 9,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 25
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 28
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 28
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 35
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 55
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 55
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 59
+            }
+        ],
+        "dreams_per_wake": 0.03765690376569038,
+        "final_state_sha256": "08c77ebb8438a7341ff854fcd1e02f072c01442746637fa4bd82159219d8b7b7",
+        "final_world_sha256": "96f6346f65f194157ae97ee5665b6527f99c9247aad0ee114e0261c12350945e",
+        "forced_sleep": 9,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 20688,
+        "native_deliveries": 0,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 35686,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 38488,
+        "post_dream_wakes": 9,
+        "projection_CNY": {
+            "half_global_prefix": 0.5693296281243713,
+            "idealized_same_actor_prefix": 0.2508912372980697,
+            "zero": 0.5752582000000004
+        },
+        "separate_dream_CNY_zero": 0.046599400000000006,
+        "separate_wake_CNY_zero": 0.5286588000000004,
+        "settled_wakes": 238,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 20
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 23
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 23
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 30
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 50
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 50
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 54
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 69
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "2a4f405f59499596f906bfe6ceac85c56b3fa3ade0a4bd8a1ae3f0a36e0d150e",
+        "voluntary_sleep": 1,
+        "wake_count": 239,
+        "zero_CNY_at_output_guards": 0.6805629999999996,
+        "zero_per_100_active_creature_ticks": 0.19974243055555568,
+        "zero_per_100_alive_creature_ticks": 0.19974243055555568,
+        "zero_per_100_world_ticks": 0.7989697222222227,
+        "zero_per_dream": 0.005177711111111111,
+        "zero_per_settled_wake": 0.002417051260504203,
+        "zero_per_wake": 0.002406938075313809
+    },
+    "7-C2-S1": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 10,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 23
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 26
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 26
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 33
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 45
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 55
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 68
+            }
+        ],
+        "dreams_per_wake": 0.0425531914893617,
+        "final_state_sha256": "0ebfd3ca1c5b60fe4cbe30147468667306ec00269ba2a1f665ac4e3e0f439aee",
+        "final_world_sha256": "265097d3bd0b593d77c6c61e98652037dbc5205dd15f38baf5c94fadce957cc5",
+        "forced_sleep": 11,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 20888,
+        "native_deliveries": 0,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 32514,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 38474,
+        "post_dream_wakes": 10,
+        "projection_CNY": {
+            "half_global_prefix": 0.6279763646958242,
+            "idealized_same_actor_prefix": 0.3243714846215835,
+            "zero": 0.6313724000000004
+        },
+        "separate_dream_CNY_zero": 0.04890320000000001,
+        "separate_wake_CNY_zero": 0.5824692000000004,
+        "settled_wakes": 234,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 18
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 21
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 21
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 28
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 40
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 46
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 46
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 50
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 63
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 72
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 72
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "8d9b2f8a2b9af7ab1be10eee54caf26a31b68af270d08bc0977620906ee6bfcc",
+        "voluntary_sleep": 1,
+        "wake_count": 235,
+        "zero_CNY_at_output_guards": 0.7403844000000002,
+        "zero_per_100_active_creature_ticks": 0.21922652777777793,
+        "zero_per_100_alive_creature_ticks": 0.21922652777777793,
+        "zero_per_100_world_ticks": 0.8769061111111117,
+        "zero_per_dream": 0.004890320000000001,
+        "zero_per_settled_wake": 0.0026981726495726513,
+        "zero_per_wake": 0.002686691063829789
+    },
+    "7-C2-S2": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 12,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 22
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 24
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 24
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 32
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 43
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 47
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 47
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 53
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 65
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 71
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 71
+            }
+        ],
+        "dreams_per_wake": 0.053811659192825115,
+        "final_state_sha256": "86641a57e2e664c8bb52241748098fb580281353ef4f709980689165461d6894",
+        "final_world_sha256": "9ce059cfa01848e79afc9414ff3ad4b74111d43fafb491930f85b83c5db50b4c",
+        "forced_sleep": 12,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 20355,
+        "native_deliveries": 219,
+        "over_32k_screen": 0,
+        "paused": [],
+        "peak_dream_B": 30314,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 38450,
+        "post_dream_wakes": 12,
+        "projection_CNY": {
+            "half_global_prefix": 0.5853712277106209,
+            "idealized_same_actor_prefix": 0.31420133221158747,
+            "zero": 0.5915232000000005
+        },
+        "separate_dream_CNY_zero": 0.05632240000000001,
+        "separate_wake_CNY_zero": 0.5352008000000005,
+        "settled_wakes": 222,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 17
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 19
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 19
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 27
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 38
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 42
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 42
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 48
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 60
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 66
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 66
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 71
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "0fe31f0b090673415ca31d17b091ee8fde9ea5740974bd8793a86a86c63085a0",
+        "voluntary_sleep": 1,
+        "wake_count": 223,
+        "zero_CNY_at_output_guards": 0.7069032000000006,
+        "zero_per_100_active_creature_ticks": 0.20539000000000016,
+        "zero_per_100_alive_creature_ticks": 0.20539000000000016,
+        "zero_per_100_world_ticks": 0.8215600000000006,
+        "zero_per_dream": 0.004693533333333334,
+        "zero_per_settled_wake": 0.002664518918918921,
+        "zero_per_wake": 0.002652570403587446
+    },
+    "7-C4-S0": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 5,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 56
+            }
+        ],
+        "dreams_per_wake": 0.019083969465648856,
+        "final_state_sha256": "991ab2cd39a7eeec77ab81acfef1a95cf9fa97cce61af3b254797d802c6e1a9c",
+        "final_world_sha256": "a19bcb944753b4b6361867ae3694de53e91a40ab75cc572842f503cb2de09b98",
+        "forced_sleep": 4,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 39980,
+        "native_deliveries": 0,
+        "over_32k_screen": 42,
+        "paused": [],
+        "peak_dream_B": 72802,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 75603,
+        "post_dream_wakes": 5,
+        "projection_CNY": {
+            "half_global_prefix": 1.5800485725356448,
+            "idealized_same_actor_prefix": 0.5490604879313952,
+            "zero": 1.5899663999999996
+        },
+        "separate_dream_CNY_zero": 0.11435120000000001,
+        "separate_wake_CNY_zero": 1.4756151999999996,
+        "settled_wakes": 261,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 46
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 46
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 51
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "f17fe608bbc33fe05101b883152f016fab683bb38fe2da5351bfd31efaa5815e",
+        "voluntary_sleep": 1,
+        "wake_count": 262,
+        "zero_CNY_at_output_guards": 1.740184000000001,
+        "zero_per_100_active_creature_ticks": 0.5520716666666665,
+        "zero_per_100_alive_creature_ticks": 0.5520716666666665,
+        "zero_per_100_world_ticks": 2.208286666666666,
+        "zero_per_dream": 0.022870240000000003,
+        "zero_per_settled_wake": 0.0060918252873563205,
+        "zero_per_wake": 0.006068574045801525
+    },
+    "7-C4-S1": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 5,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 44
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 49
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 54
+            }
+        ],
+        "dreams_per_wake": 0.019083969465648856,
+        "final_state_sha256": "fe6d2c5575d0154f53fe59c3b0c4c571c5d63c9355575aaf1a3f7e1332c53949",
+        "final_world_sha256": "af1dfcded23b34aca41aa90ce90cca183b0f13e886e3ed28d25c2c37d2ad4e87",
+        "forced_sleep": 4,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 39952,
+        "native_deliveries": 0,
+        "over_32k_screen": 42,
+        "paused": [],
+        "peak_dream_B": 69197,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 75157,
+        "post_dream_wakes": 5,
+        "projection_CNY": {
+            "half_global_prefix": 1.6464398373166538,
+            "idealized_same_actor_prefix": 0.6470180064703543,
+            "zero": 1.6563066000000006
+        },
+        "separate_dream_CNY_zero": 0.11019800000000002,
+        "separate_wake_CNY_zero": 1.5461086000000006,
+        "settled_wakes": 261,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 39
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 44
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 49
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "fd2a23f1f6bbdb592ecd2c1a44d8b9f65036508d358d04d19f112981199a5a01",
+        "voluntary_sleep": 1,
+        "wake_count": 262,
+        "zero_CNY_at_output_guards": 1.8065241999999997,
+        "zero_per_100_active_creature_ticks": 0.5751064583333335,
+        "zero_per_100_alive_creature_ticks": 0.5751064583333335,
+        "zero_per_100_world_ticks": 2.300425833333334,
+        "zero_per_dream": 0.022039600000000003,
+        "zero_per_settled_wake": 0.006346002298850577,
+        "zero_per_wake": 0.006321780916030537
+    },
+    "7-C4-S2": {
+        "active_creature_ticks": 288,
+        "alive_creature_ticks": 288,
+        "dream_count": 5,
+        "dream_outcomes": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "ok": true,
+                "tick": 11
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "ok": true,
+                "tick": 41
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "ok": true,
+                "tick": 46
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "ok": true,
+                "tick": 51
+            }
+        ],
+        "dreams_per_wake": 0.019157088122605363,
+        "final_state_sha256": "31e75d83f0c29a0b226e32e94d91d681133b3ca050554434dbc0eb6fb57d5076",
+        "final_world_sha256": "453231d3e58f0e24e5b09c532106a21d3f5c22a380c168921244256dd09179de",
+        "forced_sleep": 4,
+        "kernel_refusal_reasons": {
+            "unreachable": 1
+        },
+        "max_tier_screen_proxy": 38491,
+        "native_deliveries": 257,
+        "over_32k_screen": 36,
+        "paused": [],
+        "peak_dream_B": 63924,
+        "peak_observation_B": 1386,
+        "peak_wake_B": 74880,
+        "post_dream_wakes": 5,
+        "projection_CNY": {
+            "half_global_prefix": 1.5388926690043152,
+            "idealized_same_actor_prefix": 0.6101054140075287,
+            "zero": 1.5479838000000001
+        },
+        "separate_dream_CNY_zero": 0.10392620000000002,
+        "separate_wake_CNY_zero": 1.4440576,
+        "settled_wakes": 260,
+        "sleeps": [
+            {
+                "actor": "ada",
+                "forced": false,
+                "tick": 6
+            },
+            {
+                "actor": "bo",
+                "forced": true,
+                "tick": 36
+            },
+            {
+                "actor": "cai",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "dia",
+                "forced": true,
+                "tick": 41
+            },
+            {
+                "actor": "ada",
+                "forced": true,
+                "tick": 46
+            }
+        ],
+        "ticks": 72,
+        "trace_sha256": "3024a095a8a923f36fc3c00ac9a128eba4d6fb43e78be354f6cf5f3640251aea",
+        "voluntary_sleep": 1,
+        "wake_count": 261,
+        "zero_CNY_at_output_guards": 1.6948006000000004,
+        "zero_per_100_active_creature_ticks": 0.5374943750000001,
+        "zero_per_100_alive_creature_ticks": 0.5374943750000001,
+        "zero_per_100_world_ticks": 2.1499775000000003,
+        "zero_per_dream": 0.020785240000000003,
+        "zero_per_settled_wake": 0.0059537838461538465,
+        "zero_per_wake": 0.005930972413793104
+    }
+}

@@ -1,0 +1,361 @@
+{
+    "lifecycle_capacity_pairs": [
+        {
+            "additional_Wake_CNY_zero": 0.2676644000000003,
+            "arm": "S0",
+            "dream_cost_saved_CNY_zero": 0.016067199999999997,
+            "from": "C1",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 0.24889435605290922,
+                "idealized_same_actor_prefix": 0.05562068829779582,
+                "zero": 0.25159720000000024
+            },
+            "saved_dreams": 9,
+            "seed": 7,
+            "to": "C2",
+            "uniform_Dream_cost_break_even_CNY": 0.029740488888888923
+        },
+        {
+            "additional_Wake_CNY_zero": 0.9469563999999991,
+            "arm": "S0",
+            "dream_cost_saved_CNY_zero": -0.0677518,
+            "from": "C2",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 1.0107189444112734,
+                "idealized_same_actor_prefix": 0.29816925063332544,
+                "zero": 1.0147081999999992
+            },
+            "saved_dreams": 4,
+            "seed": 7,
+            "to": "C4",
+            "uniform_Dream_cost_break_even_CNY": 0.23673909999999979
+        },
+        {
+            "additional_Wake_CNY_zero": 0.30632260000000033,
+            "arm": "S1",
+            "dream_cost_saved_CNY_zero": 0.017359999999999987,
+            "from": "C1",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 0.2905432442866276,
+                "idealized_same_actor_prefix": 0.08080885663632065,
+                "zero": 0.28896260000000035
+            },
+            "saved_dreams": 11,
+            "seed": 7,
+            "to": "C2",
+            "uniform_Dream_cost_break_even_CNY": 0.02784750909090912
+        },
+        {
+            "additional_Wake_CNY_zero": 0.9636394000000003,
+            "arm": "S1",
+            "dream_cost_saved_CNY_zero": -0.06129480000000001,
+            "from": "C2",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 1.0184634726208297,
+                "idealized_same_actor_prefix": 0.32264652184877085,
+                "zero": 1.0249342000000001
+            },
+            "saved_dreams": 5,
+            "seed": 7,
+            "to": "C4",
+            "uniform_Dream_cost_break_even_CNY": 0.19272788000000005
+        },
+        {
+            "additional_Wake_CNY_zero": 0.26683360000000034,
+            "arm": "S2",
+            "dream_cost_saved_CNY_zero": 0.008419999999999983,
+            "from": "C1",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 0.25531344157414304,
+                "idealized_same_actor_prefix": 0.07673122651614639,
+                "zero": 0.25841360000000035
+            },
+            "saved_dreams": 9,
+            "seed": 7,
+            "to": "C2",
+            "uniform_Dream_cost_break_even_CNY": 0.029648177777777816
+        },
+        {
+            "additional_Wake_CNY_zero": 0.9088567999999996,
+            "arm": "S2",
+            "dream_cost_saved_CNY_zero": -0.047603800000000016,
+            "from": "C2",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 0.9535214412936943,
+                "idealized_same_actor_prefix": 0.29590408179594124,
+                "zero": 0.9564605999999997
+            },
+            "saved_dreams": 7,
+            "seed": 7,
+            "to": "C4",
+            "uniform_Dream_cost_break_even_CNY": 0.12983668571428567
+        },
+        {
+            "additional_Wake_CNY_zero": 0.26908260000000006,
+            "arm": "S0",
+            "dream_cost_saved_CNY_zero": 0.016059199999999996,
+            "from": "C1",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 0.2503085189447356,
+                "idealized_same_actor_prefix": 0.0560068903304638,
+                "zero": 0.2530234
+            },
+            "saved_dreams": 9,
+            "seed": 42,
+            "to": "C2",
+            "uniform_Dream_cost_break_even_CNY": 0.029898066666666674
+        },
+        {
+            "additional_Wake_CNY_zero": 0.9520785999999993,
+            "arm": "S0",
+            "dream_cost_saved_CNY_zero": -0.06808720000000001,
+            "from": "C2",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 1.0161576257320846,
+                "idealized_same_actor_prefix": 0.2997096747541432,
+                "zero": 1.0201657999999996
+            },
+            "saved_dreams": 4,
+            "seed": 42,
+            "to": "C4",
+            "uniform_Dream_cost_break_even_CNY": 0.23801964999999983
+        },
+        {
+            "additional_Wake_CNY_zero": 0.30783840000000035,
+            "arm": "S1",
+            "dream_cost_saved_CNY_zero": 0.0173494,
+            "from": "C1",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 0.29207376081658043,
+                "idealized_same_actor_prefix": 0.08133372100270633,
+                "zero": 0.2904890000000004
+            },
+            "saved_dreams": 11,
+            "seed": 42,
+            "to": "C2",
+            "uniform_Dream_cost_break_even_CNY": 0.027985309090909124
+        },
+        {
+            "additional_Wake_CNY_zero": 0.9685929999999991,
+            "arm": "S1",
+            "dream_cost_saved_CNY_zero": -0.06161280000000002,
+            "from": "C2",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 1.0237072144929757,
+                "idealized_same_actor_prefix": 0.3242998486080679,
+                "zero": 1.0302057999999992
+            },
+            "saved_dreams": 5,
+            "seed": 42,
+            "to": "C4",
+            "uniform_Dream_cost_break_even_CNY": 0.19371859999999982
+        },
+        {
+            "additional_Wake_CNY_zero": 0.2687318000000003,
+            "arm": "S2",
+            "dream_cost_saved_CNY_zero": 0.008188799999999996,
+            "from": "C1",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 0.2584173056801432,
+                "idealized_same_actor_prefix": 0.07752666156482055,
+                "zero": 0.26054300000000036
+            },
+            "saved_dreams": 9,
+            "seed": 42,
+            "to": "C2",
+            "uniform_Dream_cost_break_even_CNY": 0.029859088888888923
+        },
+        {
+            "additional_Wake_CNY_zero": 0.9136861999999982,
+            "arm": "S2",
+            "dream_cost_saved_CNY_zero": -0.04785560000000001,
+            "from": "C2",
+            "net_CNY_delta_by_scenario": {
+                "half_global_prefix": 0.9585804196496068,
+                "idealized_same_actor_prefix": 0.2974746540374625,
+                "zero": 0.9615417999999981
+            },
+            "saved_dreams": 7,
+            "seed": 42,
+            "to": "C4",
+            "uniform_Dream_cost_break_even_CNY": 0.13052659999999974
+        }
+    ],
+    "prefix_and_tier": {
+        "C1-S0": {
+            "first_changed_actor_same_epoch": {
+                "canonical_history_framing/canonical_history_framing": 344
+            },
+            "guard_32k_exceeded_dream": 0,
+            "guard_32k_exceeded_wake": 0,
+            "median_complete_epoch_Wake_growth_lexical_proxy": 889.9375,
+            "median_complete_epoch_wakes": 9.0,
+            "previous_actor_post_dream_median_wire_LCP": 48.0,
+            "previous_actor_same_epoch_median_wire_LCP": 9130.5,
+            "previous_global_other_actor_median_wire_LCP": 95.0,
+            "wake_over_2100_B_reserve": 0
+        },
+        "C1-S1": {
+            "first_changed_actor_same_epoch": {
+                "canonical_history_framing/canonical_history_framing": 306
+            },
+            "guard_32k_exceeded_dream": 0,
+            "guard_32k_exceeded_wake": 0,
+            "median_complete_epoch_Wake_growth_lexical_proxy": 888.5,
+            "median_complete_epoch_wakes": 7.0,
+            "previous_actor_post_dream_median_wire_LCP": 48.0,
+            "previous_actor_same_epoch_median_wire_LCP": 7756.0,
+            "previous_global_other_actor_median_wire_LCP": 95.0,
+            "wake_over_2100_B_reserve": 0
+        },
+        "C1-S2": {
+            "first_changed_actor_same_epoch": {
+                "role_framing/role_framing": 292,
+                "user_framing/user_framing": 4
+            },
+            "guard_32k_exceeded_dream": 0,
+            "guard_32k_exceeded_wake": 0,
+            "median_complete_epoch_Wake_growth_lexical_proxy": 922.5,
+            "median_complete_epoch_wakes": 7.0,
+            "previous_actor_post_dream_median_wire_LCP": 48.0,
+            "previous_actor_same_epoch_median_wire_LCP": 8022.5,
+            "previous_global_other_actor_median_wire_LCP": 95,
+            "wake_over_2100_B_reserve": 0
+        },
+        "C2-S0": {
+            "first_changed_actor_same_epoch": {
+                "canonical_history_framing/canonical_history_framing": 452
+            },
+            "guard_32k_exceeded_dream": 0,
+            "guard_32k_exceeded_wake": 0,
+            "median_complete_epoch_Wake_growth_lexical_proxy": 918.8333333333333,
+            "median_complete_epoch_wakes": 19.0,
+            "previous_actor_post_dream_median_wire_LCP": 48.0,
+            "previous_actor_same_epoch_median_wire_LCP": 17306.0,
+            "previous_global_other_actor_median_wire_LCP": 95.0,
+            "wake_over_2100_B_reserve": 0
+        },
+        "C2-S1": {
+            "first_changed_actor_same_epoch": {
+                "canonical_history_framing/canonical_history_framing": 442
+            },
+            "guard_32k_exceeded_dream": 0,
+            "guard_32k_exceeded_wake": 0,
+            "median_complete_epoch_Wake_growth_lexical_proxy": 910.3125,
+            "median_complete_epoch_wakes": 17.5,
+            "previous_actor_post_dream_median_wire_LCP": 48.0,
+            "previous_actor_same_epoch_median_wire_LCP": 16719.0,
+            "previous_global_other_actor_median_wire_LCP": 95.0,
+            "wake_over_2100_B_reserve": 0
+        },
+        "C2-S2": {
+            "first_changed_actor_same_epoch": {
+                "role_framing/role_framing": 410,
+                "user_framing/user_framing": 4
+            },
+            "guard_32k_exceeded_dream": 0,
+            "guard_32k_exceeded_wake": 0,
+            "median_complete_epoch_Wake_growth_lexical_proxy": 897.0128676470588,
+            "median_complete_epoch_wakes": 17.5,
+            "previous_actor_post_dream_median_wire_LCP": 48.0,
+            "previous_actor_same_epoch_median_wire_LCP": 16563.5,
+            "previous_global_other_actor_median_wire_LCP": 95.0,
+            "wake_over_2100_B_reserve": 0
+        },
+        "C4-S0": {
+            "first_changed_actor_same_epoch": {
+                "canonical_history_framing/canonical_history_framing": 506
+            },
+            "guard_32k_exceeded_dream": 8,
+            "guard_32k_exceeded_wake": 76,
+            "median_complete_epoch_Wake_growth_lexical_proxy": 932.3333333333333,
+            "median_complete_epoch_wakes": 40.0,
+            "previous_actor_post_dream_median_wire_LCP": 48.0,
+            "previous_actor_same_epoch_median_wire_LCP": 27165.0,
+            "previous_global_other_actor_median_wire_LCP": 95.0,
+            "wake_over_2100_B_reserve": 0
+        },
+        "C4-S1": {
+            "first_changed_actor_same_epoch": {
+                "canonical_history_framing/canonical_history_framing": 506
+            },
+            "guard_32k_exceeded_dream": 8,
+            "guard_32k_exceeded_wake": 76,
+            "median_complete_epoch_Wake_growth_lexical_proxy": 934.7027027027027,
+            "median_complete_epoch_wakes": 38.0,
+            "previous_actor_post_dream_median_wire_LCP": 48.0,
+            "previous_actor_same_epoch_median_wire_LCP": 27238.0,
+            "previous_global_other_actor_median_wire_LCP": 95.0,
+            "wake_over_2100_B_reserve": 0
+        },
+        "C4-S2": {
+            "first_changed_actor_same_epoch": {
+                "role_framing/role_framing": 500,
+                "user_framing/user_framing": 4
+            },
+            "guard_32k_exceeded_dream": 8,
+            "guard_32k_exceeded_wake": 64,
+            "median_complete_epoch_Wake_growth_lexical_proxy": 970.7647058823529,
+            "median_complete_epoch_wakes": 35.0,
+            "previous_actor_post_dream_median_wire_LCP": 48.0,
+            "previous_actor_same_epoch_median_wire_LCP": 29447.0,
+            "previous_global_other_actor_median_wire_LCP": 95.0,
+            "wake_over_2100_B_reserve": 0
+        }
+    },
+    "same_content_renderer": {
+        "with_pairs": {
+            "S0_S1_median_S1_minus_S0_B": 3158.0,
+            "S1_S2_first_changed": {
+                "canonical_action/canonical_history_framing": 280,
+                "canonical_history_framing/canonical_history_framing": 234
+            },
+            "S1_S2_median_S2_minus_S1_B": 2062.0,
+            "S1_S2_same_body": 0,
+            "hard_fits": {
+                "S0": {
+                    "C1": 180,
+                    "C2": 404,
+                    "C4": 514
+                },
+                "S1": {
+                    "C1": 148,
+                    "C2": 386,
+                    "C4": 514
+                },
+                "S2": {
+                    "C1": 140,
+                    "C2": 356,
+                    "C4": 514
+                }
+            },
+            "requests": 514
+        },
+        "without_pairs": {
+            "S0_S1_median_S1_minus_S0_B": 3158.0,
+            "S1_S2_first_changed": {
+                "end/end": 8
+            },
+            "S1_S2_median_S2_minus_S1_B": 0.0,
+            "S1_S2_same_body": 8,
+            "hard_fits": {
+                "S0": {
+                    "C1": 8,
+                    "C2": 8,
+                    "C4": 8
+                },
+                "S1": {
+                    "C1": 8,
+                    "C2": 8,
+                    "C4": 8
+                },
+                "S2": {
+                    "C1": 8,
+                    "C2": 8,
+                    "C4": 8
+                }
+            },
+            "requests": 8
+        }
+    }
+}
