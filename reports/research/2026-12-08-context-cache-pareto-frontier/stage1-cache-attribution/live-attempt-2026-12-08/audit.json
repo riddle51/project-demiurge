@@ -1,0 +1,19 @@
+{
+  "analysis_recomputed_byte_identical": true,
+  "analysis_sha256": "7905e297c46595a59138e15eec0f0ec15181d3a8a1baec68e5781c32ca401c01",
+  "deck_sha256": "ba5a345b298e75a18f34cdf81fdc901b881b8ccdd6e04ec66257ae9c4b5384bf",
+  "first_slot_sha256": "b8dfcbda64741c55b708b3d1fec688d874cac04533cecfca8bc93f4e356a5c65",
+  "ledger_sha256": "ec75d52d1b456ed002c86cc10f7d2de60babdfa548a968b437902e7e8c6331d2",
+  "possibly_billable_slots": [
+    1
+  ],
+  "prior_post_swm_known_public_cost_CNY": "0.04970808",
+  "prior_post_swm_total_attempts": 71,
+  "prior_post_swm_usable_receipts": 69,
+  "requests_reserved": 1,
+  "service_receipt_count": 0,
+  "stage1_cost_from_receipts_CNY": null,
+  "stop_reason": "send_outcome_uncertain",
+  "unresolved_model_risk_reserve_CNY": "1.8291456",
+  "unrun_slots": 35
+}
