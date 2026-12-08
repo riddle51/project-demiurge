@@ -2,6 +2,8 @@
 
 **Offline result.** Larger Context reduced capacity-triggered Dream in the deterministic Valley tape. The modeled cost of retaining longer Wake history exceeded savings from fewer Dreams under all three tested pricing scenarios. The upper C4 runs crossed the conservative ≤32K tier screen. The frozen live receipts show substantial observed cache differences, with an exact same-body control that rules out attributing all of the difference to native history. A small live attribution study is worth reviewing to test reproducibility of the cache signal. This phase used zero external model requests and provides no empirical Pareto frontier or default-change decision.
 
+[Post-review lifecycle addendum](STAGE0-ADDENDUM.md) adds action opportunities and Dream amortization. The [Stage 1 operator handoff](stage1-cache-attribution/README.md) records the revised frozen design.
+
 ## Frozen historical receipts
 
 All 24 Stage 2 scored Wakes join the pinned ledger on attempt, arm, card, exact request body hash and bytes, HTTP status and reported usage.

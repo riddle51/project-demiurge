@@ -1,0 +1,25 @@
+{
+  "admission_rejections": [
+    "incomplete_review",
+    "mismatched_deck",
+    "wrong_route",
+    "quoted_byte_proxy",
+    "insufficient_budget",
+    "wrong_tier",
+    "missing_hash",
+    "unsafe_hash"
+  ],
+  "fault_cases": {
+    "fail_send": "send_outcome_uncertain",
+    "fail_read": "response_read_failed",
+    "reject": "non_200_response",
+    "no_usage": "usage_missing_or_inconsistent",
+    "too_many": "token_bound_exceeded",
+    "output_over_bound": "token_bound_exceeded",
+    "invalid_protocol_kept_without_resend": true
+  },
+  "socket_connections": 0,
+  "credential_lookup": false,
+  "reference_full_limit_CNY": "0.245088",
+  "dry_run_receipts": 36
+}

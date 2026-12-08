@@ -2,6 +2,8 @@
 
 [Report](REPORT.md) · [Preregistration](PREREGISTRATION.md) · [Audit](AUDIT.md) · [Offline evidence](stage0-offline/) · [Reproduction bundle](repro-data.tar.gz)
 
+[Stage 0 lifecycle addendum](STAGE0-ADDENDUM.md) · [Stage 1 operator handoff](stage1-cache-attribution/README.md)
+
 The archive contains the Stage 0 research tools and results. It uses seven separately pinned patches from the previous SWI archive. Python 3.12 and standard shell tools suffice after the requisite Git objects are available locally.
 
 ## Reproduce
