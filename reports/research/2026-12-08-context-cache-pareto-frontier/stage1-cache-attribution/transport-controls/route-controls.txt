@@ -1,0 +1,16 @@
+HTTPS_PROXY only urllib=proxy direct=target
+https_proxy only urllib=proxy direct=target
+NO_PROXY matches urllib=target direct=target
+HTTP_PROXY only urllib=target direct=target
+proxy unset urllib=target direct=target
+proxy 200 then target 200 dial_attempts=1 target_POST=True callback=[200]
+proxy 403 dial_attempts=1 target_POST=False callback=[]
+proxy 200 then TLS failure dial_attempts=1 target_POST=False callback=[]
+proxy 200 then target redirect 302 dial_attempts=1 target_POST=True callback=[302]
+visible_ipv4_default_route: False
+explicit set_tunnel: same HTTPSConnection now selects configured proxy, no target POST
+dns => send_outcome_uncertain
+tcp => send_outcome_uncertain
+tls => send_outcome_uncertain
+request_write => send_outcome_uncertain
+response_wait => send_outcome_uncertain
