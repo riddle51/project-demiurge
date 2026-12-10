@@ -1,0 +1,628 @@
+diff --git a/reports/research/2026-12-08-context-cache-pareto-frontier/stage1.py b/reports/research/2026-12-08-context-cache-pareto-frontier/stage1.py
+index dc2752d..65b5f34 100644
+--- a/reports/research/2026-12-08-context-cache-pareto-frontier/stage1.py
++++ b/reports/research/2026-12-08-context-cache-pareto-frontier/stage1.py
+@@ -3,27 +3,32 @@
+ Adapted from MAAS_CHAT and the pinned post_swm_swi_stage1.py single-route reservation, and
+ candidate native_tools.py's Wake controls and strict response decoding.
+ Frozen requests are never changed by a response. Only explicit run mode
+-can use an operator-injected credential, after an independent admission.
++can use an operator-injected credential, after explicit public-tariff approval.
+ The paired deck and consent gate are original Project Demiurge research code.
+ """
+ 
+ import argparse
+ from collections import Counter, defaultdict
++from contextlib import contextmanager, suppress
+ from datetime import datetime, timezone
+ from decimal import Decimal, InvalidOperation
+ import gzip
+ from hashlib import sha256
+-from http.client import HTTPSConnection, HTTPException
++from http.client import HTTPConnection, HTTPSConnection, HTTPException
++from urllib.error import HTTPError
+ import os
+ from pathlib import Path
+ import re
++import socket
++import ssl
+ from statistics import median
+ from time import monotonic_ns
+ from urllib.parse import urlsplit
++from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener, getproxies, proxy_bypass
+ 
+ from demiurge.actions import valid_action
+ from demiurge.native_tools import MAAS_MODEL, MAAS_RESIDENT, decode_call, definitions, safe_packet, text_result, wire_json
+-from demiurge.text_adapter import MAX_RESPONSE_BYTES
++from demiurge.text_adapter import MAX_RESPONSE_BYTES, RejectRedirect
+ from demiurge.world import canonical, strict_json
+ from tools.post_swm_swi_stage1 import ENDPOINT
+ 
+@@ -35,6 +40,20 @@ LIMIT = 36
+ TIER_CAP = 32_000
+ OUTPUT_CAP = 500
+ BILLING_OUTPUT_BOUND = OUTPUT_CAP + 10  # MAAS_CHAT documents up to 10 tokens of variance.
++PUBLIC_TARIFF = (
++    (32_000, Decimal("0.20"), Decimal("0.04"), Decimal("0.80")),
++    (256_000, Decimal("0.60"), Decimal("0.12"), Decimal("2.40")),
++    (1_000_000, Decimal("1.20"), Decimal("0.24"), Decimal("4.80")),
++)
++BUDGET_CNY = Decimal("10.00")
++# One max-tier request, with no cache discount.
++DISPATCH_RESERVE_CNY = (1_000_000 * PUBLIC_TARIFF[-1][1] + 131_072 * PUBLIC_TARIFF[-1][3]) / 1_000_000
++ARCHIVED_SLOT_1_RESERVE_CNY = Decimal("1.8291456")
++OFFICIAL_SNAPSHOTS = ("qwen3.7-flash-2026-07-15",)
++WORK_ROOT = Path(__file__).resolve().parents[4]
++HISTORICAL_LEDGER = WORK_ROOT / "transport-diagnosis/archived-ledger-redacted.jsonl"
++HISTORICAL_LEDGER_SHA256 = "ec75d52d1b456ed002c86cc10f7d2de60babdfa548a968b437902e7e8c6331d2"
++LIVE_FOLDER = WORK_ROOT / f"stage1-continuation-{DECK_HASH[:12]}"
+ 
+ 
+ def require(ok, detail):
+@@ -72,6 +91,7 @@ def load_deck():
+     require(Counter(row["type"] for row in deck["slots"]) == {"repeat": 18, "growth": 18},
+             "unexpected experiment split")
+     require(set(deck["bodies"]) == {row["body_sha256"] for row in deck["slots"]}, "body coverage differs")
++    require(len(deck["bodies"]) == 20, "unexpected number of distinct request bodies")
+     arms_by_round = defaultdict(list)
+     for row in deck["slots"]:
+         body = deck["bodies"][row["body_sha256"]]
+@@ -89,6 +109,9 @@ def load_deck():
+                 "frozen schema changed")
+         require(row["local_token_screen"] <= TIER_CAP and row["fits_escaped_hard_budget"]["C2"],
+                 "frozen body failed local triage")
++        require(row["body_B"] + 4096 <= TIER_CAP and type(row["local_token_screen"]) is int
++                and 0 < row["local_token_screen"] <= 16_000,
++                "frozen body failed byte-margin or local Token risk screen")
+         arms_by_round[row["case"], row["round"]].append(row["arm"])
+     require(len(arms_by_round) == 12 and all(set(arms) == {"S0", "S1", "S2"} and len(arms) == 3
+                                              for arms in arms_by_round.values()), "unbalanced deck")
+@@ -105,39 +128,31 @@ def amount(value, label):
+         raise ValueError(f"invalid {label}") from exc
+ 
+ 
+-def admission(review, deck):
++def approval_template():
++    return {"deck_sha256": DECK_HASH, "endpoint": ENDPOINT, "request_model": MAAS_MODEL,
++            "account_route": "qwen-maas-pay-as-you-go", "approved_budget_CNY": str(BUDGET_CNY),
++            "approve_public_tariff_estimates": False, "continue_from_slot": 2}
++
++
++def admission(review):
+     require(isinstance(review, dict) and review.get("deck_sha256") == DECK_HASH
+             and review.get("endpoint") == ENDPOINT and review.get("request_model") == MAAS_MODEL,
+-            "review must identify this exact deck, MAAS endpoint and model")
+-    require(review.get("account_route") == "qwen-maas-pay-as-you-go" and review.get("approved") is True,
+-            "independent MAAS account approval required")
+-    for key in ("reviewer", "checked_at_utc", "region", "account_route_evidence", "billing_evidence",
+-                "rounding_evidence", "token_count_evidence"):
+-        require(isinstance(review.get(key), str) and review[key].strip(), f"missing {key}")
+-    version = review.get("effective_model_version")
+-    require(isinstance(version, str) and re.fullmatch(r"qwen3\.7-flash-\d{4}-\d{2}-\d{2}", version),
+-            "effective route snapshot must be verified")
+-    require(review.get("cached_usage_field") == "usage.prompt_tokens_details.cached_tokens"
+-            and review.get("pricing_tier_prompt_cap") == TIER_CAP,
+-            "billing field or admitted pricing tier does not match")
+-    require(review.get("token_method") in {"provider_full_request_count", "provider_confirmed_full_request_upper_bound"},
+-            "token evidence must cover the service-rendered request")
+-    bounds = review.get("prompt_token_upper_bounds")
+-    require(isinstance(bounds, dict) and set(bounds) == set(deck["bodies"]) and all(
+-        type(v) is int and 0 < v <= TIER_CAP for v in bounds.values()), "missing or unsafe per-hash token bound")
+-    tariff = review.get("tariff_CNY_per_million")
+-    require(isinstance(tariff, dict) and set(tariff) == {"input", "cache_hit", "output"}, "incomplete MAAS tariff")
+-    rates = {key: amount(tariff[key], f"{key} rate") for key in tariff}
+-    require(0 <= rates["cache_hit"] <= rates["input"] and rates["input"] > 0 and rates["output"] > 0,
+-            "inconsistent MAAS tariff")
+-    fee = amount(review.get("max_rounding_and_fees_CNY_per_request"), "request rounding and fees bound")
+-    budget = amount(review.get("approved_budget_CNY"), "approved budget")
+-    worst = sum((rates["input"] * bounds[r["body_sha256"]] + rates["output"] * BILLING_OUTPUT_BOUND)
+-                / 1_000_000 + fee for r in deck["slots"])
+-    require(0 < worst <= budget, "approved budget does not cover no-cache worst case")
+-    return {"review_sha256": sha(packed(review)), "effective_model_version": version,
+-            "approved_budget_CNY": str(budget), "admitted_no_cache_upper_CNY": str(worst),
+-            "rates": rates, "bounds": bounds}
++            "approval must identify this exact deck, MAAS endpoint and model")
++    require(review.get("account_route") == "qwen-maas-pay-as-you-go"
++            and review.get("approve_public_tariff_estimates") is True,
++            "explicit approval of Qwen MaaS pay-as-you-go public estimates required")
++    require(amount(review.get("approved_budget_CNY"), "approved budget") == BUDGET_CNY,
++            "approved budget must be exactly CNY 10.00")
++    require(type(review.get("continue_from_slot")) is int and review["continue_from_slot"] == 2,
++            "approval must start at frozen slot 2")
++    return sha(packed(review))
++
++
++def public_cost(prompt, cached, completion):
++    for cap, input_rate, cache_rate, output_rate in PUBLIC_TARIFF:
++        if prompt <= cap:
++            return ((prompt - cached) * input_rate + cached * cache_rate + completion * output_rate) / 1_000_000
++    return None
+ 
+ 
+ class Ledger:
+@@ -163,29 +178,151 @@ def elapsed_ms(now, prior):
+     return round((now - prior) / 1_000_000, 3) if prior is not None else None
+ 
+ 
+-def direct_sender(credential):
+-    """POST directly over TLS to the single pinned MAAS route without redirects."""
+-    route = urlsplit(ENDPOINT)
++class TransportFailure(Exception):
++    """An error record safe to leave in the redacted campaign ledger."""
++
++    def __init__(self, stage, error, duration_ms):
++        super().__init__(stage)
++        error_type = type(error)
++        errno = getattr(error, "errno", None)
++        certificate = isinstance(error, ssl.SSLCertVerificationError)
++        self.details = {
++            "stage": stage,
++            "exception_type": error_type.__name__ if error_type.__module__ in
++            {"builtins", "socket", "ssl", "http.client"} else "other",
++            "errno": errno if type(errno) is int else None,
++            "category": ("timeout" if isinstance(error, TimeoutError) else
++                         "dns_error" if isinstance(error, socket.gaierror) else
++                         "certificate_error" if certificate else
++                         "tls_error" if isinstance(error, ssl.SSLError) else
++                         "http_error" if isinstance(error, HTTPException) else
++                         "io_error" if isinstance(error, OSError) else "invalid_transport_input"),
++            "stage_elapsed_ms": duration_ms,
++            "http_request_bytes_possible": stage not in {"proxy_routing", "dns", "tcp_connect", "proxy_connect", "tls_handshake"},
++        }
++
++
++@contextmanager
++def observe_transport(stage):
++    start = monotonic_ns()
++    try:
++        yield
++    except (OSError, HTTPException, ValueError) as error:
++        raise TransportFailure(stage, error, elapsed_ms(monotonic_ns(), start)) from None
++
++
++def connect_direct(address, timeout, source_address):
++    """Split DNS and TCP timing while keeping stdlib same-host address fallback."""
++    with observe_transport("dns"):
++        addresses = socket.getaddrinfo(*address, type=socket.SOCK_STREAM)
++        if not addresses:
++            raise socket.gaierror(socket.EAI_NONAME, "no addresses")
++    with observe_transport("tcp_connect"):
++        for family, kind, protocol, _, peer in addresses:
++            sock = None
++            try:
++                sock = socket.socket(family, kind, protocol)
++                sock.settimeout(timeout)
++                if source_address:
++                    sock.bind(source_address)
++                sock.connect(peer)
++                return sock
++            except OSError as exc:
++                last_error = exc
++                if sock is not None:
++                    with suppress(OSError):
++                        sock.close()
++        raise last_error
++
++
++class ObservedProxyHTTPSConnection(HTTPSConnection):
++    def _tunnel(self):
++        with observe_transport("proxy_connect"):
++            super()._tunnel()
++
++    def connect(self):
++        target = urlsplit(ENDPOINT).hostname
++        with observe_transport("proxy_routing"):
++            require(self._tunnel_host == target and self._tunnel_port == 443,
++                    "MaaS tunnel required; no direct fallback")
++        self._create_connection = connect_direct
++        with observe_transport("tcp_connect"):
++            HTTPConnection.connect(self)
++        with observe_transport("tls_handshake"):
++            self.sock = self._context.wrap_socket(self.sock, server_hostname=target)
++
++    def request(self, method, url, body=None, headers=None, *, encode_chunked=False):
++        with observe_transport("proxy_routing"):
++            require((method, url) == ("POST", urlsplit(ENDPOINT).path), "unexpected MaaS request destination")
++        self.connect()
++        self.auto_open = 0
++        with observe_transport("request_send"):
++            super().request(method, url, body, headers, encode_chunked=encode_chunked)
++
++    def getresponse(self):
++        with observe_transport("await_response"):
++            return super().getresponse()
++
++
++class ObservedProxyHTTPSHandler(HTTPSHandler):
++    def https_open(self, request):
++        return self.do_open(ObservedProxyHTTPSConnection, request, context=self._context)
++
++
++def proxy_sender(credential):
++    """Reuse the historical urllib opener and require its certificate-verified CONNECT path."""
++    target = urlsplit(ENDPOINT).hostname
++    with observe_transport("proxy_routing"):
++        proxy = getproxies().get("https", "")
++        config = urlsplit(proxy)
++        require(config.scheme == "http" and config.hostname and "@" not in config.netloc
++                and not proxy_bypass(target), "unauthenticated HTTPS HTTP proxy required")
++    opener = build_opener(ProxyHandler({"https": proxy}), ObservedProxyHTTPSHandler(), RejectRedirect())
+ 
+     def send(body, on_status):
+-        connection = HTTPSConnection(route.hostname, timeout=60)
++        request = Request(ENDPOINT, data=body, method="POST", headers={
++            "Authorization": "Bearer " + credential, "Content-Type": "application/json",
++            "Accept": "application/json",
++        })
+         try:
+-            connection.request("POST", route.path, body, {"Authorization": "Bearer " + credential,
+-                "Content-Type": "application/json", "Accept": "application/json"})
+-            with connection.getresponse() as response:
+-                on_status(response.status)
++            response = opener.open(request, timeout=60)
++        except HTTPError as rejected:
++            response = rejected
++        with response:
++            on_status(response.getcode())
++            with observe_transport("response_read"):
+                 return response.read(MAX_RESPONSE_BYTES + 1)
+-        finally:
+-            connection.close()
+ 
+     return send
+ 
+ 
++def historical_slot(deck):
++    raw = HISTORICAL_LEDGER.read_bytes()
++    require(sha(raw) == HISTORICAL_LEDGER_SHA256, "historical ledger digest mismatch")
++    head, reserved, stop = [strict_json(line.decode("ascii")) for line in raw.splitlines()]
++    require(head["event"] == "campaign" and head["mode"] == "live" and head["deck_sha256"] == DECK_HASH
++            and reserved["event"] == "reserved" and reserved["slot"] == 1
++            and reserved["body_sha256"] == deck["slots"][0]["body_sha256"]
++            and amount(reserved["dispatch_reserve_CNY"], "historical reserve") == ARCHIVED_SLOT_1_RESERVE_CNY
++            and stop == {"event": "stopped", "slot": 1, "reason": "send_outcome_uncertain"},
++            "historical slot does not match the frozen unresolved reservation")
++    return {"ledger_sha256": HISTORICAL_LEDGER_SHA256, "reservation": reserved, "stop": stop}
++
++
++def recovery_budget():
++    required = ARCHIVED_SLOT_1_RESERVE_CNY + DISPATCH_RESERVE_CNY
++    return {"original_campaign_closed": True, "next_slot": 2, "actual_prior_cost_CNY": None,
++            "approved_cap_CNY": str(BUDGET_CNY), "prior_pending_CNY": str(ARCHIVED_SLOT_1_RESERVE_CNY),
++            "remaining_CNY": str(BUDGET_CNY - ARCHIVED_SLOT_1_RESERVE_CNY),
++            "next_dispatch_reserve_CNY": str(DISPATCH_RESERVE_CNY),
++            "required_total_CNY": str(required), "budget_allows_dispatch": required <= BUDGET_CNY}
++
++
+ def nonnegative(value):
+     return value if type(value) is int and value >= 0 else None
+ 
+ 
+-def response_receipt(raw, body, slot, approved):
++def response_receipt(raw, body, slot, previous_snapshot):
+     if len(raw) > MAX_RESPONSE_BYTES:
+         return {"response_envelope": "oversized", "response_bytes_lower_bound": len(raw), "stop": "response_limit"}
+     try:
+@@ -213,32 +350,58 @@ def response_receipt(raw, body, slot, approved):
+     finish = packet.get("finish_reason")
+     safe_finish = finish if finish in ("stop", "tool_calls", "length", "content_filter", None) else "other"
+     model = info.get("model")
+-    allowed_models = (MAAS_MODEL, approved["effective_model_version"])
+-    safe_model = model if model in allowed_models else None
++    safe_model = model if model in (MAAS_MODEL, *OFFICIAL_SNAPSHOTS) else None
++    explicit_snapshot = isinstance(model, str) and re.fullmatch(r"qwen3\.7-flash-\d{4}-\d{2}-\d{2}", model)
++    valid_usage = (None not in (p, h, o, total) and h <= p and total == p + o
++                   and (reason_n is None or reason_n <= o))
+     stop = None
+-    if safe_model is None:
++    if explicit_snapshot and (model not in OFFICIAL_SNAPSHOTS or
++                              (previous_snapshot is not None and model != previous_snapshot)):
++        stop = "model_snapshot_changed"
++    elif safe_model is None:
+         stop = "response_model_unconfirmed"
+-    if None in (p, h, o) or h > p or (total is not None and total != p + o) or (reason_n is not None and reason_n > o):
++    elif not valid_usage:
+         stop = "usage_missing_or_inconsistent"
+-    elif p > approved["bounds"][slot["body_sha256"]] or o > BILLING_OUTPUT_BOUND:
++    elif p > TIER_CAP or o > BILLING_OUTPUT_BOUND:
+         stop = "token_bound_exceeded"
++    zero = public_cost(p, 0, o) if valid_usage else None
++    cached = public_cost(p, h, o) if valid_usage else None
+     return {"response_bytes": len(raw), "usage": {"prompt_tokens": p, "cached_tokens": h, "completion_tokens": o,
+                       "total_tokens": total, "reasoning_tokens": reason_n},
+-            "reported_model": safe_model, "protocol_valid": failure is None, "protocol_error": failure,
+-            "finish_reason": safe_finish, "response_sha256": sha(raw), "stop": stop}
++            "reported_model": safe_model, "unexpected_snapshot": model if explicit_snapshot and safe_model is None else None,
++            "protocol_valid": failure is None, "protocol_error": failure,
++            "finish_reason": safe_finish, "response_sha256": sha(raw), "stop": stop,
++            "public_zero_cache_CNY": None if zero is None else str(zero),
++            "public_cache_aware_CNY": None if cached is None else str(cached)}
+ 
+ 
+-def campaign(folder, deck, approved, send, mode):
++def campaign(folder, deck, approval_sha256, send, mode):
++    prior = historical_slot(deck)
+     ledger = Ledger(folder)
+     ledger.append({"event": "campaign", "mode": mode, "route": ENDPOINT, "deck_sha256": DECK_HASH,
+-                   "request_limit": LIMIT, "review_sha256": approved["review_sha256"],
+-                   "admitted_no_cache_upper_CNY": approved["admitted_no_cache_upper_CNY"],
+-                   "rates_CNY_per_million": {k: str(v) for k, v in approved["rates"].items()}})
+-    sent = {}
++                   "continuation_from_slot": 2, "historical_unresolved": prior,
++                   "request_limit": LIMIT, "review_sha256": approval_sha256,
++                   "pricing_basis": "public_qwen_maas_pay_as_you_go_estimates",
++                   "approved_budget_CNY": str(BUDGET_CNY), "dispatch_reserve_CNY": str(DISPATCH_RESERVE_CNY),
++                   "prompt_cap": TIER_CAP, "completion_cap": BILLING_OUTPUT_BOUND,
++                   "official_snapshot_allowlist": OFFICIAL_SNAPSHOTS,
++                   "rates_CNY_per_million": dict(zip(("input", "cache_hit", "output"),
++                                                     map(str, PUBLIC_TARIFF[0][1:]), strict=True)),
++                   "public_tiers_CNY_per_million": [
++                       {"prompt_cap": cap, "input": str(input_rate), "cache_hit": str(cache_rate),
++                        "output": str(output_rate)} for cap, input_rate, cache_rate, output_rate in PUBLIC_TARIFF]})
++    sent = {deck["slots"][0]["body_sha256"]: [(deck["slots"][0], None)]}
+     last = None
+     last_actor = {}
+     last_growth = {}
+-    for slot in deck["slots"]:
++    completed_zero = Decimal(0)
++    previous_snapshot = None
++    for slot in deck["slots"][1:]:
++        required = ARCHIVED_SLOT_1_RESERVE_CNY + completed_zero + DISPATCH_RESERVE_CNY
++        if required > BUDGET_CNY:
++            ledger.append({"event": "stopped", "slot": slot["slot"], "reason": "budget_limit",
++                           "completed_zero_cache_CNY": str(completed_zero), "required_CNY": str(required)})
++            break
+         now = monotonic_ns()
+         digest = slot["body_sha256"]
+         matches = sent.get(digest, [])
+@@ -248,11 +411,14 @@ def campaign(folder, deck, approved, send, mode):
+         ledger.append({"event": "reserved", "slot": attempt, "body_sha256": digest, "case": slot["case"],
+                        "arm": slot["arm"], "round": slot["round"], "type": slot["type"],
+                        "actor": slot["actor"], "tick": slot["tick"], "epoch": slot["epoch"],
++                       "completed_zero_cache_CNY": str(completed_zero), "dispatch_reserve_CNY": str(DISPATCH_RESERVE_CNY),
++                       "required_CNY": str(required),
+                        "started_utc": datetime.now(timezone.utc).isoformat(), "previous_global_gap_ms": elapsed_ms(now, last),
+                        "previous_actor_gap_ms": elapsed_ms(now, last_actor.get(slot["actor"])),
+                        "previous_growth_gap_ms": elapsed_ms(now, last_growth.get(group)) if slot["type"] == "growth" else None,
+                        "same_hash_prior": [{"slot": old["slot"], "arm": old["arm"], "case": old["case"],
+-                                            "type": old["type"], "gap_ms": elapsed_ms(now, before)}
++                                            "type": old["type"], "gap_ms": elapsed_ms(now, before),
++                                            "delivery": "unknown" if before is None else "observed_receipt"}
+                                            for old, before in matches]})
+         sent.setdefault(digest, []).append((slot, now))
+         last = last_actor[slot["actor"]] = now
+@@ -268,20 +434,26 @@ def campaign(folder, deck, approved, send, mode):
+ 
+         try:
+             raw = send(body.encode("utf-8"), headers)
+-        except (OSError, HTTPException):
++        except (TransportFailure, OSError, HTTPException) as error:
++            failure = error if isinstance(error, TransportFailure) else TransportFailure(
++                "unclassified", error, None)
+             ledger.append({"event": "stopped", "slot": attempt,
+-                           "reason": "response_read_failed" if status is not None else "send_outcome_uncertain"})
++                           "reason": "response_read_failed" if status is not None else "send_outcome_uncertain",
++                           "elapsed_ms": elapsed_ms(monotonic_ns(), now), "transport": failure.details})
+             break
+         if status != 200:
+             ledger.append({"event": "stopped", "slot": attempt, "reason": "non_200_response",
+                            "http_status": status, "latency_ms": elapsed_ms(monotonic_ns(), now)})
+             break
+-        receipt = response_receipt(raw, body, slot, approved)
++        receipt = response_receipt(raw, body, slot, previous_snapshot)
+         ledger.append({"event": "receipt", "slot": attempt, "http_status": status,
+                        "latency_ms": elapsed_ms(monotonic_ns(), now), **receipt})
+         if receipt["stop"]:
+             ledger.append({"event": "stopped", "slot": attempt, "reason": receipt["stop"]})
+             break
++        completed_zero += Decimal(receipt["public_zero_cache_CNY"])
++        if receipt["reported_model"] in OFFICIAL_SNAPSHOTS:
++            previous_snapshot = receipt["reported_model"]
+     else:
+         ledger.append({"event": "complete", "slots": LIMIT})
+     return ledger.path
+@@ -294,9 +466,21 @@ def analyze(path, deck):
+             and records[0]["mode"] in {"offline-dry-run", "live"},
+             "unexpected ledger")
+     reserves, receipts, headers = {}, {}, {}
+-    expected_slot = 0
++    previous_reserve = Decimal(0)
++    cap = Decimal(records[0].get("approved_budget_CNY", str(BUDGET_CNY)))
++    is_continuation = "continuation_from_slot" in records[0]
++    if is_continuation:
++        prior = historical_slot(deck)
++        require(records[0]["continuation_from_slot"] == 2
++                and records[0]["historical_unresolved"] == prior and cap == BUDGET_CNY,
++                "invalid continuation lineage or cap")
++        reserves[1] = prior["reservation"]
++        previous_reserve = ARCHIVED_SLOT_1_RESERVE_CNY
++    expected_slot = 1 if is_continuation else 0
+     phase = "ready"
+     terminal = None
++    public_pricing = records[0].get("pricing_basis") == "public_qwen_maas_pay_as_you_go_estimates"
++    completed_zero = completed_cached = Decimal(0)
+     for record in records[1:]:
+         slot = record.get("slot")
+         event = record["event"]
+@@ -304,6 +488,11 @@ def analyze(path, deck):
+         if event == "reserved":
+             require(phase == "ready" and type(slot) is int and slot == expected_slot + 1 and slot <= LIMIT and
+                     record["body_sha256"] == deck["slots"][slot - 1]["body_sha256"], "bad reservation sequence")
++            if public_pricing:
++                required = previous_reserve + completed_zero + DISPATCH_RESERVE_CNY
++                require(Decimal(record["dispatch_reserve_CNY"]) == DISPATCH_RESERVE_CNY
++                        and Decimal(record["completed_zero_cache_CNY"]) == completed_zero
++                        and Decimal(record["required_CNY"]) == required <= cap, "bad budget reservation")
+             reserves[slot] = record
+             expected_slot = slot
+             phase = "sent"
+@@ -315,12 +504,21 @@ def analyze(path, deck):
+             require(phase == "headers" and slot == expected_slot and headers[slot]["http_status"] == 200
+                     and record["http_status"] == 200, "bad receipt sequence")
+             receipts[slot] = record
++            if public_pricing and not record["stop"]:
++                completed_zero += Decimal(record["public_zero_cache_CNY"])
++                completed_cached += Decimal(record["public_cache_aware_CNY"])
+             phase = "must_stop" if record["stop"] else "ready"
+         elif event == "stopped":
+-            require(expected_slot == slot and phase in {"sent", "headers", "must_stop"}, "bad stop")
++            if record["reason"] == "budget_limit":
++                require(public_pricing and phase == "ready" and slot == expected_slot + 1 <= LIMIT
++                        and Decimal(record["completed_zero_cache_CNY"]) == completed_zero
++                        and Decimal(record["required_CNY"]) == previous_reserve + completed_zero + DISPATCH_RESERVE_CNY > cap,
++                        "bad pre-dispatch budget stop")
++            else:
++                require(expected_slot == slot and phase in {"sent", "headers", "must_stop"}, "bad stop")
+             terminal = record
+         elif event == "complete":
+-            require(expected_slot == LIMIT and len(receipts) == LIMIT and phase == "ready", "incomplete campaign")
++            require(expected_slot == LIMIT and len(receipts) == LIMIT - int(is_continuation) and phase == "ready", "incomplete campaign")
+             terminal = record
+         else:
+             raise ValueError("unknown ledger event")
+@@ -329,10 +527,15 @@ def analyze(path, deck):
+         slot = planned["slot"]
+         rx = receipts.get(slot, {})
+         reservation = reserves.get(slot, {})
+-        by_slot.append({**planned, "outcome": "receipt" if rx else "reserved_without_receipt" if reservation else "unrun",
++        by_slot.append({**planned, "outcome": ("historical_unresolved" if is_continuation and slot == 1 else
++                        "receipt" if rx else "reserved_without_receipt" if reservation else "unrun"),
+                         "http_status": headers.get(slot, {}).get("http_status"),
+                         "latency_ms": rx.get("latency_ms"), "protocol_valid": rx.get("protocol_valid"),
+-                        "usage": rx.get("usage"), "observed_same_hash_prior": reservation.get("same_hash_prior")})
++                        "usage": rx.get("usage"), "receipt_stop_reason": rx.get("stop"),
++                        "reported_model": rx.get("reported_model"), "unexpected_snapshot": rx.get("unexpected_snapshot"),
++                        "public_zero_cache_CNY": rx.get("public_zero_cache_CNY"),
++                        "public_cache_aware_CNY": rx.get("public_cache_aware_CNY"),
++                        "observed_same_hash_prior": reservation.get("same_hash_prior")})
+     by_group = defaultdict(list)
+     for row in by_slot:
+         by_group[row["type"], row["arm"]].append(row)
+@@ -346,7 +549,9 @@ def analyze(path, deck):
+         h = sum(v["cached_tokens"] for v in covered)
+         o = sum(v["completion_tokens"] for v in covered)
+         eligible = covered and all(v["cached_tokens"] <= v["prompt_tokens"] <= TIER_CAP and
+-                                   v["completion_tokens"] <= BILLING_OUTPUT_BOUND for v in covered)
++                                   v["completion_tokens"] <= BILLING_OUTPUT_BOUND and
++                                   (not public_pricing or v["total_tokens"] == v["prompt_tokens"] + v["completion_tokens"])
++                                   for v in covered)
+         estimate = (rates["input"] * (p - h) + rates["cache_hit"] * h + rates["output"] * o) / 1_000_000
+         latencies = [r["latency_ms"] for r in values if r["latency_ms"] is not None]
+         summaries["/".join(key)] = {"planned": len(values), "usage_coverage": len(covered), "P": p, "H": h,
+@@ -373,7 +578,17 @@ def analyze(path, deck):
+                  "within_case_arm": [{"case": k[0], "arm": k[1],
+                                        "consecutive": [comparison(a, b) for a, b in zip(v, v[1:])]}
+                                       for k, v in arm_groups.items()]}
+-    return {"mode": records[0]["mode"], "terminal": terminal, "requests_reserved": len(reserves),
++    pending = sorted(slot for slot in reserves if slot not in receipts or receipts[slot]["stop"])
++    budget = None
++    if public_pricing:
++        held = len(pending) * DISPATCH_RESERVE_CNY
++        budget = {"basis": "public tariff estimates", "cap_CNY": str(cap),
++                  "completed_low_tier_zero_cache_CNY": str(completed_zero),
++                  "completed_low_tier_cache_aware_CNY": str(completed_cached),
++                  "pending_slots": pending, "pending_reserved_CNY": str(held),
++                  "completed_zero_cache_plus_pending_CNY": str(completed_zero + held)}
++    return {"mode": records[0]["mode"], "terminal": terminal, "requests_reserved": len(reserves), "budget": budget,
++            **({"continuation_from_slot": 2, "new_requests_reserved": len(reserves) - 1} if is_continuation else {}),
+             "receipts": len(receipts), "unrun": LIMIT - len(reserves),
+             "potentially_billable_without_receipt": sorted(reserves.keys() - receipts.keys()),
+             "summaries": summaries, "contrasts": contrasts, "slots": by_slot}
+@@ -382,15 +597,12 @@ def analyze(path, deck):
+ def dry_run(folder, deck):
+     # Exercise the production campaign and parser through a fixture transport.
+     # All counters are synthetic; no local credential lookup or sockets.
+-    fixture_review = {"review_sha256": "dry-run-no-review", "effective_model_version": "qwen3.7-flash-2026-07-15",
+-                      "admitted_no_cache_upper_CNY": "0", "rates": dict.fromkeys(("input", "cache_hit", "output"), Decimal(0)),
+-                      "bounds": dict.fromkeys(deck["bodies"], TIER_CAP)}
+     count = 0
+ 
+     def send(body, headers):
+         nonlocal count
+         count += 1
+-        expected = deck["slots"][count - 1]
++        expected = deck["slots"][count]
+         require(sha(body) == expected["body_sha256"], "fixture received a different body")
+         headers(200)
+         text = expected["arm"] == "S0"
+@@ -403,9 +615,9 @@ def dry_run(folder, deck):
+                        "usage": {"prompt_tokens": 2000, "completion_tokens": 42, "total_tokens": 2042,
+                                  "prompt_tokens_details": {"cached_tokens": 1024 if expected["prior_same_hash_slots"] else 0}}})
+ 
+-    path = campaign(folder, deck, fixture_review, send, "offline-dry-run")
++    path = campaign(folder, deck, "dry-run-no-review", send, "offline-dry-run")
+     result = analyze(path, deck)
+-    require(count == LIMIT and result["terminal"]["event"] == "complete", "dry campaign did not complete")
++    require(count == LIMIT - 1 and result["terminal"]["event"] == "complete", "dry campaign did not complete")
+     write_new(folder / "analysis.json", result)
+     return result
+ 
+@@ -413,11 +625,13 @@ def dry_run(folder, deck):
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     modes = parser.add_subparsers(dest="verb", required=True)
+-    check = modes.add_parser("check", help="offline deck and, optionally, independent account admission check")
++    modes.add_parser("review-recovery", help="report the closed campaign and dispatch budget without opening a connection")
++    modes.add_parser("approval-template", help="print the unsigned public-tariff approval")
++    check = modes.add_parser("check", help="offline deck, risk screens and optional approval check")
+     check.add_argument("--review", type=Path)
+-    dry = modes.add_parser("dry-run", help="run all frozen slots against a local fixture transport")
++    dry = modes.add_parser("dry-run", help="run frozen slots 2–36 against a local fixture transport")
+     dry.add_argument("--out", type=Path, required=True)
+-    run = modes.add_parser("run", help="operator-only live request entry")
++    run = modes.add_parser("resume", help="operator-only one-shot continuation from frozen slot 2")
+     run.add_argument("--review", type=Path, required=True)
+     report = modes.add_parser("analyze", help="read a redacted ledger and recompute attribution")
+     report.add_argument("--ledger", type=Path, required=True)
+@@ -425,32 +639,44 @@ def main():
+     args = parser.parse_args()
+     try:
+         deck = load_deck()
+-        if args.verb == "check":
++        if args.verb == "review-recovery":
++            print(canonical(recovery_budget()))
++        elif args.verb == "approval-template":
++            print(canonical(approval_template()))
++        elif args.verb == "check":
+             evidence = {"requests": len(deck["slots"]), "distinct": len(deck["bodies"]), "deck_sha256": DECK_HASH,
+                         "max_request_B": max(r["body_B"] for r in deck["slots"]),
++                        "max_body_plus_4096_B": max(r["body_B"] + 4096 for r in deck["slots"]),
+                         "max_local_token_screen": max(r["local_token_screen"] for r in deck["slots"]),
++                        "pricing_basis": "public tariff estimates", "provider_token_bound_verified": False,
++                        "approved_budget_CNY": str(BUDGET_CNY), "dispatch_reserve_CNY": str(DISPATCH_RESERVE_CNY),
+                         "live_admitted": False}
+             if args.review:
+-                approved = admission(load(args.review), deck)
+-                evidence.update(live_admitted=True, admitted_no_cache_upper_CNY=approved["admitted_no_cache_upper_CNY"])
++                evidence.update(review_sha256=admission(load(args.review)))
++            evidence.update(recovery=recovery_budget(), historical_ledger_sha256=historical_slot(deck)["ledger_sha256"],
++                            continuation_output_exists=LIVE_FOLDER.exists())
+             print(canonical(evidence))
+         elif args.verb == "dry-run":
++            require(args.out.resolve() != LIVE_FOLDER, "dry-run cannot use the live continuation directory")
+             analyzed = dry_run(args.out, deck)
+             print(canonical({"mode": analyzed["mode"], "receipts": analyzed["receipts"], "model_requests": 0}))
+         elif args.verb == "analyze":
+             write_new(args.out, analyze(args.ledger, deck))
+         else:
+-            approved = admission(load(args.review), deck)
+-            folder = args.review.resolve().parent / f"stage1-live-{DECK_HASH[:12]}"
++            approval_sha256 = admission(load(args.review))
++            historical_slot(deck)
++            gate = recovery_budget()
++            require(gate["budget_allows_dispatch"], "prior unresolved reserve plus a new dispatch exceeds CNY 10.00")
++            folder = LIVE_FOLDER
+             require(not folder.exists(), "campaign output already exists; do not resume or repeat")
+             credential = os.environ.get(KEY_VAR)
+             require(credential and not any(ch.isspace() for ch in credential), "operator credential not injected")
+-            path = campaign(folder, deck, approved, direct_sender(credential), "live")
++            path = campaign(folder, deck, approval_sha256, proxy_sender(credential), "live")
+             result = analyze(path, deck)
+             write_new(folder / "analysis.json", result)
+             print(canonical({"ledger": str(path), "reserved": result["requests_reserved"], "receipts": result["receipts"]}))
+             if result["terminal"]["event"] != "complete":
+-                parser.exit(2, "campaign halted; reconcile the ledger before any further decision\n")
++                parser.exit(2, "campaign halted; review before any further decision\n")
+     except (OSError, ValueError, KeyError, TypeError) as error:
+         parser.exit(2, f"{error}\n")
+ 
