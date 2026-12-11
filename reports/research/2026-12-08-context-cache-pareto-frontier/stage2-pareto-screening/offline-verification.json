@@ -1,0 +1,188 @@
+{
+  "alternate_dream": {
+    "attempts": 128,
+    "cells": {
+      "C1/S0": {
+        "dream_successes": 8,
+        "exact_kernel_success": 24,
+        "planned": 24,
+        "protocol_valid": 24,
+        "records": 24
+      },
+      "C1/S2": {
+        "dream_successes": 8,
+        "exact_kernel_success": 24,
+        "planned": 24,
+        "protocol_valid": 24,
+        "records": 24
+      },
+      "C2/S0": {
+        "dream_successes": 8,
+        "exact_kernel_success": 24,
+        "planned": 24,
+        "protocol_valid": 24,
+        "records": 24
+      },
+      "C2/S2": {
+        "dream_successes": 8,
+        "exact_kernel_success": 24,
+        "planned": 24,
+        "protocol_valid": 24,
+        "records": 24
+      }
+    },
+    "censored_wake_slots": 0,
+    "dreams": 32,
+    "exact_kernel_success": 96,
+    "historical_pending_CNY": "1.8291456",
+    "new_pending_CNY": "0E-7",
+    "next_stages": "pending live Stage 2 receipts and blinded review",
+    "planned_scores": 96,
+    "public_rate_CNY": "0.06144",
+    "scored_or_censored": 96,
+    "stop": null,
+    "wakes": 96,
+    "zero_cache_CNY": "0.06144"
+  },
+  "changed_only_in_post_dream_wakes": 32,
+  "cli_inspected_seed7_C2_S2": true,
+  "cli_replayed_seed7_C2_S2": true,
+  "distinct_frozen_bodies": 112,
+  "invalid_dream": {
+    "attempts": 96,
+    "cells": {
+      "C1/S0": {
+        "dream_successes": 0,
+        "exact_kernel_success": 16,
+        "planned": 24,
+        "protocol_valid": 16,
+        "records": 24
+      },
+      "C1/S2": {
+        "dream_successes": 0,
+        "exact_kernel_success": 16,
+        "planned": 24,
+        "protocol_valid": 16,
+        "records": 24
+      },
+      "C2/S0": {
+        "dream_successes": 0,
+        "exact_kernel_success": 16,
+        "planned": 24,
+        "protocol_valid": 16,
+        "records": 24
+      },
+      "C2/S2": {
+        "dream_successes": 0,
+        "exact_kernel_success": 16,
+        "planned": 24,
+        "protocol_valid": 16,
+        "records": 24
+      }
+    },
+    "censored_wake_slots": 32,
+    "dreams": 32,
+    "exact_kernel_success": 64,
+    "historical_pending_CNY": "1.8291456",
+    "new_pending_CNY": "0E-7",
+    "next_stages": "pending live Stage 2 receipts and blinded review",
+    "planned_scores": 96,
+    "public_rate_CNY": "0.04608",
+    "scored_or_censored": 96,
+    "stop": null,
+    "wakes": 64,
+    "zero_cache_CNY": "0.04608"
+  },
+  "normal": {
+    "attempts": 128,
+    "cells": {
+      "C1/S0": {
+        "dream_successes": 8,
+        "exact_kernel_success": 24,
+        "planned": 24,
+        "protocol_valid": 24,
+        "records": 24
+      },
+      "C1/S2": {
+        "dream_successes": 8,
+        "exact_kernel_success": 24,
+        "planned": 24,
+        "protocol_valid": 24,
+        "records": 24
+      },
+      "C2/S0": {
+        "dream_successes": 8,
+        "exact_kernel_success": 24,
+        "planned": 24,
+        "protocol_valid": 24,
+        "records": 24
+      },
+      "C2/S2": {
+        "dream_successes": 8,
+        "exact_kernel_success": 24,
+        "planned": 24,
+        "protocol_valid": 24,
+        "records": 24
+      }
+    },
+    "censored_wake_slots": 0,
+    "dreams": 32,
+    "exact_kernel_success": 96,
+    "historical_pending_CNY": "1.8291456",
+    "new_pending_CNY": "0E-7",
+    "next_stages": "pending live Stage 2 receipts and blinded review",
+    "planned_scores": 96,
+    "public_rate_CNY": "0.06144",
+    "scored_or_censored": 96,
+    "stop": null,
+    "wakes": 96,
+    "zero_cache_CNY": "0.06144"
+  },
+  "planned_fixture_boundaries": 128,
+  "real_model_requests": 0,
+  "timeout": {
+    "attempts": 1,
+    "cells": {
+      "C1/S0": {
+        "dream_successes": 0,
+        "exact_kernel_success": 0,
+        "planned": 24,
+        "protocol_valid": 0,
+        "records": 0
+      },
+      "C1/S2": {
+        "dream_successes": 0,
+        "exact_kernel_success": 0,
+        "planned": 24,
+        "protocol_valid": 0,
+        "records": 0
+      },
+      "C2/S0": {
+        "dream_successes": 0,
+        "exact_kernel_success": 0,
+        "planned": 24,
+        "protocol_valid": 0,
+        "records": 0
+      },
+      "C2/S2": {
+        "dream_successes": 0,
+        "exact_kernel_success": 0,
+        "planned": 24,
+        "protocol_valid": 0,
+        "records": 0
+      }
+    },
+    "censored_wake_slots": 96,
+    "dreams": 0,
+    "exact_kernel_success": 0,
+    "historical_pending_CNY": "1.8291456",
+    "new_pending_CNY": "1.8291456",
+    "next_stages": "pending live Stage 2 receipts and blinded review",
+    "planned_scores": 96,
+    "public_rate_CNY": "0",
+    "scored_or_censored": 0,
+    "stop": "transport outcome uncertain",
+    "wakes": 1,
+    "zero_cache_CNY": "0"
+  }
+}
