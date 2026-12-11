@@ -1,0 +1,180 @@
+{
+  "coverage_seed_phase_capacity_protocol": {
+    "42/low/C1/S0": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/low/C1/S2": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/low/C2/S0": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/low/C2/S2": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/near/C1/S0": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/near/C1/S2": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/near/C2/S0": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/near/C2/S2": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/post/C1/S0": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/post/C1/S2": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/post/C2/S0": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "42/post/C2/S2": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "7/low/C1/S0": {
+      "exact_kernel_success": 3,
+      "observed": 4,
+      "planned": 4,
+      "protocol_valid": 4
+    },
+    "7/low/C1/S2": {
+      "exact_kernel_success": 4,
+      "observed": 4,
+      "planned": 4,
+      "protocol_valid": 4
+    },
+    "7/low/C2/S0": {
+      "exact_kernel_success": 3,
+      "observed": 4,
+      "planned": 4,
+      "protocol_valid": 4
+    },
+    "7/low/C2/S2": {
+      "exact_kernel_success": 2,
+      "observed": 4,
+      "planned": 4,
+      "protocol_valid": 3
+    },
+    "7/near/C1/S0": {
+      "exact_kernel_success": 2,
+      "observed": 3,
+      "planned": 4,
+      "protocol_valid": 2
+    },
+    "7/near/C1/S2": {
+      "exact_kernel_success": 0,
+      "observed": 2,
+      "planned": 4,
+      "protocol_valid": 2
+    },
+    "7/near/C2/S0": {
+      "exact_kernel_success": 2,
+      "observed": 2,
+      "planned": 4,
+      "protocol_valid": 2
+    },
+    "7/near/C2/S2": {
+      "exact_kernel_success": 3,
+      "observed": 3,
+      "planned": 4,
+      "protocol_valid": 3
+    },
+    "7/post/C1/S0": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "7/post/C1/S2": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "7/post/C2/S0": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    },
+    "7/post/C2/S2": {
+      "exact_kernel_success": 0,
+      "observed": 0,
+      "planned": 4,
+      "protocol_valid": 0
+    }
+  },
+  "cumulative_usable_CNY": "0.08962240",
+  "deck_sha256": "e9f5ec9f18b9db200cbaed43aee74dcc637dc02e1d2a4845daa490157edfc0e8",
+  "event_counts": {
+    "campaign": 1,
+    "headers": 26,
+    "receipt": 26,
+    "reserved": 27,
+    "scored": 26,
+    "send_uncertain": 1
+  },
+  "ledger_sha256": "e9f05cf89a407317f2091f504d9a03aa21900f70e1055b3a7036b0e3ba7ddda8",
+  "prior_usable_CNY": "0.06899460",
+  "reserved_plus_stage2_zero_cache_CNY": "3.6822470",
+  "stage1_unresolved_reserve_CNY": "1.8291456",
+  "stage2_admitted_for_downstream": false,
+  "stage2_cache_aware_CNY": "0.02062780",
+  "stage2_gate_headroom_after_stop_CNY": "1.2177530",
+  "stage2_request_27": {
+    "category": "http_error",
+    "errno": null,
+    "exception_type": "RemoteDisconnected",
+    "http_request_bytes_possible": false,
+    "stage": "proxy_connect",
+    "stage_elapsed_ms": 54.68
+  },
+  "stage2_unresolved_reserve_CNY": "1.8291456",
+  "stage2_zero_cache_CNY": "0.02395580",
+  "usage": {
+    "H": 20800,
+    "O": 3761,
+    "P": 104735
+  }
+}
