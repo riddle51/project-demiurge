@@ -1,0 +1,39 @@
+{
+  "stage": "EVENT2",
+  "anchor": "6047c4208cefca60228acfe7c25a7fbd8cd2fcdecf838c7eac001d9031131bbc",
+  "source": "coordinator_verified_aggregate",
+  "by_op": {
+    "wake": {
+      "receipts": 35,
+      "P": 106598,
+      "H": 0,
+      "O": 5370,
+      "R": 4480,
+      "T": 111968,
+      "public_CNY": "0.0256156"
+    },
+    "dream": {
+      "receipts": 4,
+      "P": 17834,
+      "H": 0,
+      "O": 9489,
+      "R": 8708,
+      "T": 27323,
+      "public_CNY": "0.0111580"
+    }
+  },
+  "total": {
+    "receipts": 39,
+    "P": 124432,
+    "H": 0,
+    "O": 14859,
+    "R": 13188,
+    "T": 139291,
+    "public_CNY": "0.0367736"
+  },
+  "known_before_CNY": "0.18624000",
+  "historical_unresolved": 2,
+  "historical_reserve_CNY": "3.6582912",
+  "new_unresolved": 0,
+  "known_after_CNY": "0.22301360"
+}
