@@ -1,0 +1,46 @@
+{
+  "model_alias": "qwen3.7-flash",
+  "phase": "Dream",
+  "public_cny_per_million_tokens": {
+    "input": "0.20",
+    "output": "0.80"
+  },
+  "calls": [
+    {
+      "slot": "A",
+      "http": 200,
+      "protocol_valid": true,
+      "prompt_tokens": 5835,
+      "cached_tokens": 0,
+      "completion_tokens": 2530,
+      "dream_json_bytes": 820,
+      "estimated_cny": "0.0031910"
+    },
+    {
+      "slot": "B1",
+      "http": 200,
+      "protocol_valid": true,
+      "prompt_tokens": 2558,
+      "cached_tokens": 0,
+      "completion_tokens": 1773,
+      "dream_json_bytes": 764,
+      "estimated_cny": "0.0019300"
+    },
+    {
+      "slot": "B2",
+      "http": 200,
+      "protocol_valid": true,
+      "prompt_tokens": 3537,
+      "cached_tokens": 0,
+      "completion_tokens": 2723,
+      "dream_json_bytes": 902,
+      "estimated_cny": "0.0028858"
+    }
+  ],
+  "totals": {
+    "prompt_tokens": 11930,
+    "cached_tokens": 0,
+    "completion_tokens": 7026,
+    "estimated_cny": "0.0080068"
+  }
+}
