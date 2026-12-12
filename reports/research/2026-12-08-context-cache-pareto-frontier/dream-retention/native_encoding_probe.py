@@ -1,33 +1,49 @@
 """Offline byte sensitivity check, no transport or real records."""
-from dataclasses import replace
+from pathlib import Path
+from hashlib import sha256
 import json
-import discovery_pilot as d
-from discovery_pilot import need
+from demiurge.experiment import run_experiment,replay
+from demiurge.native_tools import safe_packet,wire_json
+from demiurge import native_tools as nt
+from tools.post_swm_swi_stage2 import reply_for,response
+from tools.post_swm_swi import project_context
+
+def need(ok,label):
+    if not ok:raise ValueError(label)
+
+def scene():
+    data=Path("scenarios/valley-swm-resource.json").read_bytes()
+    need(sha256(data).hexdigest()=="5c7051429fcecbe3012f0c6dd9531b3e41f4a3819b7c371f4d346378bdfb2b1c","scene")
+    config=json.loads(data)
+    config["residents"]=[dict(id="ada",position=[3,2])]
+    config["context"].update(input_limit=24500,soft_limit=18500)
+    need(config["context"]["dream_limit"]==1024 and "dream_every_decisions" not in config["context"],"budget")
+    return config
 
 class Packet:
     mode="configured_native"
     dream_mode="configured_text"
     def __init__(self,arm,escaped,size):
-        self.interface=replace(d.API,arm=arm)
+        self.interface=nt.ResearchInterface(arm,nt.MAAS_MODEL,nt.MAAS_MODEL,nt.MAAS_STAGE1_DEFAULT_DREAM)
         self.escaped=escaped
         self.size=size
         self.n=0
     def decide_packet(self,b):
         self.n+=1
-        v=d.project_context(json.loads(b)["messages"])["messages"][-1]["data"]
+        v=project_context(json.loads(b)["messages"])["messages"][-1]["data"]
         a=dict(kind="wait")
         if "_ada_" in v["self"]["id"]:
             a=dict(kind="speak",to=next(r["id"] for r in v["residents"] if "_bo_" in r["id"]),
                    text=("南边小路通往河谷附近林地"*16)[:self.size])
-        p=d.safe_packet(d.reply_for(self.interface.arm,a,f"call_{self.n:04}"))
+        p=safe_packet(reply_for(self.interface.arm,a,f"call_{self.n:04}"))
         f=p["message"]["call"]
         f["arguments"]=json.dumps(json.loads(f["arguments"]),ensure_ascii=self.escaped,separators=(",",":"))
         return p
     def compact_packet(self,b):
-        return d.safe_packet(d.response(content=d.wire_json(dict(dream="Offline test."))))
+        return safe_packet(response(content=wire_json(dict(dream="Offline test."))))
 
 def run(arm,escaped,size):
-    config=d.scene()
+    config=scene()
     config["residents"].append(dict(id="bo",position=[3,3]))
     from demiurge.runtime import canonical_rows
     from copy import deepcopy
@@ -49,9 +65,9 @@ def run(arm,escaped,size):
         for e in clean["events"]:e.pop("budget_bytes",None)
         history.append((clean,sim.dream_request(src),sim.budget_used(a)))
         return False
-    t,_=d.run_experiment(config,314159,14,resident_provider=Packet(arm,escaped,size),stop_when=stop)
+    t,_=run_experiment(config,314159,14,resident_provider=Packet(arm,escaped,size),stop_when=stop)
     need(t["ticks"]==len(history)+1,"no boundary")
-    d.replay(t)
+    replay(t)
     return history
 
 def check():
