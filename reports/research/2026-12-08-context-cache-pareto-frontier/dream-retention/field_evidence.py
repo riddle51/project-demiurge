@@ -1,18 +1,24 @@
 """Opt-in field evidence for new research packets. Original observer locks remain authoritative."""
 import json
 from pathlib import Path
-import event_observer as o
-from event_observer import h,need,read,save,wire
+def need(ok,label):
+    if not ok:raise ValueError(label)
+
+def wire(value):
+    return json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False)
 
 FIELDS=("action","target","outcome")
 VERSION="bound-fields/1"
 
 def binding(anchor):
+    import event_observer as o
     o.c.read(Path(o.__file__),"456c96fd886d9c88eca95150b43b0641a74b096eac60312026bc56367615542d")
     return dict(anchor=anchor,version=VERSION,code=o.c.digest(Path(__file__).read_bytes()))
 
 def start(root,anchor):
     """Coordinator only, once on a fresh package before either reviewer extracts."""
+    import event_observer as o
+    from event_observer import h,save
     _,streams=o.material(root,anchor)
     need({"semantic1","semantic2"}<=set(streams),"need both streams")
     need(not any(p.name=="unlock.json" or p.name.endswith(("-extract.json","-targets.json","-grades.json"))
@@ -22,6 +28,8 @@ def start(root,anchor):
     return h(obj)
 
 def check(root,anchor,stamp):
+    import event_observer as o
+    from event_observer import h,read
     obj=read(root/"fields.json")
     need(obj==binding(anchor) and h(obj)==stamp,"field plan")
 
@@ -45,6 +53,7 @@ def project(text,groups):
     return rows
 
 def extract(root,anchor,stamp,stream,answers):
+    import event_observer as o
     check(root,anchor,stamp)
     need(stream in ("semantic1","semantic2") and not (root/"unlock.json").exists(),"phase")
     _,texts=o.material(root,anchor)[1][stream]
@@ -62,6 +71,8 @@ def restore(text,rows):
     return groups
 
 def claims(root,anchor,stream,receipt):
+    import event_observer as o
+    from event_observer import h,read
     obj=read(root/f"{stream}-extract.json")
     need(h(obj)==receipt and obj["anchor"]==anchor and obj["stream"]==stream,"lock")
     _,texts=o.material(root,anchor)[1][stream]
@@ -69,6 +80,7 @@ def claims(root,anchor,stream,receipt):
     return {i:restore(text,obj["records"][i]) for i,text in texts.items()}
 
 def unlock(root,anchor,stamp,receipts):
+    import event_observer as o
     check(root,anchor,stamp)
     for s in ("semantic1","semantic2"):
         need(s in receipts,"second extraction missing")
@@ -76,6 +88,7 @@ def unlock(root,anchor,stamp,receipts):
     return o.unlock(root,anchor,receipts)
 
 def transform(groups,grade):
+    import event_observer as o
     need(set(grade)=={"label","claim","why"} and type(grade["why"]) is str
          and grade["why"].strip() and grade["label"] in o.LABELS,"judgment")
     idx=grade["claim"]
@@ -86,6 +99,8 @@ def transform(groups,grade):
     return dict(label=grade["label"],why=wire(dict(version=VERSION,claim=idx,why=grade["why"])))
 
 def grade(root,anchor,stamp,token,stream,grades):
+    import event_observer as o
+    from event_observer import h,read
     check(root,anchor,stamp)
     released=read(root/"unlock.json")
     need(stream in ("semantic1","semantic2") and h(released)==token,"release")
@@ -94,6 +109,8 @@ def grade(root,anchor,stamp,token,stream,grades):
     return o.lock(root,anchor,token,stream,{i:transform(g,grades[i]) for i,g in groups.items()})
 
 def tally(root,anchor,stamp,token,seals):
+    import event_observer as o
+    from event_observer import h,read
     check(root,anchor,stamp)
     result=o.tally(root,anchor,token,seals)
     released=read(root/"unlock.json")
