@@ -2,7 +2,7 @@
 from tempfile import TemporaryDirectory
 from pathlib import Path
 import field_evidence as f
-from field_evidence import o,save,h,need,read
+from field_evidence import need
 
 def refuse(fn):
     try:fn()
@@ -10,6 +10,8 @@ def refuse(fn):
     raise AssertionError("accepted")
 
 def fixture(root):
+    import event_observer as o
+    from event_observer import save,h
     o.create(root)
     text="我在南田收麦。🌿天晴。那次得到两袋。"
     truth={"0.0":["harvest","south","two"],"0.1":["harvest","south","two"],"0.source":["harvest","south","two"]}
@@ -23,9 +25,7 @@ def fixture(root):
     save(root/"manifest.json",m)
     return h(m),text
 
-def run(tmp):
-    root=tmp/"new"
-    anchor,text=fixture(root)
+def examples(text):
     def span(q):
         i=text.index(q)
         return [i,i+len(q),q]
@@ -36,6 +36,13 @@ def run(tmp):
     for bad in ([0,1,"错"],[True,2,"在"],[-1,0,""],[0,999,text]):
         refuse(lambda:f.project(text,[dict(full,action=[bad])]))
     refuse(lambda:f.project(text,[dict(full,outcome=full["outcome"][::-1])]))
+    return full,one,two
+
+def run(tmp):
+    import event_observer as o
+    root=tmp/"new"
+    anchor,text=fixture(root)
+    full,one,two=examples(text)
     stamp=f.start(root,anchor)
     refuse(lambda:f.start(root,anchor))
     extracts={}
@@ -76,4 +83,10 @@ def run(tmp):
     print("PASS cross-sentence Unicode, split-event veto, old tally, isolation and legacy immutability")
 
 if __name__=="__main__":
-    with TemporaryDirectory() as td:run(Path(td))
+    import sys
+    if sys.argv[1:]==["--pure"]:
+        examples("我在南田收麦。🌿天晴。那次得到两袋。")
+        print("PASS pure spans only")
+    else:
+        need(len(sys.argv)==1,"unexpected arguments")
+        with TemporaryDirectory() as td:run(Path(td))
