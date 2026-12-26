@@ -98,6 +98,14 @@ async function verify(browser,url,local){
     assert.ok((await text("details")).includes(energy+" / 320"));
     await click("verify");await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),fp);
   }
+  for(const [name,fp] of [["g4-signal","ff9f76c5"],["g4-control","a04a745d"]]){
+    const g4=require("../examples/"+name+".json");
+    await page.setInputFiles("#file",{name:name+".json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(g4))});
+    await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});await waitTick(12);
+    await click("verify");await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),fp);
+    await click("back");await waitTick(11);await click("back");await waitTick(10);
+    assert.ok((await text("details")).includes(name==="g4-signal"?"点亮":"熄灭"));
+  }
   const offlineG3=require("../examples/g3-syntax.json");
   await page.setInputFiles("#file",{name:"g3-syntax.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(offlineG3))});
   await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});await waitTick(12);

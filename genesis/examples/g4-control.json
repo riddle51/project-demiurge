@@ -1,0 +1,1 @@
+{"format":"genesis.logos.1","seed":42,"tick":12,"log":[{"tick":0,"command":{"op":"program","id":"lamp-001","source":" let tick = 0; let energy = 5; while (true) { yield; tick += 1; if (tick % 2 === 0 && energy >= 4) { self.light = true; } else { self.light = false; } if (self.light) { energy -= 1; } } "}}],"state":"a04a745d","checksum":"936ce623"}

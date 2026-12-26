@@ -64,18 +64,5 @@ def main():
         print(wire(dict(views=[Study(c,PRIOR).kernel({"op":"view"}) for c in CASES],
                         requests=16,cap_CNY=str(COST),risk_CNY=str(RISK))))
         return
-    require(os.environ.get("DASHSCOPE_API_KEY"),"missing credential")
-    args.output.mkdir(mode=0o700)
-    start=time.monotonic()
-    with (args.output/"journal.jsonl").open("x",encoding="utf-8") as f:
-        def write(row):
-            f.write(wire({**row,"utc":datetime.now(timezone.utc).isoformat(),
-                          "elapsed_ms":round((time.monotonic()-start)*1000)})+"\n")
-            f.flush()
-            os.fsync(f.fileno())
-        def save(case,data):
-            (args.output/(case+".json")).write_text(wire(data),encoding="utf-8")
-        write(dict(study="G4",proxy_selected=bool(url.getproxies().get("https")),
-                   bypass=url.proxy_bypass("maas.qianwenaiapi.com")))
-        if not batch(transport,write,save):raise SystemExit("Stopped; inspect reservations. No retry.")
+    raise SystemExit("G4 closed. No further dispatch.")
 if __name__=="__main__":main()

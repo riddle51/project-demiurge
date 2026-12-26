@@ -99,4 +99,6 @@ NODE_PATH=/tmp/genesis-test/node_modules node genesis/tests/browser.cjs
 
 **G2 已取得真实模型回执。** 点左上角 +，在“三步东行”和“第二格受阻”之间对照。同一个程序在空地走三步，在岩石前走一步。查看 [G2 日志和复核](experiments/G2.md) 或 [G3 持久灯控实验](experiments/g3/README.md)。
 
-[G3 真实失败与事后对照](experiments/g3/README.md) · [49 项语法审计](experiments/g4/AUDIT.md) · [G4 双任务预注册](experiments/g4/README.md)。原始得分、手写控制和后续版本运行分开记录。
+[G3 真实失败与事后对照](experiments/g3/README.md) · [49 项语法审计](experiments/g4/AUDIT.md) · [G4 双任务实测](experiments/g4/README.md)。原始得分、手写控制和后续版本运行分开记录。
+
+**G4** 的灯控程序未满足任务，但模型正确读回了实际结果。导入[主世界存档](examples/g4-signal.json)和[连续供电对照](examples/g4-control.json)比较 T10。参阅 [G5 表示与反馈配对方案](experiments/g5/README.md)。
