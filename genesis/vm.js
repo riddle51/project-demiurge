@@ -11,7 +11,15 @@
     "async await null undefined NaN Infinity case catch continue debugger default delete do extends " +
     "finally import in instanceof switch throw try typeof void with export static interface enum " +
     "implements package private protected public").split(" "));
-  function fields(kind) {
+  function fields(kind, withCard=true) {
+    const base=baseFields(kind);
+    if(withCard) {
+      base.read.push("card.blank","card.ready","self.copyFailed");
+      base.write.push("self.save","self.load");
+    }
+    return base;
+  }
+  function baseFields(kind) {
     if (kind === "lamp") return {read: ["cell.energy", "cell.capacity", "self.light"], write: ["self.light"]};
     if (kind === "rover") return {
       read: ["self.energy", "self.capacity", "self.blocked", "self.x", "self.y", "self.z",
@@ -97,7 +105,7 @@
         if (declare) {
           if (depth) fail("let 仅支持顶层局部变量");
           take();
-          if (!/^[a-zA-Z_]\w{0,23}$/.test(peek()) || reserved.has(peek()) || locals.has(peek()) || locals.size >= 16)
+          if (!/^[a-zA-Z_]\w{0,23}$/.test(peek()) || reserved.has(peek()) || (peek()==="card" && access.read.includes("card.blank")) || locals.has(peek()) || locals.size >= 16)
             fail("局部变量名称无效或已超出 16 个");
         } else if (!locals.has(word) && !access.write.includes(word)) fail("不可写入 " + word);
         const key = take();
@@ -116,7 +124,7 @@
     if (!code.length) fail("缺少语句");
     return code;
   }
-  const compile = (source,kind) => parse(source, fields(kind));
+  const compile = (source,kind,withCard=true) => parse(source, fields(kind,withCard));
   function inspect(source, values) {
     const tree = parse(source,{read:Object.keys(values),write:[]},true);
     return evaluate(tree,{},values);
@@ -156,6 +164,8 @@
   }
   const cache = new Map();
   function decode(source,kind) {
+    // Validate before constructing a cache key. An array can stringify like a cached program.
+    if(typeof source!=="string")throw Error("程序源码必须为文本");
     const key = kind + "\n" + source;
     if (!cache.has(key)) {
       if (cache.size >= 64) cache.delete(cache.keys().next().value);
@@ -183,7 +193,8 @@
         else if (ins.op === "test") proc.pc = evaluate(ins.exp,proc.locals,input) ? proc.pc+1 : ins.to;
         else if (ins.op === "set") {
           const v = evaluate(ins.exp,proc.locals,input);
-          if (ins.key === "self.light" && typeof v !== "boolean") throw Error("light 需要布尔值");
+          if (["self.light","self.save","self.load"].includes(ins.key) && typeof v !== "boolean")
+            throw Error(ins.key.slice(5)+" 需要布尔值");
           if (ins.key === "self.dx" || ins.key === "self.dz") {
             if (Math.abs(int(v)) > 1) throw Error("单轴位移超出一格");
           }
@@ -198,6 +209,10 @@
       }
       if (proc.status !== "budget") {
         out = proc.pending; proc.pending = {};
+        if ((out["self.save"] || out["self.load"]) &&
+            (out["self.save"] && out["self.load"] || Object.hasOwn(out,"self.light") ||
+             out["self.dx"] || out["self.dz"]))
+          throw Error("一次只能写卡、读卡、调灯或移动其中之一");
         if (Math.abs(out["self.dx"] || 0) + Math.abs(out["self.dz"] || 0)>1)
           throw Error("每次提交只能沿单轴移动一格");
       }

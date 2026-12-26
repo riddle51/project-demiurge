@@ -28,7 +28,8 @@ function scenario(card,obstacle=false){
 }
 function task(card) {
   const {ss,actor}=scenario(card);
-  const ports=VM.fields(card.kind);
+  // Freeze the original exercise ports and observations, even when Genesis gains new devices.
+  const ports=VM.fields(card.kind,false);
   const description=card.kind==="lamp"?"self.light takes a Boolean. There is enough energy.":
     "East is +X, south is +Z. sense.east is true if east is clear. Write a displacement of -1, 0, or 1 on one axis. Movement outputs reset to zero after each yield.";
   return {
@@ -40,12 +41,12 @@ function task(card) {
       "A finished lamp goes dark. A finished rover stays still.",description,
       "Read: "+ports.read.join(", ")+". Write: "+ports.write.join(", ")+"."
     ].join("\n"),
-    prompt:"Initial observation: "+JSON.stringify(W.inputs(ss.cursor,actor))+"\n"+card.goal
+    prompt:"Initial observation: "+JSON.stringify(W.inputs(ss.cursor,actor,false))+"\n"+card.goal
   };
 }
 function assess(card,raw) {
   let source;
-  try{source=sourceOf(raw);VM.compile(source,card.kind);}
+  try{source=sourceOf(raw);VM.compile(source,card.kind,false);}
   catch(e){return {parsed:false,passed:false,feedback:e.message};}
   const checks=[];
   for(const obstacle of card.key==="guard"?[false,true]:[false]){

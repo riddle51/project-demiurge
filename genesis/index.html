@@ -368,7 +368,15 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
     "async await null undefined NaN Infinity case catch continue debugger default delete do extends " +
     "finally import in instanceof switch throw try typeof void with export static interface enum " +
     "implements package private protected public").split(" "));
-  function fields(kind) {
+  function fields(kind, withCard=true) {
+    const base=baseFields(kind);
+    if(withCard) {
+      base.read.push("card.blank","card.ready","self.copyFailed");
+      base.write.push("self.save","self.load");
+    }
+    return base;
+  }
+  function baseFields(kind) {
     if (kind === "lamp") return {read: ["cell.energy", "cell.capacity", "self.light"], write: ["self.light"]};
     if (kind === "rover") return {
       read: ["self.energy", "self.capacity", "self.blocked", "self.x", "self.y", "self.z",
@@ -454,7 +462,7 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
         if (declare) {
           if (depth) fail("let 仅支持顶层局部变量");
           take();
-          if (!/^[a-zA-Z_]\w{0,23}$/.test(peek()) || reserved.has(peek()) || locals.has(peek()) || locals.size >= 16)
+          if (!/^[a-zA-Z_]\w{0,23}$/.test(peek()) || reserved.has(peek()) || (peek()==="card" && access.read.includes("card.blank")) || locals.has(peek()) || locals.size >= 16)
             fail("局部变量名称无效或已超出 16 个");
         } else if (!locals.has(word) && !access.write.includes(word)) fail("不可写入 " + word);
         const key = take();
@@ -473,7 +481,7 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
     if (!code.length) fail("缺少语句");
     return code;
   }
-  const compile = (source,kind) => parse(source, fields(kind));
+  const compile = (source,kind,withCard=true) => parse(source, fields(kind,withCard));
   function inspect(source, values) {
     const tree = parse(source,{read:Object.keys(values),write:[]},true);
     return evaluate(tree,{},values);
@@ -513,6 +521,8 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
   }
   const cache = new Map();
   function decode(source,kind) {
+    // Validate before constructing a cache key. An array can stringify like a cached program.
+    if(typeof source!=="string")throw Error("程序源码必须为文本");
     const key = kind + "\n" + source;
     if (!cache.has(key)) {
       if (cache.size >= 64) cache.delete(cache.keys().next().value);
@@ -540,7 +550,8 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
         else if (ins.op === "test") proc.pc = evaluate(ins.exp,proc.locals,input) ? proc.pc+1 : ins.to;
         else if (ins.op === "set") {
           const v = evaluate(ins.exp,proc.locals,input);
-          if (ins.key === "self.light" && typeof v !== "boolean") throw Error("light 需要布尔值");
+          if (["self.light","self.save","self.load"].includes(ins.key) && typeof v !== "boolean")
+            throw Error(ins.key.slice(5)+" 需要布尔值");
           if (ins.key === "self.dx" || ins.key === "self.dz") {
             if (Math.abs(int(v)) > 1) throw Error("单轴位移超出一格");
           }
@@ -555,6 +566,10 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
       }
       if (proc.status !== "budget") {
         out = proc.pending; proc.pending = {};
+        if ((out["self.save"] || out["self.load"]) &&
+            (out["self.save"] && out["self.load"] || Object.hasOwn(out,"self.light") ||
+             out["self.dx"] || out["self.dz"]))
+          throw Error("一次只能写卡、读卡、调灯或移动其中之一");
         if (Math.abs(out["self.dx"] || 0) + Math.abs(out["self.dz"] || 0)>1)
           throw Error("每次提交只能沿单轴移动一格");
       }
@@ -574,9 +589,9 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
   const {VM} = G;
   const W=32, H=16, D=32, DAY=240, MAX_ENTITIES=160;
   const MAT=["air","grass","soil","stone","sand","water","snow","clay"];
-  const KINDS=["lamp","cell","rover","pine","maple","rock","crystal"];
-  const HEIGHT={lamp:3,cell:1,rover:2,pine:5,maple:4,rock:1,crystal:2};
-  const NAMES={lamp:"信标灯",cell:"电池",rover:"漫游体",pine:"云杉",maple:"槭树",rock:"岩石",crystal:"晶簇"};
+  const KINDS=["lamp","cell","rover","pine","maple","rock","crystal","card"];
+  const HEIGHT={lamp:3,cell:1,rover:2,pine:5,maple:4,rock:1,crystal:2,card:1};
+  const NAMES={lamp:"信标灯",cell:"电池",rover:"漫游体",pine:"云杉",maple:"槭树",rock:"岩石",crystal:"晶簇",card:"程序卡"};
   const DEFAULT={
     lamp:[
       "while (cell.energy > 0) {",
@@ -661,6 +676,7 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
     const id=kind+"-"+String(++s.next).padStart(3,"0");
     const a={id,kind,x,y,z};
     if(kind==="cell") Object.assign(a,{energy:100,capacity:100});
+    if(kind==="card")a.program=null;
     if(kind==="lamp") Object.assign(a,{light:false,cell:null});
     if(kind==="rover") Object.assign(a,{energy:320,capacity:320,blocked:false,trail:[],travel:0});
     if(DEFAULT[kind]) a.proc=VM.start(DEFAULT[kind],kind);
@@ -700,7 +716,22 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
     return inside(x,z)&&!at(s,x,z)&&surface(s,x,z)!==5&&
       Math.abs(top(s,x,z)+1-a.y)<=1&&top(s,x,z)+1+HEIGHT[a.kind]<=H;
   }
-  function inputs(s,a) {
+  // A slot is local and unambiguous. Neither a global card index nor another process is a guest input.
+  function adjacentCard(s,a) {
+    let match=null;
+    for(const other of s.entities)if(other.kind==="card"&&dist(a,other)===1){
+      if(match)return null;
+      match=other;
+    }
+    return match;
+  }
+  function inputs(s,a,withCard=true,card=withCard?adjacentCard(s,a):null) {
+    const input=bodyInputs(s,a);
+    if(withCard)Object.assign(input,{"card.blank":!!card&&!card.program,
+      "card.ready":!!card?.program,"self.copyFailed":!!a.copyFailed});
+    return input;
+  }
+  function bodyInputs(s,a) {
     if(a.kind==="lamp") {
       const c=get(s,a.cell);
       return {"cell.energy":c?.energy??0,"cell.capacity":c?.capacity??0,"self.light":a.light};
@@ -711,6 +742,33 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
   }
   function power(s,a){return a.kind==="lamp"?get(s,a.cell):a;}
   function spend(s,b,n){check(b.energy>=n,"能量不足"); b.energy-=n; s.spent+=n;}
+  // A program card is write-once data. Author identity is presentation metadata only.
+  // The receiver elects to install and starts at PC zero under its own port set.
+  function transfer(s,a,b,slot,save) {
+    const refuse=reason=>{
+      a.copyFailed=true;
+      event(s,"refused",a.id,reason);
+    };
+    if(!slot)return refuse("同高度四邻格需要恰好一张程序卡");
+    const {card,program}=slot;
+    if(b.energy<1)return refuse("读写程序卡还需 1 E");
+    if(save){
+      if(card.program)return refuse("程序卡已写入");
+      card.program={source:a.proc.source,author:a.id,kind:a.kind,tick:s.tick};
+      event(s,"save",a.id,"写入 "+card.id,{card:card.id});
+    }else{
+      if(!program)return refuse("本拍开始时程序卡为空");
+      let fresh;
+      try{fresh=VM.start(program.source,a.kind);}
+      catch{return refuse("程序使用了接收者不具备的端口");}
+      a.proc=fresh;
+      if(a.kind==="lamp")a.light=false;
+      if(a.kind==="rover")a.blocked=false;
+      event(s,"load",a.id,"从 "+card.id+" 安装程序，下拍启动",{card:card.id});
+    }
+    a.copyFailed=false;
+    spend(s,b,1);
+  }
   function advance(s) {
     const actors=s.entities.filter(a=>a.proc);
     const plans=[];
@@ -721,14 +779,16 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
       const b=power(s,a);
       if(!b?.energy) {p.status="unpowered"; p.lastCost=0; continue;}
       const draft=structuredClone(p);
-      const out=VM.resume(draft,a.kind,inputs(s,a));
+      const card=adjacentCard(s,a);
+      const out=VM.resume(draft,a.kind,inputs(s,a,true,card));
+      const slot=card?{card,program:card.program}:null;
       const dx=out["self.dx"]||0,dz=out["self.dz"]||0;
-      plans.push({a,b,draft,out,dx,dz,ok:!(dx||dz)||free(s,a,dx,dz)});
+      plans.push({a,b,draft,out,slot,dx,dz,ok:!(dx||dz)||free(s,a,dx,dz)});
     }
     const offset=plans.length?s.tick%plans.length:0;
     s.tick++;
     for(let i=0;i<plans.length;i++) {
-      const {a,b,draft,out,dx,dz,ok}=plans[(i+offset)%plans.length];
+      const {a,b,draft,out,slot,dx,dz,ok}=plans[(i+offset)%plans.length];
       if(!b.energy)continue; // A shared supply was exhausted; no speculative writes survive.
       a.proc=draft;
       spend(s,b,1); // one unit for the slice, including faults and pure loops
@@ -748,6 +808,7 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
           event(s,"move",a.id,"移动至 "+[a.x,a.y,a.z].join(" · "));
         } else event(s,"blocked",a.id,"移动被阻止");
       }
+      if(out["self.save"]||out["self.load"])transfer(s,a,b,slot,!!out["self.save"]);
       if(!b.energy)event(s,"empty",b.id,"可用能量耗尽");
     }
     for(const a of actors) {
@@ -797,6 +858,7 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
         a.proc=VM.start(c.op==="program"?c.source:a.proc.source,a.kind);
         if(a.kind==="lamp")a.light=false;
         if(a.kind==="rover")a.blocked=false;
+        delete a.copyFailed;
         message=c.op==="restart"?"重启进程":"安装并重启程序";break;
     }
     link(s);s.revision++;
@@ -812,12 +874,17 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
       cells.add(key);ids.add(a.id);
       check(inside(a.x,a.z)&&a.y===top(s,a.x,a.z)+1&&surface(s,a.x,a.z)!==5&&a.y+HEIGHT[a.kind]<=H,"无支撑实体");
       if("capacity" in a)check(integer(a.energy,0,a.capacity),"能量越界");
+      if(a.kind==="card"&&a.program){
+        const {author,kind,tick,source}=a.program;
+        check(["rover","lamp"].includes(kind)&&typeof author==="string"&&integer(tick,1,s.tick),"程序卡来源异常");
+        VM.compile(source,kind);
+      }
       if(a.kind==="lamp"&&a.light)check(power(s,a)?.energy>0&&dist(a,power(s,a))===1,"无源发光");
     }
     return true;
   }
   G.World=Object.freeze({W,H,D,DAY,MAX_ENTITIES,MAT,KINDS,NAMES,HEIGHT,DEFAULT,ALT,integer,check,noise,index,
-    inside,top,surface,get,at,init,advance,command,verify,inputs,power});
+    inside,top,surface,get,at,init,advance,command,verify,inputs,power,adjacentCard});
 })(globalThis.Logos);
 
 // Deterministic command journal. Snapshots are rebuilt from the seed and accepted edits.
@@ -1125,6 +1192,14 @@ self.onmessage = ({data})=>{
         cube(0.45,0.28,1.3,0x364654);cube(1.55,0.44,0.28,0xeb9d43);
         cube(1.78,0.94,0.15,0x293949);cube(1.93,0.76,0.77,a.light?0xffef96:0x788698,0,0,0.76,a.light,1.12);
         cube(2.7,1,0.15,0x384554);cube(2.85,0.48,0.12,0xe0a347);
+      } else if(a.kind==="card"){
+        const color=a.program?0x50f3df:0x8297b1;
+        cube(0,0.97,0.21,0x323d56);
+        cube(0.21,0.81,0.16,0x455b70,0,0,0.81);
+        cube(0.37,0.9,0.48,0xcbdbe5,0,0,0.39);
+        cube(0.43,0.72,0.32,0x20334b,0,0.2,0.04);
+        for(let i=-1;i<=1;i++)cube(0.48,0.12,0.22,color,i*0.2,0.23,0.04,!!a.program);
+        cube(0.85,0.87,0.11,color,0,0,0.39,!!a.program);
       } else if(a.kind==="cell"){
         cube(0,0.91,0.81,0x374453);cube(0.81,0.94,0.12,0xc4d1d3);
         cube(0.94,0.49,0.06,a.energy?0x97f99e:0xfe8b73,0,0,0.47,true);
@@ -1170,12 +1245,12 @@ self.onmessage = ({data})=>{
         this.background(s);
         this.zbuf.fill(-1e6);this.ids.fill(0);
         this.terrain(s);
-        s.entities.forEach((a,i)=>{if(!a.proc&&a.kind!=="cell")this.entity(a,i+1,s);});
+        s.entities.forEach((a,i)=>{if(!a.proc&&a.kind!=="cell"&&a.kind!=="card")this.entity(a,i+1,s);});
         this.staticCol=this.col.slice();this.staticZ=this.zbuf.slice();this.staticIds=this.ids.slice();
       } else {
         this.col.set(this.staticCol);this.zbuf.set(this.staticZ);this.ids.set(this.staticIds);
       }
-      s.entities.forEach((a,i)=>{if(a.proc||a.kind==="cell")this.entity(a,i+1,s);});
+      s.entities.forEach((a,i)=>{if(a.proc||a.kind==="cell"||a.kind==="card")this.entity(a,i+1,s);});
       ctx.putImageData(this.img,0,0);
       for(const a of s.entities)if(a.kind==="lamp"&&a.light) {
         const [x,y]=this.project(a.x+0.5,a.y+2.32,a.z+0.5);
@@ -1238,6 +1313,7 @@ self.onmessage = ({data})=>{
   const {World:W,Renderer,Session,VM}=globalThis.Logos;
   const example={"format":"genesis.logos.1","seed":42,"tick":172,"log":[{"tick":40,"command":{"op":"program","id":"lamp-001","source":"let i = 0;\nwhile (cell.energy > 0) {\n  self.light = i % 4 \u003c 2;\n  i = i + 1;\n  yield;\n}\nself.light = false;"}},{"tick":60,"command":{"op":"power","id":"cell-002","energy":80,"capacity":80}},{"tick":80,"command":{"op":"move","id":"cell-002","x":19,"z":16}},{"tick":92,"command":{"op":"move","id":"cell-002","x":18,"z":16}}],"state":"02638778","checksum":"8313be39"};
   const modelCase={"format":"genesis.logos.1","seed":42,"tick":4,"log":[{"tick":0,"command":{"op":"program","id":"lamp-001","source":"while (true) {\n  self.light = cell.energy > 120;\n  yield;\n}"}}],"state":"19684fa4","checksum":"fcdb022b"};
+  const transfer={"format":"genesis.logos.1","seed":42,"tick":6,"log":[{"tick":0,"command":{"op":"add","kind":"card","x":15,"z":19}},{"tick":0,"command":{"op":"add","kind":"rover","x":16,"z":19}},{"tick":0,"command":{"op":"power","id":"rover-058","energy":9,"capacity":12}},{"tick":0,"command":{"op":"program","id":"rover-003","source":"let i = 0;\nwhile (true) {\n  i = i + 1;\n  if (card.blank) {\n    self.save = true;\n  } else {\n    if (i \u003c= 2 && sense.south) {\n      self.dz = 1;\n    }\n  }\n  yield;\n}"}},{"tick":0,"command":{"op":"program","id":"rover-058","source":"while (true) {\n  if (card.ready) {\n    self.load = true;\n  }\n  yield;\n}"}}],"state":"afbf11cc","checksum":"1232d4b0"};
   const el=id=>document.getElementById(id);
   const all=selector=>Array.from(document.querySelectorAll(selector));
   const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1262,6 +1338,7 @@ self.onmessage = ({data})=>{
     trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
     lamp:"M9 17h6m-5 4h4M9 14c0-2-3-3-3-6a6 6 0 0 1 12 0c0 3-3 4-3 6Z",
     cell:"M8 5V3h8v2M6 5h12v16H6zM13 8l-3 5h4l-3 5",
+    card:"M4 4h12l4 4v12H4ZM8 4v5h8V4M8 20v-7h8v7",
     rover:"M5 7h14v11H5zM12 3v4m-3 4v2m6-2v2M2 10v6m20-6v6M8 18v3m8-3v3",
     pine:"M12 2 5 11h3l-5 7h18l-5-7h3ZM12 18v4",
     maple:"M12 22V11m-4 1 4 4 4-4M7 17a5 5 0 0 1-1-10 6 6 0 0 1 12 0 5 5 0 0 1-1 10Z",
@@ -1274,11 +1351,11 @@ self.onmessage = ({data})=>{
       (["play","pause"].includes(k)?"currentColor":"none")+'" aria-hidden="true"><path d="'+(paths[k]||paths.cube)+'"/></svg>';
   }
   all("[data-icon]").forEach(b=>b.insertAdjacentHTML("afterbegin",icon(b.dataset.icon)));
-  const colors={lamp:"#ffca75",cell:"#98df9f",rover:"#8ad6ff",crystal:"#b4a4f8",pine:"#69b69e",maple:"#f59964",rock:"#9aa9b5"};
+  const colors={card:"#5ce0cf",lamp:"#ffca75",cell:"#98df9f",rover:"#8ad6ff",crystal:"#b4a4f8",pine:"#69b69e",maple:"#f59964",rock:"#9aa9b5"};
   const symbol=k=>'<span style="color:'+(colors[k]||"#9db2c3")+'">'+icon(k)+'</span>';
   const stages={ready:"就绪",unpowered:"断电",yield:"已让出",budget:"时间片用尽",fault:"异常",done:"已结束"};
   const mats=["空气","草地","泥土","岩层","砂砾","水","积雪","红土"];
-  const status=a=>a.proc?stages[a.proc.status]:a.kind==="cell"?(a.energy?"可供电":"空"):"静态";
+  const status=a=>a.proc?stages[a.proc.status]:a.kind==="cell"?(a.energy?"可供电":"空"):a.kind==="card"?(a.program?"已写入":"空白"):"静态";
   const canvas=el("canvas"),r=new Renderer(canvas);
   let view,s,selected="lamp-001",hover=null,mode="select",kind="pine",material=1;
   let pane="events",tab="state",running=false,busy=false,follow=false,pendingSeek=null;
@@ -1393,7 +1470,7 @@ self.onmessage = ({data})=>{
     pause();if(view)void ask({type:"seek",tick:Math.min(view.tip,Math.max(0,t))});
   }
   function select(v,open=true){
-    selected=v;tab="state";follow=false;
+    selected=v;tab="state";follow=false;el("details").scrollTop=0;
     if(open&&v&&innerWidth<=820&&!document.body.classList.contains("focus"))panel("inspector");
     paintTree();inspect();watch();draw();
   }
@@ -1414,7 +1491,7 @@ self.onmessage = ({data})=>{
       const old=new Set(all("#objects details[open]").map(n=>n.dataset.key));
       const first=!el("objects").childElementCount;
       let body="";
-      for(const [k,label,kinds] of [["live","运行装置",["lamp","cell","rover"]],["flora","植被",["pine","maple"]],["rock","岩矿",["rock","crystal"]]]){
+      for(const [k,label,kinds] of [["live","运行装置",["lamp","cell","rover","card"]],["flora","植被",["pine","maple"]],["rock","岩矿",["rock","crystal"]]]){
         const group=s.entities.filter(a=>kinds.includes(a.kind)&&(!q||(W.NAMES[a.kind]+a.id).includes(q)));
         if(!group.length)continue;
         body+='<details data-key="'+k+'" '+(q||old.has(k)||first&&k!=="rock"||group.some(a=>a.id===selected)?"open":"")+'><summary>'+label+'<span>'+group.length+'</span></summary>';
@@ -1426,7 +1503,7 @@ self.onmessage = ({data})=>{
     for(const a of s.entities){
       const dot=el("led-"+a.id);
       if(dot){
-        dot.className="led "+(a.proc?.error?"fault":a.light||a.energy?"on":"");
+        dot.className="led "+(a.proc?.error?"fault":a.light||a.energy||a.program?"on":"");
         dot.title=status(a);
       }
     }
@@ -1452,6 +1529,17 @@ self.onmessage = ({data})=>{
       body+=row("光源",a.light?"点亮":"熄灭",a.light?"good":"")+row("相邻电池",b?jump(b.id):"未连接");
       if(b)body+=meter(b)+button("power","调整供电");
       else body+='<p class="note">在信标灯相邻、同高度的一格放置电池。</p>';
+    } else if(a.kind==="card") {
+      const p=a.program;
+      body+=row("存储",p?"已写入":"空白",p?"good":"");
+      if(p)body+=row("写入时刻","T"+p.tick)+row("写入者",W.get(s,p.author)?jump(p.author):p.author+"（已移除）")+
+        section("卡内源码")+codeView(p);
+      else body+='<p class="note">相邻程序可用 self.save = true; 写入自身源码。写入后不能覆盖。</p>';
+      body+=section("相邻进程");
+      const nearby=s.entities.filter(e=>e.proc&&W.adjacentCard(s,e)===a);
+      for(const e of nearby)body+=row(W.NAMES[e.kind],jump(e.id));
+      if(!nearby.length)body+='<p class="note">没有唯一连接到本卡的进程。</p>';
+      body+='<p class="note">接收者须自行执行 self.load = true; 才会安装。只传源码，读写成功各额外消耗 1 E。</p>';
     } else if(a.capacity) {
       body+=meter(a)+button("power","调整能量");
       if(a.kind==="cell"){
@@ -1460,6 +1548,11 @@ self.onmessage = ({data})=>{
         for(const l of lamps)body+=row("供电对象",jump(l.id));
       } else body+=row("累计步数",a.travel)+row("上次移动",a.blocked?"受阻":a.travel?"成功":"待命");
     } else body+=row("类型",a.kind)+row("高度",W.HEIGHT[a.kind]+" 格")+row("占用","1 列");
+    if(a.proc){
+      const card=W.adjacentCard(s,a);
+      if(card)body+=row(card.program?"已写程序卡":"空白程序卡",jump(card.id));
+      if(a.copyFailed)body+=row("最近读写","失败，详见事件","error");
+    }
     if(a.proc)body+=section("LOGOS / 0")+row("进程",status(a),a.proc.error?"error":"good")+codeView(a.proc)+button("editor","编辑程序","code");
     return body;
   }
@@ -1483,8 +1576,8 @@ self.onmessage = ({data})=>{
     return '<div class="lineitem">'+ticks(t)+name(id)+'<em class="'+(warn?"warn":"")+'">'+esc(kind)+'</em><span class="body">'+esc(message)+'</span></div>';
   }
   function events(id=null){
-    return s.events.slice().reverse().filter(e=>!id||id===e.id).map(e=>
-      line(e.tick,e.id,e.kind,e.message,["edit","empty","fault","blocked"].includes(e.kind))).join("")||'<p class="note">最近 90 条事件中没有匹配记录。</p>';
+    return s.events.slice().reverse().filter(e=>!id||id===e.id||id===e.card).map(e=>
+      line(e.tick,e.id,e.kind,e.message,["edit","empty","fault","blocked","refused"].includes(e.kind))).join("")||'<p class="note">最近 90 条事件中没有匹配记录。</p>';
   }
   function inspect(){
     const a=current(),geo=typeof selected==="object"&&selected?{...selected,y:W.top(s,selected.x,selected.z)}:null;
@@ -1590,8 +1683,10 @@ self.onmessage = ({data})=>{
     show("LOGOS / 0 · "+a.id,
       '<p class="note">JS 生成器函数体子集 · 每拍最多 48 条指令。yield; 提交并让出，进程断电后等待恢复。安装将重置局部变量。</p>'+
       '<button type="button" id="example">默认程序</button><button type="button" id="alt">'+(a.kind==="lamp"?"双拍闪烁":"沿 Z 轴巡航")+'</button>'+
+      '<button type="button" id="saveCard">写入自身程序</button><button type="button" id="loadCard">等待并读卡</button>'+
       '<textarea id="source" spellcheck="false" maxlength="2048" rows="11" aria-label="LOGOS 程序"></textarea>'+
       '<p class="note">可读　<code>'+esc(fields.read.join(", "))+'</code><br>可写　<code>'+esc(fields.write.join(", "))+'</code></p>'+
+      '<p class="note">同高四邻格只有一张程序卡时可读写。写卡保存当前源码，读卡在下一拍从头执行。成功额外耗 1 E，不能同拍调灯或移动。</p>'+
       '<p class="note">可用顶层 let、整数、布尔、if / else、while、赋值、yield 和 return。语句带分号。'+
       (a.kind==="rover"?"X 向东、Z 向南，单拍仅沿一轴移动 ±1。sense 表示相邻格是否可达。":"电池同高度相邻才供电，亮灯需持续运行。")+'</p>',
       "安装并重启",()=>{
@@ -1601,10 +1696,17 @@ self.onmessage = ({data})=>{
     el("source").value=a.proc.source;
     on("example",()=>{el("source").value=W.DEFAULT[a.kind];});
     on("alt",()=>{el("source").value=W.ALT[a.kind];});
+    on("saveCard",()=>{
+      el("source").value="if (card.blank) {\n  self.save = true;\n  yield;\n}\n"+a.proc.source;
+    });
+    on("loadCard",()=>{
+      el("source").value="while (true) {\n  if (card.ready) {\n    self.load = true;\n  }\n  yield;\n}";
+    });
   }
   function help(){
     show("Genesis · 世界操作",'<h3>从一盏灯开始</h3><p>首屏在 T4 暂停。选中信标灯，展开进程后单步观察局部变量和电池。默认 T100 断电。把时间轴拖回 T40，分叉并修改电量或程序，比较两条轨迹。</p>'+
       '<h3>观察与编辑</h3><p>拖动旋转，右键或 Shift 拖动平移，滚轮缩放，双指缩放平移。点击对象选中，双击聚焦。放置、移动与地形工具均在暂停状态下工作。单列只允许一件实体，树冠是外观。</p>'+
+      '<h3>程序传递</h3><p>点左上角 + 选择“实验 · 程序传递”。T1 写卡，T2 读卡，T3 接收者从第一行执行。可在 T1 分叉后移走或删除卡片，再向前单步比较结果。</p>'+
       '<h3>时间与存档</h3><p>空格运行 / 暂停，← → 单步，F 聚焦，G 网格，H 复位，V 专注，Esc 选择。历史模式播放到最新时刻即停止，可在历史点分叉。导出保存当前分支的整条轨迹。离线页面刷新后重置，请先导出。</p>'+
       '<h3>LOGOS 控制台</h3><p>选择一个对象并打开下方 LOGOS 标签。点选字段或输入只读表达式，例如 cell.energy &gt; 10。按 Enter 开始跟踪。研究者字段不暴露给客体程序。</p><h3>实验范围</h3><p>这是 LOGOS/0 真实离散运行实例。漫游体是程序驱动的测试体，未连接模型。日夜只影响光照。每分支最多 12,000 tick、256 次干预，每会话 8 个分支。</p>',"知道了",null);
   }
@@ -1715,10 +1817,20 @@ self.onmessage = ({data})=>{
   all("[data-pane]").forEach(b=>b.onclick=()=>{pane=b.dataset.pane;document.body.classList.remove("collapsed");paintLog();});
   all("[data-mode]").forEach(b=>b.onclick=()=>setMode(mode===b.dataset.mode?"select":b.dataset.mode));
   on("collapse",()=>{document.body.classList.toggle("collapsed");draw();});
-  on("fresh",()=>{show("生成新世界",'<label>启动方式<select id="preset"><option value="new">新种子 · 空白历史</option><option value="pulse">实验 · 断电与恢复（T39 到 T172）</option><option value="model">模型错例 · 常亮失败（T4）</option></select></label><label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
+  on("fresh",()=>{show("生成新世界",'<label>启动方式<select id="preset"><option value="new">新种子 · 空白历史</option><option value="transfer">实验 · 程序传递（T0 到 T6）</option><option value="pulse">实验 · 断电与恢复（T39 到 T172）</option><option value="model">模型错例 · 常亮失败（T4）</option></select></label><label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
     '<p>新种子从 T0 开始。当前会话的全部分支会被替换，重要分支请先逐个导出。</p>',"生成世界",
     async ()=>{
       setMode("select");
+      if(el("preset").value==="transfer"){
+        if(!await ask({type:"load",file:transfer}))return false;
+        if(!await ask({type:"seek",tick:0}))return false;
+        const card=s.entities.find(a=>a.kind==="card");
+        const reader=s.entities.find(a=>a.kind==="rover"&&a.id!=="rover-003");
+        select(reader.id,false);r.focus(card);r.yaw=0.19;r.pitch=0.83;r.zoom=3.7;draw();
+        document.body.classList.remove("collapsed");
+        toast("逐拍观察 T1 写卡、T2 读卡、T3 接收者起步");
+        return true;
+      }
       if(el("preset").value==="model"){
         const loaded=await ask({type:"load",file:modelCase});
         if(loaded){

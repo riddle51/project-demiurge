@@ -1,0 +1,52 @@
+{
+  "format": "genesis.logos.1",
+  "seed": 42,
+  "tick": 6,
+  "log": [
+    {
+      "tick": 0,
+      "command": {
+        "op": "add",
+        "kind": "card",
+        "x": 15,
+        "z": 19
+      }
+    },
+    {
+      "tick": 0,
+      "command": {
+        "op": "add",
+        "kind": "rover",
+        "x": 16,
+        "z": 19
+      }
+    },
+    {
+      "tick": 0,
+      "command": {
+        "op": "power",
+        "id": "rover-058",
+        "energy": 9,
+        "capacity": 12
+      }
+    },
+    {
+      "tick": 0,
+      "command": {
+        "op": "program",
+        "id": "rover-003",
+        "source": "let i = 0;\nwhile (true) {\n  i = i + 1;\n  if (card.blank) {\n    self.save = true;\n  } else {\n    if (i <= 2 && sense.south) {\n      self.dz = 1;\n    }\n  }\n  yield;\n}"
+      }
+    },
+    {
+      "tick": 0,
+      "command": {
+        "op": "program",
+        "id": "rover-058",
+        "source": "while (true) {\n  if (card.ready) {\n    self.load = true;\n  }\n  yield;\n}"
+      }
+    }
+  ],
+  "state": "afbf11cc",
+  "checksum": "1232d4b0"
+}

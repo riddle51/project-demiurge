@@ -4,9 +4,9 @@
   const {VM} = G;
   const W=32, H=16, D=32, DAY=240, MAX_ENTITIES=160;
   const MAT=["air","grass","soil","stone","sand","water","snow","clay"];
-  const KINDS=["lamp","cell","rover","pine","maple","rock","crystal"];
-  const HEIGHT={lamp:3,cell:1,rover:2,pine:5,maple:4,rock:1,crystal:2};
-  const NAMES={lamp:"信标灯",cell:"电池",rover:"漫游体",pine:"云杉",maple:"槭树",rock:"岩石",crystal:"晶簇"};
+  const KINDS=["lamp","cell","rover","pine","maple","rock","crystal","card"];
+  const HEIGHT={lamp:3,cell:1,rover:2,pine:5,maple:4,rock:1,crystal:2,card:1};
+  const NAMES={lamp:"信标灯",cell:"电池",rover:"漫游体",pine:"云杉",maple:"槭树",rock:"岩石",crystal:"晶簇",card:"程序卡"};
   const DEFAULT={
     lamp:[
       "while (cell.energy > 0) {",
@@ -91,6 +91,7 @@
     const id=kind+"-"+String(++s.next).padStart(3,"0");
     const a={id,kind,x,y,z};
     if(kind==="cell") Object.assign(a,{energy:100,capacity:100});
+    if(kind==="card")a.program=null;
     if(kind==="lamp") Object.assign(a,{light:false,cell:null});
     if(kind==="rover") Object.assign(a,{energy:320,capacity:320,blocked:false,trail:[],travel:0});
     if(DEFAULT[kind]) a.proc=VM.start(DEFAULT[kind],kind);
@@ -130,7 +131,22 @@
     return inside(x,z)&&!at(s,x,z)&&surface(s,x,z)!==5&&
       Math.abs(top(s,x,z)+1-a.y)<=1&&top(s,x,z)+1+HEIGHT[a.kind]<=H;
   }
-  function inputs(s,a) {
+  // A slot is local and unambiguous. Neither a global card index nor another process is a guest input.
+  function adjacentCard(s,a) {
+    let match=null;
+    for(const other of s.entities)if(other.kind==="card"&&dist(a,other)===1){
+      if(match)return null;
+      match=other;
+    }
+    return match;
+  }
+  function inputs(s,a,withCard=true,card=withCard?adjacentCard(s,a):null) {
+    const input=bodyInputs(s,a);
+    if(withCard)Object.assign(input,{"card.blank":!!card&&!card.program,
+      "card.ready":!!card?.program,"self.copyFailed":!!a.copyFailed});
+    return input;
+  }
+  function bodyInputs(s,a) {
     if(a.kind==="lamp") {
       const c=get(s,a.cell);
       return {"cell.energy":c?.energy??0,"cell.capacity":c?.capacity??0,"self.light":a.light};
@@ -141,6 +157,33 @@
   }
   function power(s,a){return a.kind==="lamp"?get(s,a.cell):a;}
   function spend(s,b,n){check(b.energy>=n,"能量不足"); b.energy-=n; s.spent+=n;}
+  // A program card is write-once data. Author identity is presentation metadata only.
+  // The receiver elects to install and starts at PC zero under its own port set.
+  function transfer(s,a,b,slot,save) {
+    const refuse=reason=>{
+      a.copyFailed=true;
+      event(s,"refused",a.id,reason);
+    };
+    if(!slot)return refuse("同高度四邻格需要恰好一张程序卡");
+    const {card,program}=slot;
+    if(b.energy<1)return refuse("读写程序卡还需 1 E");
+    if(save){
+      if(card.program)return refuse("程序卡已写入");
+      card.program={source:a.proc.source,author:a.id,kind:a.kind,tick:s.tick};
+      event(s,"save",a.id,"写入 "+card.id,{card:card.id});
+    }else{
+      if(!program)return refuse("本拍开始时程序卡为空");
+      let fresh;
+      try{fresh=VM.start(program.source,a.kind);}
+      catch{return refuse("程序使用了接收者不具备的端口");}
+      a.proc=fresh;
+      if(a.kind==="lamp")a.light=false;
+      if(a.kind==="rover")a.blocked=false;
+      event(s,"load",a.id,"从 "+card.id+" 安装程序，下拍启动",{card:card.id});
+    }
+    a.copyFailed=false;
+    spend(s,b,1);
+  }
   function advance(s) {
     const actors=s.entities.filter(a=>a.proc);
     const plans=[];
@@ -151,14 +194,16 @@
       const b=power(s,a);
       if(!b?.energy) {p.status="unpowered"; p.lastCost=0; continue;}
       const draft=structuredClone(p);
-      const out=VM.resume(draft,a.kind,inputs(s,a));
+      const card=adjacentCard(s,a);
+      const out=VM.resume(draft,a.kind,inputs(s,a,true,card));
+      const slot=card?{card,program:card.program}:null;
       const dx=out["self.dx"]||0,dz=out["self.dz"]||0;
-      plans.push({a,b,draft,out,dx,dz,ok:!(dx||dz)||free(s,a,dx,dz)});
+      plans.push({a,b,draft,out,slot,dx,dz,ok:!(dx||dz)||free(s,a,dx,dz)});
     }
     const offset=plans.length?s.tick%plans.length:0;
     s.tick++;
     for(let i=0;i<plans.length;i++) {
-      const {a,b,draft,out,dx,dz,ok}=plans[(i+offset)%plans.length];
+      const {a,b,draft,out,slot,dx,dz,ok}=plans[(i+offset)%plans.length];
       if(!b.energy)continue; // A shared supply was exhausted; no speculative writes survive.
       a.proc=draft;
       spend(s,b,1); // one unit for the slice, including faults and pure loops
@@ -178,6 +223,7 @@
           event(s,"move",a.id,"移动至 "+[a.x,a.y,a.z].join(" · "));
         } else event(s,"blocked",a.id,"移动被阻止");
       }
+      if(out["self.save"]||out["self.load"])transfer(s,a,b,slot,!!out["self.save"]);
       if(!b.energy)event(s,"empty",b.id,"可用能量耗尽");
     }
     for(const a of actors) {
@@ -227,6 +273,7 @@
         a.proc=VM.start(c.op==="program"?c.source:a.proc.source,a.kind);
         if(a.kind==="lamp")a.light=false;
         if(a.kind==="rover")a.blocked=false;
+        delete a.copyFailed;
         message=c.op==="restart"?"重启进程":"安装并重启程序";break;
     }
     link(s);s.revision++;
@@ -242,10 +289,15 @@
       cells.add(key);ids.add(a.id);
       check(inside(a.x,a.z)&&a.y===top(s,a.x,a.z)+1&&surface(s,a.x,a.z)!==5&&a.y+HEIGHT[a.kind]<=H,"无支撑实体");
       if("capacity" in a)check(integer(a.energy,0,a.capacity),"能量越界");
+      if(a.kind==="card"&&a.program){
+        const {author,kind,tick,source}=a.program;
+        check(["rover","lamp"].includes(kind)&&typeof author==="string"&&integer(tick,1,s.tick),"程序卡来源异常");
+        VM.compile(source,kind);
+      }
       if(a.kind==="lamp"&&a.light)check(power(s,a)?.energy>0&&dist(a,power(s,a))===1,"无源发光");
     }
     return true;
   }
   G.World=Object.freeze({W,H,D,DAY,MAX_ENTITIES,MAT,KINDS,NAMES,HEIGHT,DEFAULT,ALT,integer,check,noise,index,
-    inside,top,surface,get,at,init,advance,command,verify,inputs,power});
+    inside,top,surface,get,at,init,advance,command,verify,inputs,power,adjacentCard});
 })(globalThis.Logos);

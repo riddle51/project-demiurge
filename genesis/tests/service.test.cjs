@@ -32,7 +32,9 @@ test("offline worker, loopback service and replay agree over the same commands",
     let revision=0;
     for(const m of [{type:"view"},{type:"step",count:120},{type:"seek",tick:33},{type:"fork"},
       {type:"edit",command:{op:"program",id:"lamp-001",source:"while(true){self.light=false;yield;}"}},
-      {type:"step"},{type:"verify"},{type:"save"}]){
+      {type:"step"},{type:"verify"},{type:"save"},
+      {type:"load",file:require("../examples/transfer.json")},{type:"seek",tick:1},{type:"fork"},
+      {type:"edit",command:{op:"remove",id:"rover-003"}},{type:"step",count:3},{type:"verify"},{type:"save"}]){
       const response=once(worker,"message");worker.postMessage(m);
       const [res]=await response;assert.equal(res.ok,true);
       const other=JSON.parse(handle(JSON.stringify({revision,m})));

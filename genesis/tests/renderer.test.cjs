@@ -42,3 +42,22 @@ test("moving and removing an entity invalidates pick data and reveals the voxel 
   s.edit({op:"remove",id});v.draw(s.cursor,null);
   assert.deepEqual(v.pick(u,t),{x:15,z:17});
 });
+
+test("a card is selectable and changes appearance without a camera or terrain cache invalidation",()=>{
+  const s=new Session(),v=viewport();
+  s.handle({type:"load",file:require("../examples/transfer.json")});
+  s.handle({type:"seek",tick:0});
+  const card=W.get(s.cursor,"card-057");
+  v.focus(card);v.yaw=0.19;v.pitch=0.83;v.zoom=3.7;
+  v.draw(s.cursor,null);
+  const [x,y]=v.project(card.x+0.5,card.y+0.88,card.z+0.5);
+  assert.equal(v.pick(x,y),card.id);
+  const key=v.key;
+  const pixels=()=>v.col.filter((_,i)=>v.ids[i]===s.cursor.entities.findIndex(e=>e.id===card.id)+1);
+  const before=pixels();
+  assert.ok(before.length>30);
+  s.step();v.draw(s.cursor,null);
+  assert.equal(v.key,key);
+  assert.equal(v.pick(x,y),card.id);
+  assert.notDeepEqual(before,pixels());
+});

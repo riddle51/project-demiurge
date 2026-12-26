@@ -90,6 +90,39 @@ async function verify(browser,url,local){
   await click("play");
   await click("fresh");await page.selectOption("#preset","model");await click("confirm");await waitTick(4);
   assert.equal(await text("answer"),"= false");
+  await click("fresh");await page.selectOption("#preset","transfer");await click("confirm");await waitTick(0);
+  await page.waitForSelector("#modal",{state:"hidden"});
+  assert.match(await text("identity"),/rover-058/);
+  assert.match(await text("details"),/9 \/ 12/);
+  assert.match(await text("details"),/self.load/);
+  await click("step");await waitTick(1);
+  await page.locator('#objects [data-jump="card-057"]').click();
+  assert.match(await text("details"),/已写入/);
+  assert.match(await text("details"),/rover-003/);
+  assert.match(await text("details"),/self.save/);
+  await page.locator('#objects [data-jump="rover-058"]').click();
+  await click("step");await waitTick(2);
+  assert.match(await text("details"),/6 \/ 12/);
+  assert.match(await text("details"),/self.save/);
+  assert.doesNotMatch(await text("details"),/self.load/);
+  if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,(local?"file":"service")+"-transfer.png")});
+  await click("step");await waitTick(3);
+  await click("step");await waitTick(4);
+  assert.match(await text("details"),/累计步数\s*2/);
+  await click("tip");await waitTick(6);await click("verify");
+  await page.waitForFunction(()=>document.querySelector("#toast").innerText.includes("afbf11cc"));
+  await click("origin");await waitTick(0);await click("step");await waitTick(1);
+  await click("fork");await page.waitForFunction(()=>document.querySelector("#branches").value==="2");
+  await page.locator('#objects [data-jump="card-057"]').click();
+  await click("delete");await click("confirm");
+  await page.waitForSelector("#modal",{state:"hidden"});
+  await page.locator('#objects [data-jump="rover-058"]').click();
+  for(const tick of [2,3,4]){await click("step");await waitTick(tick);}
+  assert.match(await text("details"),/累计步数\s*0/);
+  assert.match(await text("details"),/self.load/);
+  await click("editor");await click("saveCard");
+  assert.match(await page.inputValue("#source"),/self.save/);
+  await click("loadCard");assert.match(await page.inputValue("#source"),/self.load/);await click("cancel");
   await click("fresh");await page.selectOption("#preset","pulse");await click("confirm");await waitTick(39);
   await click("tip");await waitTick(172);await click("verify");
   await page.waitForFunction(()=>document.querySelector("#toast").innerText.includes("02638778"));
@@ -109,7 +142,7 @@ async function verify(browser,url,local){
   await page.waitForSelector("#inspector",{state:"visible"});
   assert.match(await text("identity"),/rover-003/);
   assert.deepEqual(errors,[]);
-  console.log((local?"file":"service")+": selection, place/move/remove, VM, E/C, fork, import/export, play, orbit and responsive layout passed");
+  console.log((local?"file":"service")+": selection, place/move/remove, VM, E/C, fork, import/export, card transfer and counterfactual, play, orbit and responsive layout passed");
   await page.close();
 }
 async function main(){
