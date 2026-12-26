@@ -90,6 +90,14 @@ async function verify(browser,url,local){
   await click("play");
   await click("fresh");await page.selectOption("#preset","model");await click("confirm");await waitTick(4);
   assert.equal(await text("answer"),"= false");
+  // Replay the historical source only under the extended syntax. G1 did not produce a world.
+  const counter=require("../examples/g1-syntax.json");
+  await page.setInputFiles("#file",{name:"g1-syntax.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(counter))});
+  await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});
+  await page.locator('#objects [data-jump="rover-003"]').click();
+  assert.match(await text("details"),/314 \/ 320/);
+  assert.ok((await text("details")).includes("tick++;"));
+  await click("verify");await page.waitForFunction(()=>document.querySelector("#toast").innerText.includes("23f59a0a"));
   // Handwritten reference, never a model receipt. Exercise the same import path as flash.py.
   const trial=require("../experiments/settle.cjs").assess({id:"rover-003",format:"generator",
     source:"function* main(){if(sense.east){self.dx=1;}yield;if(sense.east){self.dx=1;}yield;return;}"});

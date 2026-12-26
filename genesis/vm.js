@@ -38,13 +38,13 @@
       if (!m) throw Error("L" + line + " 无法识别字符 " + source[pos]);
       pos = rx.lastIndex;
       if (m[0] === "\n") line++;
-      else if (!/^\s|^\/\//.test(m[0])) tokens.push({word:m[0], line});
+      else if (!/^\s|^\/\//.test(m[0])) tokens.push({word:m[0], line, end:pos});
     }
     if (tokens.length > 384 || line > 100) throw Error("程序过长（384 tokens / 100 行）");
     tokens.push({word:"<eof>", line});
     return tokens;
   }
-  function parse(source, access, expressionOnly=false) {
+  function parse(source, access, expressionOnly=false, postfix=false) {
     const tokens = tokenize(source), locals = new Set(), code = [];
     let p = 0;
     const peek = () => tokens[p].word;
@@ -109,6 +109,14 @@
             fail("局部变量名称无效或已超出 16 个");
         } else if (!locals.has(word) && !access.write.includes(word)) fail("不可写入 " + word);
         const key = take();
+        // Statement-only postfix increment. Keep the ordinary set opcode and its fuel charge.
+        if(postfix && !declare && locals.has(key) && peek()==="+" &&
+           tokens[p].line===line && tokens[p+1].word==="+" &&
+           tokens[p+1].end===tokens[p].end+1){
+          take("+");take("+");take(";");
+          code.push({op:"set",key,exp:["+",["get",key],["lit",1]],line});
+          return;
+        }
         take("=");
         code.push({op:"set", key, exp:expression(), line});
         if (declare) locals.add(key);
@@ -124,7 +132,7 @@
     if (!code.length) fail("缺少语句");
     return code;
   }
-  const compile = (source,kind,withCard=true) => parse(source, fields(kind,withCard));
+  const compile = (source,kind,withCard=true,postfix=withCard) => parse(source, fields(kind,withCard),false,postfix);
   function inspect(source, values) {
     const tree = parse(source,{read:Object.keys(values),write:[]},true);
     return evaluate(tree,{},values);

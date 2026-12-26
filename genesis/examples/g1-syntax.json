@@ -1,0 +1,17 @@
+{
+  "format": "genesis.logos.1",
+  "seed": 42,
+  "tick": 4,
+  "log": [
+    {
+      "tick": 0,
+      "command": {
+        "op": "program",
+        "id": "rover-003",
+        "source": "\n  let tick = 0;\n  while (true) {\n    if (tick < 2) {\n      if (sense.east) {\n        self.dx = 1;\n      } else {\n        self.dx = 0;\n      }\n    } else {\n      self.dx = 0;\n    }\n    yield;\n    tick++;\n  }\n"
+      }
+    }
+  ],
+  "state": "23f59a0a",
+  "checksum": "43903161"
+}

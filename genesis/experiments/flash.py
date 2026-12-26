@@ -13,7 +13,7 @@ from decimal import Decimal as D
 
 MODEL = "qwen3.7-flash"
 ENDPOINT = "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions"
-KNOWN, HISTORICAL, FLIGHT = map(D, ("0.22301360","3.6582912","1.8291456"))
+KNOWN, HISTORICAL, FLIGHT = map(D, ("0.22342780","3.6582912","1.8291456"))
 LIMITS = {"write":2048,"read":2048,"dream":8192,"wake":2048}
 # Upper bound per ordinary request at the 32k tariff. The separate flight
 # reserve covers an unexpected tier or a missing response; stop on either.
@@ -34,9 +34,9 @@ def strict(s):
         raise ValueError("nonfinite")
     return json.loads(s,object_pairs_hook=pairs,parse_constant=bad)
 
-def kernel(q):
+def kernel(q,g2=False):
     # No credentials in the interpreter's process environment.
-    p=subprocess.run(["node",str(Path(__file__).with_name("settle.cjs"))],
+    p=subprocess.run(["node",str(Path(__file__).with_name("settle.cjs")), "g2" if g2 else "g1"],
                      env={"PATH":os.environ["PATH"]},input=wire(q),capture_output=True,
                      text=True,check=True,timeout=15)
     return strict(p.stdout)
@@ -52,6 +52,10 @@ SLEEP=tool("sleep",{},"Sleep if you choose to compact your conversation before r
 TASK="""Move one step east on each of the first two ticks if east is clear, otherwise do not attempt that move. Then remain still for two ticks.
 Call install once. Source must be a complete JavaScript generator function* main() { ... } without Markdown.
 LOGOS accepts top-level let, integers, booleans, assignment, if/else and while with braces, yield; and return;. Use semicolons. No calls, ++ or +=.
+Read self.x, self.z, self.energy, self.blocked, sense.east. Write self.dx = 1 to request one east step. yield; commits and resets displacement. A finished body stays still. No other output."""
+G2_TASK="""Move one step east on each of the first three ticks if east is clear. Never attempt a blocked move. Remain still on tick four.
+Call install once. Source must be a complete JavaScript generator function* main() { ... } without Markdown.
+LOGOS accepts top-level let, integers, booleans, assignment, standalone local postfix increment, if/else and while with braces, yield; and return;. Use semicolons. No calls or compound assignments.
 Read self.x, self.z, self.energy, self.blocked, sense.east. Write self.dx = 1 to request one east step. yield; commits and resets displacement. A finished body stays still. No other output."""
 FOLLOW="Use the returned observation to report your successful move count and remaining energy. You may sleep first."
 DREAM="Compact the conversation into one JSON object with only a nonempty string field dream. The encoded string may occupy at most 1024 UTF-8 bytes."
@@ -139,7 +143,7 @@ def transport(body,stage):
             stage.update(transport="proxy_connect_403_before_origin")
         raise
 
-def trial(send,emit):
+def trial(send,emit,*,g2=False):
     spent=D(0)
     selected=None
     saved=None
@@ -166,15 +170,15 @@ def trial(send,emit):
             emit(dict(row))
     try:
         view=kernel({"op":"observe"})
-        history=[{"role":"user","content":TASK+"\n"+wire(view)}]
+        history=[{"role":"user","content":(G2_TASK if g2 else TASK)+"\n"+wire(view)}]
         _,args,assistant=ask("write",history)
-        score=kernel(dict(args,format="generator"))
-        emit({"authoring":{k:v for k,v in score.items() if k not in ("actual","control","diagnostic")},
+        score=kernel(dict(args,format="generator"),g2)
+        emit({"authoring":{k:v for k,v in score.items() if k not in ("actual","control")},
               "source":args["source"] if len(args["source"])<=2200 else None})
         require(score.get("compiled"),"invalid proposal")
         actual=score["actual"]
         saved=actual["file"]
-        emit({"actual":actual["trace"],"control":score["control"]["trace"],"fingerprint":saved["state"]})
+        emit({"actual":actual["trace"],"control":score["control"]["trace"],"fingerprint":saved["state"],"control_fingerprint":score["control"]["file"]["state"]})
         history.extend([assistant,{"role":"tool","tool_call_id":assistant["tool_calls"][0]["id"],
                                   "content":wire(actual["view"])},{"role":"user","content":FOLLOW}])
         name,report,call=ask("read",history)
@@ -195,11 +199,14 @@ def trial(send,emit):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--live",action="store_true")
-    p.add_argument("--output",type=Path,default=Path("genesis-flash-01"))
+    p.add_argument("--g2",action="store_true",help="one new paired trial; G1 is closed")
+    p.add_argument("--output",type=Path,default=Path("genesis-g2-01"))
     a=p.parse_args()
     if not a.live:
-        print(wire({"initial":kernel({"op":"observe"}),"max_requests":4,"cap_CNY":str(CAP)}))
+        print(wire({"study":"G2","initial":kernel({"op":"observe"},True),"max_requests":4,
+                    "cap_CNY":str(CAP),"prior_CNY":str(KNOWN),"risk_covered_CNY":str(KNOWN+HISTORICAL+FLIGHT+CAP)}))
         return
+    require(a.g2,"G1 closed. Use the approved G2 entry point only.")
     a.output.mkdir(mode=0o700)
     start=time.monotonic()
     failed=False
@@ -211,9 +218,9 @@ def main():
                 "elapsed_ms":round((time.monotonic()-start)*1000)})+"\n")
             journal.flush()
             os.fsync(journal.fileno())
-        emit(dict(route="maas.qianwenaiapi.com",proxy_selected=bool(url.getproxies().get("https")),
+        emit(dict(study="G2",route="maas.qianwenaiapi.com",proxy_selected=bool(url.getproxies().get("https")),
                   bypass=url.proxy_bypass("maas.qianwenaiapi.com")))
-        saved=trial(transport,emit)
+        saved=trial(transport,emit,g2=True)
         if saved:
             (a.output/"world.json").write_text(wire(saved),encoding="utf-8")
 

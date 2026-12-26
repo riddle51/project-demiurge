@@ -377,7 +377,7 @@
       '<textarea id="source" spellcheck="false" maxlength="2048" rows="11" aria-label="LOGOS 程序"></textarea>'+
       '<p class="note">可读　<code>'+esc(fields.read.join(", "))+'</code><br>可写　<code>'+esc(fields.write.join(", "))+'</code></p>'+
       '<p class="note">同高四邻格只有一张程序卡时可读写。写卡保存当前源码，读卡在下一拍从头执行。成功额外耗 1 E，不能同拍调灯或移动。</p>'+
-      '<p class="note">可用顶层 let、整数、布尔、if / else、while、赋值、yield 和 return。语句带分号。'+
+      '<p class="note">可用顶层 let、整数、布尔、if / else、while、赋值、yield 和 return。局部整数可用独立语句 i++;。语句带分号。'+
       (a.kind==="rover"?"X 向东、Z 向南，单拍仅沿一轴移动 ±1。sense 表示相邻格是否可达。":"电池同高度相邻才供电，亮灯需持续运行。")+'</p>',
       "安装并重启",()=>{
         const source=el("source").value;VM.compile(source,a.kind);

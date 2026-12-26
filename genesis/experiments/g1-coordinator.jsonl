@@ -1,0 +1,6 @@
+{"route":"maas.qianwenaiapi.com","proxy_selected":true,"bypass":false,"utc":"2026-12-26T13:01:11.969754+00:00","elapsed_ms":0}
+{"phase":"write","bytes":1361,"protocol":null,"transport":"reserved","utc":"2026-12-26T13:01:12.047512+00:00","elapsed_ms":78}
+{"phase":"write","bytes":1361,"protocol":true,"transport":"response","http":200,"model":"qwen3.7-flash","P":507,"H":0,"O":391,"R":256,"T":898,"CNY":"0.0004142","finish":"tool_calls","utc":"2026-12-26T13:01:23.638320+00:00","elapsed_ms":11669}
+{"authoring":{"reference":true,"wrapper":true,"compiled":false},"source":"function* main() {\n  let tick = 0;\n  while (true) {\n    if (tick < 2) {\n      if (sense.east) {\n        self.dx = 1;\n      } else {\n        self.dx = 0;\n      }\n    } else {\n      self.dx = 0;\n    }\n    yield;\n    tick++;\n  }\n}","utc":"2026-12-26T13:01:23.701706+00:00","elapsed_ms":11732}
+{"stopped":"ValueError","utc":"2026-12-26T13:01:23.701769+00:00","elapsed_ms":11732}
+{"confirmed_CNY":"0.0004142","known_total_CNY":"0.22342780","historical_reserve_CNY":"3.6582912","utc":"2026-12-26T13:01:23.701793+00:00","elapsed_ms":11732}

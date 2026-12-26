@@ -23,6 +23,23 @@ class Check(unittest.TestCase):
             total+=D(bill["CNY"])
         self.assertEqual(total,D(".01916852"))
         self.assertEqual(sum(x[-1] for x in rows),34)
+    def test_g2_pair(self):
+        long="function* main(){let i=0;while(true){if(i<3&&sense.east){self.dx=1;}yield;i++;}}"
+        for source in [long,long.replace("i++;","i=i+1;")]:
+            result=kernel(dict(id=ID,source=source,format="generator"),True)
+            self.assertTrue(result["settled"])
+            self.assertEqual(result["baseline"]["compiled"],source!=long)
+            self.assertEqual(result["actual"]["moves"],3)
+            self.assertEqual(result["control"]["moves"],1)
+        rows=[]
+        def send(body,row):
+            if row["phase"]=="write":
+                self.assertIn("first three ticks",strict(body)["messages"][0]["content"])
+                return response("install",dict(id=ID,source=long))
+            return response("report",dict(id=ID,steps=3,energy=313))
+        self.assertEqual(trial(send,rows.append,g2=True)["tick"],4)
+        self.assertTrue(rows[-2]["understood"])
+        self.assertTrue(any(x.get("authoring",{}).get("settled") for x in rows))
     def test_parity(self):
         a=kernel(dict(id=ID,source=GEN,format="generator"))
         self.assertTrue(a["settled"])
