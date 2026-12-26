@@ -1,6 +1,20 @@
 # G7 · 设备状态、位置与跨拍计数
 
-第一次包含此目录的提交冻结。无实盘成绩。[G6](../g6/README.md) 仅知编译失败，不能倒推具体原因。这里先检验同一套语言和执行合同在三种任务上的失效位置，不从单例增补语法。没有修改 VM、Kernel、工具、模型权限或认知机制。
+[4d4fb60 冻结版](https://github.com/riddle51/project-demiurge/tree/4d4fb602f4cb9fbe2857768c987039e13c9e1a97/genesis/experiments/g7) 已关闭，禁止补发。[完整实测日志](journal.jsonl) 和六份存档均来自协调端。[G6](../g6/README.md) 仅知编译失败，不能倒推具体原因。这里先检验同一套语言和执行合同在三种任务上的失效位置，不从单例增补语法。没有修改 VM、Kernel、工具、模型权限或认知机制。
+
+## 实测结果
+
+九笔 HTTP 200、完整用量、协议合法。三次写入的目标、外壳和编译均通过。六份存档全部重放一致。两题通过双世界意图与结算。两次全字段正确读回均来自 flip。
+
+|任务|主世界 / 对照|实际程序|同源报告|
+|---|---|---|---|
+|flip|[89e7ee61](flip-actual.json) / [bda97990](flip-control.json)|每拍提交，两世界均通过|两边全对|
+|pair|[bb0e11bc](pair-actual.json) / [3dab21c4](pair-control.json)|只提交一次，T2 起 done，两边各向东一次，终 E317|两边 count 和 matched 均错|
+|clock|[e0983357](clock-actual.json) / [d0387e23](clock-control.json)|跨拍局部计数通过，主世界仅 T3 亮，对照仅 T4 亮|两边 count 均错，matched 均对|
+
+三组完整配对中双方皆对 1、仅 JSON 对 0、仅 REPL 对 0、皆错 2。ID 和能量各 6/6，计数 2/6，matched 4/6。只存字段正误，无法知道错报值或推定错因。每种展示各 1/3 全对，不能据此推导普遍可靠率或展示等效。无 Sleep，压缩留存无分母。clock 表明执行正确与读回正确能分离，pair 表明一次 yield 与持续进程能分离。这也是 [G8](../g8/README.md) 直接续接世界、隔离读回的原因。
+
+本轮 ¥0.0036864，累计 ¥0.23308904，历史未决风险 ¥3.6582912 单列，无新增未决。离线核对用 node --test genesis/tests/g7.test.cjs。以下保留冻结条件。
 
 ## 固定设计
 
@@ -25,12 +39,11 @@
 
 ## 独占交接
 
-需 Python 3.11+、Node 22+、genesis/{vm.js,world.js,session.js}、genesis/experiments/{flash.py,g6/diagnostics.py} 及本目录三个程序文件。前两条离线。最后一条仅协调端确认无并发、无 G7 预约或未决、费率与额度未变并通过进程环境注入凭据后执行一次。沿用原普通代理和 MaaS 路由，无重定向。保留独占输出目录。
+需 Python 3.11+、Node 22+、genesis/{vm.js,world.js,session.js}、genesis/experiments/{flash.py,g6/diagnostics.py} 及本目录三个程序文件。前两条离线。实盘入口已关闭。沿用原普通代理和 MaaS 路由，无重定向。保留独占输出目录。
 
 ```sh
 python3 -B genesis/experiments/g7/test_batch.py
 python3 -B genesis/experiments/g7/batch.py
-python3 -B genesis/experiments/g7/batch.py --live --output genesis-g7-01
 ```
 
 qwen3.7-flash，温度 0，seed 42，写入思考 256，读回及醒后 128，普通总生成上限 2048。Dream 默认推理，总生成 8192，记忆编码字符串 1024 B。请求上限 24000 B。若全编译且无睡眠为 9 次，最多 15 次普通和 6 次 Dream。按 [G6 采用的费率](https://platform.qianwenai.com/docs/models/qwen3-7-flash) 每百万输入、命中、输出 ¥0.20、0.04、0.80，32K 档零命中上界 ¥0.1982976。累计 ¥0.22940264，历史未决 ¥3.6582912 另列，在途预留 ¥1.8291456，合计覆盖 ¥5.91513704。

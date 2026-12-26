@@ -1,0 +1,1 @@
+{"format":"genesis.logos.1","seed":42,"tick":6,"log":[{"tick":0,"command":{"op":"program","id":"rover-003","source":" let x = self.x; let z = self.z; let energy = self.energy; if (x % 2 === 0) { self.dx = 1; } else { self.dx = -1; } yield; "}},{"tick":3,"command":{"op":"move","id":"rover-003","x":17,"z":19}}],"state":"3dab21c4","checksum":"d85be86c"}
