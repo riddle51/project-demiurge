@@ -1,6 +1,6 @@
 # G6 · 相邻起拍与协议故障定位
 
-首次包含此目录的提交冻结。只允许协调端独占一次实测，尚无线上数据。[G5](../g5/README.md) 已停批，不补槽。沿用原语言、Kernel、端口和认知机制。
+[68c1ec4 原冻结版](https://github.com/riddle51/project-demiurge/tree/68c1ec46e8ac508bdb74aad2788c1dbdd9339789/genesis/experiments/g6) 已关闭，禁止补发。[协调端完整脱敏日志](journal.jsonl) 为原始文件。唯一写入 HTTP 200，qwen3.7-flash，P490 / H0 / O365 / R256 / T855。协议、实体、生成器外壳均通过，编译失败，写入达标 0/1。仅记录 compile，未留源码，无法推断具体错误。没有世界结算、存档、读回、Sleep 或 Dream，反馈配对 0/1，记忆留存无分母。本轮 ¥0.00039，累计 ¥0.22940264，历史风险 ¥3.6582912 单列，无新增未决。以下保留预注册条件。[G5](../g5/README.md) 已停批，不补槽。沿用原语言、Kernel、端口和认知机制。
 
 ## 先验判据
 
@@ -13,12 +13,11 @@
 
 ## 运行与成本
 
-Python 3.11+、Node 22+，需要本目录、上级 flash.py、genesis 下 vm.js、world.js、session.js。前两条离线。最后一条仅协调端在确认无本批预约或未决、额度与费率不变、已通过环境变量安全注入凭据后运行，保留独占目录。代理、路由与无重定向限制同 G5。
+Python 3.11+、Node 22+，需要本目录、上级 flash.py、genesis 下 vm.js、world.js、session.js。前两条离线。实盘入口已关闭。代理、路由与无重定向限制同 G5。
 
 ```sh
 python3 -B genesis/experiments/g6/test_batch.py
 python3 -B genesis/experiments/g6/batch.py
-python3 -B genesis/experiments/g6/batch.py --live --output genesis-g6-01
 ```
 
 qwen3.7-flash，温度 0，seed 42。写入思考 256，读回及醒后 128，总生成各 2048。Dream 不指定思考强度或思考预算，总生成 8192，记忆按 JSON 编码字符串最多 1024 B。请求最多 24000 B。常规 3 次，上限 5 次普通请求及 2 次 Dream。沿用 [G5 的公开费率](https://platform.qianwenai.com/docs/models/qwen3-7-flash) 假设，每百万输入、缓存、输出分别 ¥0.20、0.04、0.80。32K 零命中上界 ¥0.0660992。累计 ¥0.22901264，历史未决 ¥3.6582912，另预留在途 ¥1.8291456，总覆盖 ¥5.78254864。

@@ -1,0 +1,5 @@
+{"study":"G6","proxy_selected":true,"bypass":false,"utc":"2026-12-26T17:42:07.388871+00:00","elapsed_ms":0}
+{"style":"fixed","phase":"write","slot":1,"bytes":1411,"protocol":null,"transport":"reserved","utc":"2026-12-26T17:42:07.431902+00:00","elapsed_ms":43}
+{"style":"fixed","phase":"write","slot":1,"bytes":1411,"protocol":true,"transport":"response","stage":"protocol","http":200,"model":"qwen3.7-flash","P":490,"H":0,"O":365,"R":256,"T":855,"CNY":"0.00039","finish":"tool_calls","decision":"install","utc":"2026-12-26T17:42:17.094641+00:00","elapsed_ms":9706}
+{"score":{"reference":true,"wrapper":true,"compiled":false,"code":"compile"},"utc":"2026-12-26T17:42:17.150941+00:00","elapsed_ms":9762}
+{"request_slots":1,"batch_CNY":"0.00039","prior_plus_batch_CNY":"0.22940264","historical_reserve_CNY":"3.6582912","utc":"2026-12-26T17:42:17.150999+00:00","elapsed_ms":9763}
