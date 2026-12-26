@@ -26,6 +26,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/genesis-shots"
           GENESIS_SHOTS="$RUNNER_TEMP/genesis-shots" NODE_PATH="$RUNNER_TEMP/genesis-test/node_modules" CHROME_BIN="$(command -v google-chrome)" node genesis/tests/browser.cjs
           cp genesis/index.html "$RUNNER_TEMP/genesis-shots/Genesis.html"
+          cp -R genesis/examples "$RUNNER_TEMP/genesis-shots/"
+          printf '%s\n' '打开 Genesis.html，无需安装。' '左上角 + 可加载断电恢复实验或真实小模型的失败轨迹。' '空格运行 / 暂停，左右方向键单步，点击 ? 查看快捷键和存档说明。' > "$RUNNER_TEMP/genesis-shots/开始.txt"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: genesis-offline-and-screenshots

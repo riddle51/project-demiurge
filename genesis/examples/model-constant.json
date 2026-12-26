@@ -1,0 +1,17 @@
+{
+  "format": "genesis.logos.1",
+  "seed": 42,
+  "tick": 4,
+  "log": [
+    {
+      "tick": 0,
+      "command": {
+        "op": "program",
+        "id": "lamp-001",
+        "source": "while (true) {\n  self.light = cell.energy > 120;\n  yield;\n}"
+      }
+    }
+  ],
+  "state": "19684fa4",
+  "checksum": "fcdb022b"
+}

@@ -20,3 +20,24 @@ test("distinguish output format, illegal authority, wrong trace and accidental s
   assert.equal(accidental.checks[1].blocked,true);
   assert.equal(accidental.passed,false);
 });
+
+test("re-score every raw CI response; reproduce the compiled but unsuccessful program",()=>{
+  const archive=require("../experiments/results.json");
+  const assert=require("node:assert/strict");
+  assert.deepEqual(archive.cards,cases.map(task));
+  for(const {runs,totals} of archive.experiments){
+    assert.equal(runs.length,totals.attempts);
+    assert.equal(runs.filter(r=>r.attempt===1).length,cases.length);
+    for(const row of runs)assert.deepEqual(assess(cases.find(c=>c.key===row.key),row.raw),row.score);
+    assert.equal(runs.filter(r=>r.attempt===1&&r.score.parsed).length,totals.first_parse);
+    assert.equal(runs.filter(r=>r.attempt===1&&r.score.passed).length,totals.first_pass);
+    assert.equal(runs.filter(r=>r.score.passed).length,totals.final_pass);
+  }
+  const file=require("../examples/model-constant.json");
+  const b=globalThis.Logos.Replay.recover(file);
+  const recorded=archive.experiments[2].runs[0].score;
+  assert.equal(b.head.entities[0].proc.source,recorded.source);
+  assert.equal(b.head.entities[0].light,false);
+  assert.equal(file.state,recorded.checks[0].state);
+  assert.equal(globalThis.Logos.Replay.recover(require("../examples/pulse.json")).head.tick,172);
+});

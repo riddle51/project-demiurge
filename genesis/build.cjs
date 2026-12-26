@@ -3,9 +3,12 @@
 const fs=require("node:fs");
 const path=require("node:path");
 function bundle(read=file=>fs.readFileSync(path.join(__dirname,file),"utf8")){
+  const literal=file=>JSON.stringify(JSON.parse(read(file))).replaceAll("<","\\u003c");
   const entries={
     logic:["vm.js","world.js","session.js"].map(read).join("\n"),
-    dispatch:read("worker.js"), style:read("style.css"), render:read("renderer.js"), app:read("app.js").replace("null /* @example */",()=>JSON.stringify(JSON.parse(read("examples/pulse.json"))))
+    dispatch:read("worker.js"), style:read("style.css"), render:read("renderer.js"), app:read("app.js")
+      .replace("null /* @example */",()=>literal("examples/pulse.json"))
+      .replace("null /* @modelCase */",()=>literal("examples/model-constant.json"))
   };
   return read("shell.html").replace(/\/\* @(logic|dispatch|style|render|app) \*\//g,(tag,key)=>entries[key]);
 }

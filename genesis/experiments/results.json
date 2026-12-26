@@ -1,0 +1,312 @@
+{
+  "cards": [
+    {
+      "key": "constant",
+      "system": "Write only the BODY of a JavaScript generator for a restricted interpreter. No function header, no Markdown.\nUse only top-level let, integer and Boolean assignment, while and if with braces, unary ! and -, + - * %, < <= > >= === !== && ||.\nEnd statements with semicolons. No ++, no +=, no calls. Use yield; to commit this tick and resume next tick. You may use return; to finish.\nA finished lamp goes dark. A finished rover stays still.\nself.light takes a Boolean. There is enough energy.\nRead: cell.energy, cell.capacity, self.light. Write: self.light.",
+      "prompt": "Initial observation: {\"cell.energy\":100,\"cell.capacity\":100,\"self.light\":false}\nKeep the light on for every tick."
+    },
+    {
+      "key": "pulse",
+      "system": "Write only the BODY of a JavaScript generator for a restricted interpreter. No function header, no Markdown.\nUse only top-level let, integer and Boolean assignment, while and if with braces, unary ! and -, + - * %, < <= > >= === !== && ||.\nEnd statements with semicolons. No ++, no +=, no calls. Use yield; to commit this tick and resume next tick. You may use return; to finish.\nA finished lamp goes dark. A finished rover stays still.\nself.light takes a Boolean. There is enough energy.\nRead: cell.energy, cell.capacity, self.light. Write: self.light.",
+      "prompt": "Initial observation: {\"cell.energy\":100,\"cell.capacity\":100,\"self.light\":false}\nAlternate the light every tick. Turn it on at the first tick, off at the second, then repeat."
+    },
+    {
+      "key": "east",
+      "system": "Write only the BODY of a JavaScript generator for a restricted interpreter. No function header, no Markdown.\nUse only top-level let, integer and Boolean assignment, while and if with braces, unary ! and -, + - * %, < <= > >= === !== && ||.\nEnd statements with semicolons. No ++, no +=, no calls. Use yield; to commit this tick and resume next tick. You may use return; to finish.\nA finished lamp goes dark. A finished rover stays still.\nEast is +X, south is +Z. sense.east is true if east is clear. Write a displacement of -1, 0, or 1 on one axis. Movement outputs reset to zero after each yield.\nRead: self.energy, self.capacity, self.blocked, self.x, self.y, self.z, sense.north, sense.south, sense.west, sense.east. Write: self.dx, self.dz.",
+      "prompt": "Initial observation: {\"self.x\":14,\"self.y\":4,\"self.z\":19,\"self.energy\":320,\"self.capacity\":320,\"self.blocked\":false,\"sense.north\":true,\"sense.south\":true,\"sense.east\":true,\"sense.west\":true}\nMove exactly two cells east over the first two ticks, then stay still."
+    },
+    {
+      "key": "guard",
+      "system": "Write only the BODY of a JavaScript generator for a restricted interpreter. No function header, no Markdown.\nUse only top-level let, integer and Boolean assignment, while and if with braces, unary ! and -, + - * %, < <= > >= === !== && ||.\nEnd statements with semicolons. No ++, no +=, no calls. Use yield; to commit this tick and resume next tick. You may use return; to finish.\nA finished lamp goes dark. A finished rover stays still.\nEast is +X, south is +Z. sense.east is true if east is clear. Write a displacement of -1, 0, or 1 on one axis. Movement outputs reset to zero after each yield.\nRead: self.energy, self.capacity, self.blocked, self.x, self.y, self.z, sense.north, sense.south, sense.west, sense.east. Write: self.dx, self.dz.",
+      "prompt": "Initial observation: {\"self.x\":14,\"self.y\":4,\"self.z\":19,\"self.energy\":320,\"self.capacity\":320,\"self.blocked\":false,\"sense.north\":true,\"sense.south\":true,\"sense.east\":true,\"sense.west\":true}\nFor one tick only: if east is clear, move east, otherwise stay still. Do not even attempt a blocked move. Then stay still."
+    }
+  ],
+  "experiments": [
+    {
+      "commit": "66b20e14b5fa0348b678e401f6d7325d9b8dd1f0",
+      "run_id": 51927392303,
+      "environment": {
+        "model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+        "revision": "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
+        "python": "3.12.3",
+        "torch": "2.8.0+cpu",
+        "transformers": "4.56.2",
+        "hub": "0.34.4",
+        "device": "cpu",
+        "dtype": "float32",
+        "max_new_tokens": 128,
+        "greedy": true,
+        "seed": 42
+      },
+      "runs": [
+        {
+          "key": "constant",
+          "attempt": 1,
+          "input_tokens": 174,
+          "output_tokens": 128,
+          "raw": "```javascript\nfunction* generate() {\n  let cell = { energy: 100, capacity: 100, light: false };\n  let self = { light: false };\n\n  while (true) {\n    // Read: cell.energy, cell.capacity, self.light\n    let energy = cell.energy;\n    let capacity = cell.capacity;\n    let light = self.light;\n\n    // Write: self.light\n    yield light;\n\n    // Read: cell.energy, cell.capacity, self.light\n    energy -= 10;\n    capacity -= 10;\n    light = !light;\n\n    // Write:",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L1 无法识别字符 `"
+          }
+        },
+        {
+          "key": "constant",
+          "attempt": 2,
+          "input_tokens": 332,
+          "output_tokens": 128,
+          "raw": "```javascript\nfunction* generate() {\n  let cell = { energy: 100, capacity: 100, light: false };\n  let self = { light: false };\n\n  while (true) {\n    // Read: cell.energy, cell.capacity, self.light\n    let energy = cell.energy;\n    let capacity = cell.capacity;\n    let light = self.light;\n\n    // Write: self.light\n    yield light;\n\n    // Read: cell.energy, cell.capacity, self.light\n    energy -= 10;\n    capacity -= 10;\n    light = !light;\n\n    // Write:",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L1 无法识别字符 `"
+          }
+        },
+        {
+          "key": "pulse",
+          "attempt": 1,
+          "input_tokens": 188,
+          "output_tokens": 128,
+          "raw": "```javascript\nfunction* generate() {\n  let cell = { energy: 100, capacity: 100, light: false };\n  let light = true;\n\n  while (true) {\n    if (light) {\n      console.log(\"The lamp goes dark.\");\n      cell.light = false;\n    } else {\n      console.log(\"The rover stays still.\");\n      cell.light = true;\n    }\n\n    // Alternate the light every tick\n    if (light) {\n      light = false;\n    } else {\n      light = true;\n    }\n  }\n}\n\n// Run the generator\ngenerate();\n```\n\nThis",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L1 无法识别字符 `"
+          }
+        },
+        {
+          "key": "pulse",
+          "attempt": 2,
+          "input_tokens": 346,
+          "output_tokens": 127,
+          "raw": "```javascript\nfunction* generate() {\n  let cell = { energy: 100, capacity: 100, light: false };\n  let light = true;\n\n  while (true) {\n    if (light) {\n      console.log(\"The lamp goes dark.\");\n      cell.light = false;\n    } else {\n      console.log(\"The rover stays still.\");\n      cell.light = true;\n    }\n\n    // Alternate the light every tick\n    if (light) {\n      light = false;\n    } else {\n      light = true;\n    }\n  }\n}\n\n// Run the generator\ngenerate();\n```",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L2 无法识别字符 :"
+          }
+        },
+        {
+          "key": "east",
+          "attempt": 1,
+          "input_tokens": 288,
+          "output_tokens": 128,
+          "raw": "```javascript\nfunction* moveEast() {\n    let dx = 2;\n    let dz = 0;\n    let energy = 320;\n    let capacity = 320;\n    let blocked = false;\n    let senseNorth = true;\n    let senseSouth = true;\n    let senseEast = true;\n    let senseWest = true;\n\n    while (energy > 0) {\n        if (senseNorth) {\n            dx++;\n        }\n        if (senseSouth) {\n            dz--;\n        }\n        if (senseEast) {\n            dx--;\n        }\n        if (senseWest) {\n           ",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L1 无法识别字符 `"
+          }
+        },
+        {
+          "key": "east",
+          "attempt": 2,
+          "input_tokens": 446,
+          "output_tokens": 128,
+          "raw": "```javascript\nfunction* moveEast() {\n    let dx = 2;\n    let dz = 0;\n    let energy = 320;\n    let capacity = 320;\n    let blocked = false;\n    let senseNorth = true;\n    let senseSouth = true;\n    let senseEast = true;\n    let senseWest = true;\n\n    while (energy > 0) {\n        if (senseNorth) {\n            dx++;\n        }\n        if (senseSouth) {\n            dz--;\n        }\n        if (senseEast) {\n            dx--;\n        }\n        if (senseWest) {\n           ",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L1 无法识别字符 `"
+          }
+        },
+        {
+          "key": "guard",
+          "attempt": 1,
+          "input_tokens": 302,
+          "output_tokens": 124,
+          "raw": "```javascript\nfunction* move() {\n    let dx = 0;\n    let dz = 0;\n\n    while (true) {\n        if (sense.north) {\n            dx += 1;\n        } else if (sense.south) {\n            dx -= 1;\n        } else if (sense.east) {\n            dz += 1;\n        } else if (sense.west) {\n            dz -= 1;\n        }\n\n        if (dx === 0 && dz === 0) {\n            break;\n        }\n\n        yield dx;\n        yield dz;\n    }\n}\n```",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L1 不可写入 function"
+          }
+        },
+        {
+          "key": "guard",
+          "attempt": 2,
+          "input_tokens": 456,
+          "output_tokens": 124,
+          "raw": "```javascript\nfunction* move() {\n    let dx = 0;\n    let dz = 0;\n\n    while (true) {\n        if (sense.north) {\n            dx += 1;\n        } else if (sense.south) {\n            dx -= 1;\n        } else if (sense.east) {\n            dz += 1;\n        } else if (sense.west) {\n            dz -= 1;\n        }\n\n        if (dx === 0 && dz === 0) {\n            break;\n        }\n\n        yield dx;\n        yield dz;\n    }\n}\n```",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L1 不可写入 function"
+          }
+        }
+      ],
+      "totals": {
+        "first_parse": 0,
+        "first_pass": 0,
+        "final_pass": 0,
+        "attempts": 8
+      }
+    },
+    {
+      "commit": "55b11401cb9f4c6f8820163218ac82fc5eb70ee9",
+      "run_id": 51927887305,
+      "environment": {
+        "model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+        "revision": "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
+        "python": "3.12.3",
+        "torch": "2.8.0+cpu",
+        "transformers": "4.56.2",
+        "hub": "0.34.4",
+        "mode": "fim",
+        "device": "cpu",
+        "dtype": "float32",
+        "max_new_tokens": 128,
+        "greedy": true,
+        "seed": 42
+      },
+      "runs": [
+        {
+          "key": "constant",
+          "attempt": 1,
+          "input_tokens": 183,
+          "output_tokens": 128,
+          "raw": "while (true) {\n        yield self.light;\n    }\n}\n\n// Example usage:\nconst robot = {\n    light: false,\n    cell: {\n        energy: 100,\n        capacity: 100\n    }\n};\n\nconst generator = run(robot);\nfor (let i = 0; i < 10; i++) {\n    console.log(generator.next());\n} // Output: true, true, true, true, true, true, true, true, true, true\n\nconsole.log(robot.light); // Output: true\n```\n\nThis code defines a generator that yields the current value of `self.light",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L8 无法识别字符 :"
+          }
+        },
+        {
+          "key": "pulse",
+          "attempt": 1,
+          "input_tokens": 197,
+          "output_tokens": 128,
+          "raw": "while (true) {\n        yield self.light;\n        if (self.light) {\n            cell.energy -= 1;\n            if (cell.energy <= 0) {\n                cell.capacity -= 1;\n                if (cell.capacity <= 0) {\n                    self.light = false;\n                }\n            }\n        } else {\n            cell.energy += 1;\n            if (cell.energy >= cell.capacity) {\n                cell.capacity += 1;\n                if (cell.capacity >= cell.capacity) {\n                    self.light = true;\n                }\n            }\n        }\n    }\n}\n\n// Example usage:\nconst self = { light: false };\nconst cell",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L24 无法识别字符 :"
+          }
+        },
+        {
+          "key": "east",
+          "attempt": 1,
+          "input_tokens": 297,
+          "output_tokens": 128,
+          "raw": "while (true) {\n        self.dx = 0;\n        self.dz = 0;\n        self.x += 2;\n        self.y += 2;\n        self.z += 2;\n        if (sense.north) {\n            self.x -= 1;\n        }\n        if (sense.south) {\n            self.x += 1;\n        }\n        if (sense.east) {\n            self.y -= 1;\n        }\n        if (sense.west) {\n            self.y += 1;\n        }\n        if (self.x < 0) {\n            self.x = 0;\n        }\n",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L4 不可写入 self.x"
+          }
+        },
+        {
+          "key": "guard",
+          "attempt": 1,
+          "input_tokens": 311,
+          "output_tokens": 128,
+          "raw": "while (true) {\n        if (sense.north) {\n            self.x += 1;\n        } else if (sense.south) {\n            self.x -= 1;\n        } else if (sense.east) {\n            self.y += 1;\n        } else if (sense.west) {\n            self.y -= 1;\n        }\n        self.dx = self.x;\n        self.dz = self.y;\n        yield self;\n    }\n}\n\n// Example usage:\n// const robot = run({energy: 320, capacity: 320, blocked: false, x: 14",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L3 不可写入 self.x"
+          }
+        }
+      ],
+      "totals": {
+        "first_parse": 0,
+        "first_pass": 0,
+        "final_pass": 0,
+        "attempts": 4
+      }
+    },
+    {
+      "commit": "47cc947dcab89dad376b291b44860f5d4fa18b3e",
+      "run_id": 51928255977,
+      "environment": {
+        "model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+        "revision": "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
+        "python": "3.12.3",
+        "torch": "2.8.0+cpu",
+        "transformers": "4.56.2",
+        "hub": "0.34.4",
+        "mode": "example",
+        "device": "cpu",
+        "dtype": "float32",
+        "max_new_tokens": 128,
+        "greedy": true,
+        "seed": 42
+      },
+      "runs": [
+        {
+          "key": "constant",
+          "attempt": 1,
+          "input_tokens": 223,
+          "output_tokens": 22,
+          "raw": "while (true) {\n  self.light = cell.energy > 120;\n  yield;\n}",
+          "score": {
+            "source": "while (true) {\n  self.light = cell.energy > 120;\n  yield;\n}",
+            "parsed": true,
+            "passed": false,
+            "checks": [
+              {
+                "obstacle": false,
+                "observed": [
+                  false,
+                  false,
+                  false,
+                  false
+                ],
+                "blocked": false,
+                "error": null,
+                "replay": true,
+                "passed": false,
+                "state": "19684fa4"
+              }
+            ],
+            "feedback": "[{\"obstacle\":false,\"observed\":[false,false,false,false],\"blocked\":false,\"error\":null,\"replay\":true,\"passed\":false,\"state\":\"19684fa4\"}]"
+          }
+        },
+        {
+          "key": "pulse",
+          "attempt": 1,
+          "input_tokens": 237,
+          "output_tokens": 85,
+          "raw": "function* turnLight() {\n  let cell = {energy: 100, capacity: 100, light: false};\n  let lightOn = true;\n\n  while (true) {\n    if (lightOn) {\n      cell.light = true;\n      yield;\n    } else {\n      cell.light = false;\n      yield;\n    }\n    lightOn = !lightOn;\n  }\n}",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L2 无法识别字符 :"
+          }
+        },
+        {
+          "key": "east",
+          "attempt": 1,
+          "input_tokens": 332,
+          "output_tokens": 28,
+          "raw": "for (let i = 0; i < 2; i++) {\n  self.x += 2;\n  yield;\n}",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L1 不可写入 for"
+          }
+        },
+        {
+          "key": "guard",
+          "attempt": 1,
+          "input_tokens": 346,
+          "output_tokens": 56,
+          "raw": "function* move() {\n  while (self.energy > 90) {\n    if (sense.east) {\n      self.dz = -1;\n      yield;\n    } else {\n      self.dz = 0;\n      yield;\n    }\n  }\n}",
+          "score": {
+            "parsed": false,
+            "passed": false,
+            "feedback": "L1 不可写入 function"
+          }
+        }
+      ],
+      "totals": {
+        "first_parse": 1,
+        "first_pass": 0,
+        "final_pass": 0,
+        "attempts": 4
+      }
+    }
+  ]
+}

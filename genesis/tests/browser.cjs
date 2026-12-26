@@ -88,6 +88,8 @@ async function verify(browser,url,local){
   await click("play");
   await page.waitForFunction(()=>parseInt(document.querySelector("#clock").textContent.slice(2))>6);
   await click("play");
+  await click("fresh");await page.selectOption("#preset","model");await click("confirm");await waitTick(4);
+  assert.equal(await text("answer"),"= false");
   await click("fresh");await page.selectOption("#preset","pulse");await click("confirm");await waitTick(39);
   await click("tip");await waitTick(172);await click("verify");
   await page.waitForFunction(()=>document.querySelector("#toast").innerText.includes("02638778"));

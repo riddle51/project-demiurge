@@ -1,4 +1,18 @@
-# Project Demiurge
+# Project Demiurge · Genesis
+
+本分支从空白执行模型开始实现 LOGOS/0 和 Genesis 体素工作台。首版可以直接在浏览器里运行、修改和回放。无需 API 密钥、安装包或构建步骤。
+
+**[打开 Genesis 使用说明](genesis/README.md)** · [下载单文件（点击 Download raw file）](genesis/index.html) · [断电再接通实验](genesis/examples/pulse.json) · [模型生成记录](genesis/experiments/REPORT.md)
+
+![种子 42，T4 的真实世界渲染](genesis/preview.png)
+
+从 T4 单步观察信标灯，到 T100 电池耗尽。拖到 T40 后分叉，再试着修改灯的程序。需要本机服务时，在仓库根目录执行 `node genesis/server.cjs`，浏览器打开 [本机工作台](http://127.0.0.1:4380/)。
+
+新引擎使用独立存档格式。原有 Valley、实验数据及主线代码未改动。
+
+---
+
+# Valley · 历史实现
 
 Valley 是一套可离线运行的社会模拟 MVP。默认运行使用预设居民脚本、确定性 compact 和有限工艺 fixture。演示记录的是 Kernel 实际结算的模拟事件，验证的是工程闭环。
 
