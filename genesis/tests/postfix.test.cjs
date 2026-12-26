@@ -31,7 +31,10 @@ test("offline counterfactual uses unchanged source and the same bytecode as the 
 });
 test("standalone increment grants no fields, expressions, newline or implicit type conversion",()=>{
   for(const part of ["self.x++;","self.dx++;","cell.energy++;","missing++;","++i;","i + +;","i\n++;","i+++;","i+=1;","i=i++;","let x=i++;","if(i++){yield;}"]){
-    assert.throws(()=>VM.compile("let i=0;"+part,"rover"),part);
+    // Pin the original G2 contract while continuing to check forbidden targets on the current VM.
+    assert.throws(()=>VM.compile("let i=0;"+part,"rover",false,true),part);
+    if(part==="i+=1;")assert.deepEqual(VM.compile("let i=0;"+part,"rover"),VM.compile("let i=0;i=i+1;","rover"));
+    else assert.throws(()=>VM.compile("let i=0;"+part,"rover"),part);
   }
   for(const start of ["true","1000000"]){
     const s=new Session();
