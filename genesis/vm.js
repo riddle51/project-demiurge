@@ -36,8 +36,8 @@
     tokens.push({word:"<eof>", line});
     return tokens;
   }
-  function compile(source, kind) {
-    const access = fields(kind), tokens = tokenize(source), locals = new Set(), code = [];
+  function parse(source, access, expressionOnly=false) {
+    const tokens = tokenize(source), locals = new Set(), code = [];
     let p = 0;
     const peek = () => tokens[p].word;
     const fail = message => { throw Error("L" + tokens[p].line + " " + message); };
@@ -107,9 +107,19 @@
       }
       take(";");
     }
+    if (expressionOnly) {
+      const ast = expression();
+      if (peek() !== "<eof>") fail("控制台只接受单个表达式");
+      return ast;
+    }
     while (peek() !== "<eof>") statement(0);
     if (!code.length) fail("缺少语句");
     return code;
+  }
+  const compile = (source,kind) => parse(source, fields(kind));
+  function inspect(source, values) {
+    const tree = parse(source,{read:Object.keys(values),write:[]},true);
+    return evaluate(tree,{},values);
   }
   const int = n => {
     if (!Number.isSafeInteger(n) || Math.abs(n)>LIMIT) throw Error("整数越界或类型不匹配");
@@ -198,5 +208,5 @@
     proc.lastCost = count;
     return out;
   }
-  G.VM = Object.freeze({compile, start, resume, fields, FUEL});
+  G.VM = Object.freeze({compile, start, resume, fields, inspect, FUEL});
 })(globalThis.Logos ||= {});

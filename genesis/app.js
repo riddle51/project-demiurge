@@ -1,6 +1,7 @@
 (function(){
   "use strict";
   const {World:W,Renderer,Session,VM}=globalThis.Logos;
+  const example=null /* @example */;
   const el=id=>document.getElementById(id);
   const all=selector=>Array.from(document.querySelectorAll(selector));
   const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -158,7 +159,7 @@
   function select(v,open=true){
     selected=v;tab="state";follow=false;
     if(open&&v&&innerWidth<=820&&!document.body.classList.contains("focus"))panel("inspector");
-    paintTree();inspect();draw();
+    paintTree();inspect();watch();draw();
   }
   function clearHover(){hover=null;el("hint").hidden=true;el("coords").textContent="X —　Y —　Z —";}
   function panel(id){
@@ -280,7 +281,28 @@
       if(el("restart"))on("restart",()=>applyEdit({op:"restart",id:a.id}));
     }
   }
+  function variables(){
+    const a=current();
+    return {"world.time":s.tick,"world.seed":s.seed,"world.spent":s.spent,
+      ...(a?{"self.x":a.x,"self.y":a.y,"self.z":a.z}:{}),
+      ...(a?.capacity?{"self.energy":a.energy,"self.capacity":a.capacity}:{}),
+      ...(a?.proc?{...W.inputs(s,a),...a.proc.locals}:{})};
+  }
+  function evaluate(){
+    const output=el("answer");
+    try{output.textContent="= "+VM.inspect(el("expression").value,variables());}
+    catch(err){output.textContent=err.message;}
+  }
+  function watch(){
+    if(pane!=="inspect")return;
+    const keys=Object.keys(variables());
+    const label=(current()?.id||"world")+" · 只读";
+    const html=label+keys.map(k=>'<button data-watch="'+esc(k)+'">'+esc(k)+'</button>').join("");
+    if(el("variables")._html!==html){el("variables").innerHTML=html;el("variables")._html=html;}
+    evaluate();
+  }
   function paintLog(){
+    el("evaluation").hidden=pane!=="inspect";el("console").hidden=pane==="inspect";watch();
     for(const b of all("[data-pane]"))b.classList.toggle("active",b.dataset.pane===pane);
     el("console").innerHTML=pane==="events"?events():pane==="processes"?
       s.entities.filter(e=>e.proc).map(a=>line(s.tick,a.id,a.proc.status,
@@ -348,7 +370,7 @@
     show("Genesis · 世界操作",'<h3>从一盏灯开始</h3><p>首屏在 T4 暂停。选中信标灯，展开进程后单步观察局部变量和电池。默认 T100 断电。把时间轴拖回 T40，分叉并修改电量或程序，比较两条轨迹。</p>'+
       '<h3>观察与编辑</h3><p>拖动旋转，右键或 Shift 拖动平移，滚轮缩放，双指缩放平移。点击对象选中，双击聚焦。放置、移动与地形工具均在暂停状态下工作。单列只允许一件实体，树冠是外观。</p>'+
       '<h3>时间与存档</h3><p>空格运行 / 暂停，← → 单步，F 聚焦，G 网格，H 复位，V 专注，Esc 选择。历史模式播放到最新时刻即停止，可在历史点分叉。导出保存当前分支的整条轨迹。离线页面刷新后重置，请先导出。</p>'+
-      '<h3>实验范围</h3><p>这是 LOGOS/0 真实离散运行实例。漫游体是程序驱动的测试体，未连接模型。日夜只影响光照。每分支最多 12,000 tick、256 次干预，每会话 8 个分支。</p>',"知道了",null);
+      '<h3>LOGOS 控制台</h3><p>选择一个对象并打开下方 LOGOS 标签。点选字段或输入只读表达式，例如 cell.energy &gt; 10。按 Enter 开始跟踪。研究者字段不暴露给客体程序。</p><h3>实验范围</h3><p>这是 LOGOS/0 真实离散运行实例。漫游体是程序驱动的测试体，未连接模型。日夜只影响光照。每分支最多 12,000 tick、256 次干预，每会话 8 个分支。</p>',"知道了",null);
   }
   async function applyEdit(command){
     pause();return ask({type:"edit",command});
@@ -454,12 +476,27 @@
   on("showTree",()=>panel("tree"));on("showInspector",()=>panel("inspector"));
   all(".close-panel").forEach(b=>b.onclick=()=>panel(""));
   all("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;el("details").scrollTop=0;inspect();});
-  all("[data-pane]").forEach(b=>b.onclick=()=>{pane=b.dataset.pane;paintLog();});
+  all("[data-pane]").forEach(b=>b.onclick=()=>{pane=b.dataset.pane;document.body.classList.remove("collapsed");paintLog();});
   all("[data-mode]").forEach(b=>b.onclick=()=>setMode(mode===b.dataset.mode?"select":b.dataset.mode));
   on("collapse",()=>{document.body.classList.toggle("collapsed");draw();});
-  on("fresh",()=>show("生成新世界",'<label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
-    '<p>将从 T0 开始。当前会话的全部分支会被替换，重要分支请先逐个导出。</p>',"生成世界",
-    ()=>{setMode("select");return ask({type:"new",seed:+el("newSeed").value});}));
+  on("fresh",()=>{show("生成新世界",'<label>启动方式<select id="preset"><option value="new">新种子 · 空白历史</option><option value="pulse">实验 · 断电与恢复（T39 到 T172）</option></select></label><label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
+    '<p>新种子从 T0 开始。当前会话的全部分支会被替换，重要分支请先逐个导出。</p>',"生成世界",
+    async ()=>{
+      setMode("select");
+      if(el("preset").value!=="pulse")return ask({type:"new",seed:+el("newSeed").value});
+      if(!await ask({type:"load",file:example}))return false;
+      const ok=await ask({type:"seek",tick:39});
+      if(ok){tab="process";inspect();toast("按播放观察 T40 改码、T80 断电、T92 重接");}
+      return ok;
+    });
+    el("preset").onchange=()=>{el("newSeed").disabled=el("preset").value==="pulse";};
+  });
+  on("evaluate",evaluate);
+  el("expression").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();evaluate();}};
+  el("variables").onclick=e=>{
+    const key=e.target.closest("[data-watch]")?.dataset.watch;
+    if(key){el("expression").value=key;evaluate();}
+  };
   on("save",()=>{pause();void ask({type:"save"});});
   on("load",()=>{pause();el("file").click();});
   el("file").onchange=async e=>{

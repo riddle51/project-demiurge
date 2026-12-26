@@ -91,10 +91,18 @@
     <button data-pane="events" class="active">事件流</button>
     <button data-pane="processes">进程</button>
     <button data-pane="edits">干预</button>
+    <button data-pane="inspect">LOGOS</button>
     <span id="engine"></span>
     <button id="collapse" data-icon="down" aria-label="收起或展开日志"></button>
   </div>
   <div id="console" class="scroll"></div>
+  <div id="evaluation" hidden>
+    <label for="expression">›</label>
+    <input id="expression" autocomplete="off" spellcheck="false" maxlength="200" value="world.time" aria-label="只读表达式">
+    <button id="evaluate">求值</button>
+    <output id="answer"></output>
+    <div id="variables"></div>
+  </div>
 </footer>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <dialog id="modal">

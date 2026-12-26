@@ -229,3 +229,13 @@ dialog .heading{justify-content:space-between;padding-right:8px}
   .lineitem em{display:none}
 }
 @media(max-height:530px){#console,#consoleHead,.world-stats{display:none}.timeline{height:34px}#sun,#compass{display:none}#modalBody{max-height:43vh}}
+
+#evaluation{height:clamp(70px,10.5vh,145px);display:grid;grid-template-columns:auto minmax(70px,360px) auto 1fr;gap:4px 8px;align-items:center;align-content:start;padding:6px 14px;overflow:auto;font:12px var(--mono)}
+#evaluation label,#answer{color:var(--lime);overflow-wrap:anywhere}
+#evaluation button,#expression{min-height:26px;height:26px;padding:3px 6px;min-width:0;border:1px solid var(--edge)}
+#variables{display:flex;align-items:center;gap:6px;grid-column:1/-1;white-space:nowrap;overflow:auto;color:var(--dim);font-size:11px;scrollbar-width:thin}
+#variables button{border:0;color:var(--teal);height:21px;min-height:21px;flex:none}
+body.collapsed #evaluation,body.focus #evaluation{display:none}
+#preset{display:block;border:1px solid var(--edge);background:#0d141c;width:100%;margin:5px 0 12px}
+@media(max-width:670px){#evaluation{grid-template-columns:auto minmax(65px,1fr) auto minmax(80px,1fr);gap:4px}#consoleHead{gap:10px}}
+@media(max-height:530px){#evaluation{display:none}}

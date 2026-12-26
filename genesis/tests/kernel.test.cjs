@@ -159,3 +159,23 @@ test("invalid import leaves the current branch intact",()=>{
   assert.throws(()=>s.handle({type:"load",file}),/终态/);
   assert.equal(hash(s),fp);
 });
+
+test("read-only console accepts an expression and rejects statements or unlisted fields",()=>{
+  const fields={"cell.energy":15,"world.time":20,n:3};
+  assert.equal(VM.inspect("cell.energy > n && world.time % 3 === 2",fields),true);
+  assert.throws(()=>VM.inspect("cell.energy = 1",fields));
+  assert.throws(()=>VM.inspect("world.time; yield;",fields));
+  assert.throws(()=>VM.inspect("world.kernel",fields));
+  assert.throws(()=>VM.compile("self.light=world.time>0;", "lamp"));
+  assert.equal(fields["cell.energy"],15);
+});
+test("in-flight program counter and locals survive an unplug and replug",()=>{
+  const ss = new Session();
+  const lampState=()=>W.get(ss.cursor,lamp);
+  ss.step(4);ss.edit(edit(lamp,W.ALT.lamp));ss.step(10);
+  ss.edit({op:"move",id:cell,x:19,z:16});
+  const {pc,locals}=lampState().proc;
+  ss.step(30);assert.equal(lampState().proc.pc,pc);assert.deepEqual(lampState().proc.locals,locals);
+  ss.edit({op:"move",id:cell,x:18,z:16});ss.step();
+  assert.equal(lampState().proc.locals.i,11);
+});

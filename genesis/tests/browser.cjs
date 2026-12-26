@@ -48,6 +48,12 @@ async function verify(browser,url,local){
   await click("delete");await click("confirm");
   await page.waitForFunction(()=>document.querySelector("#revisions").textContent==="3");
   await page.locator('#objects [data-jump="lamp-001"]').click();
+  await page.locator('[data-pane="inspect"]').click();
+  await page.fill("#expression","cell.energy + world.time");
+  await click("evaluate");assert.equal(await text("answer"),"= 100");
+  await page.fill("#expression","world.time = 4");await click("evaluate");
+  assert.match(await text("answer"),/只接受/);
+  await page.locator('[data-pane="events"]').click();
   await click("editor");
   await page.fill("#source","cell.energy = 100;");
   await click("confirm");
@@ -82,6 +88,9 @@ async function verify(browser,url,local){
   await click("play");
   await page.waitForFunction(()=>parseInt(document.querySelector("#clock").textContent.slice(2))>6);
   await click("play");
+  await click("fresh");await page.selectOption("#preset","pulse");await click("confirm");await waitTick(39);
+  await click("tip");await waitTick(172);await click("verify");
+  await page.waitForFunction(()=>document.querySelector("#toast").innerText.includes("02638778"));
   await click("grid");await click("zoomIn");await click("home");
   const rect=await canvas.boundingBox();
   await page.mouse.move(rect.x+120,rect.y+110);await page.mouse.down();
