@@ -1,0 +1,1721 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Genesis · LOGOS 体素世界工作台</title>
+<style>* {box-sizing:border-box}
+:root {
+  --bg:#0e131a;--panel:#131a22;--panel2:#18212b;--edge:#293441;--dim:#93a2b4;
+  --lime:#bef18c;--txt:#e3ebf0;--teal:#79d5c1;--warning:#ffc379;--danger:#ff8e80;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:13px/1.5 Inter,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--txt);background:var(--bg);color-scheme:dark
+}
+body {margin:0;display:grid;height:100vh;height:100dvh;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+[hidden] {display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:32px;min-width:32px;padding:0 9px;background:transparent;border:1px solid transparent;border-radius:7px;cursor:pointer;white-space:nowrap}
+button{transition:background .12s,color .12s,border-color .12s}
+button:hover,select:hover{background:#283645;color:white}
+select option{background:var(--panel);color:var(--txt)}
+select{padding-right:4px}
+button:disabled,select:disabled{opacity:.37;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,canvas:focus-visible,summary:focus-visible{outline:2px solid var(--lime);outline-offset:-2px}
+button.primary{background:var(--lime);color:#1a2917;font-weight:650}
+button.primary:hover{background:#d1ffa9;color:#15200e}
+button.danger{color:#2d100b;background:var(--danger)}
+button[aria-pressed=true]{color:var(--lime);background:#2a3d34}
+button svg,span svg,.icon{width:16px;height:16px;display:block;flex:none}
+input,textarea{background:#0e151d;border:1px solid var(--edge);border-radius:6px;padding:8px 10px}
+p{margin:8px 0}strong,b{font-weight:600}
+code,pre,.mono{font:12px/1.65 var(--mono)}
+.scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#354656 transparent;scrollbar-width:thin}
+header,.brand,.session,nav,.files,.heading,.tabs,.search,.world-stats>div,.identity,.row,.tools,.hud,.camera,.timeline,.dialogActions{display:flex;align-items:center}
+header{background:var(--bg);height:60px;border-bottom:1px solid var(--edge);padding:0 15px;gap:15px}
+.brand{gap:10px;line-height:1.1}
+.brand b{font-size:17px;letter-spacing:3px;font-weight:750;color:#f7faf8}
+.brand small{display:block;font:9px var(--mono);color:var(--dim);letter-spacing:1.25px;margin-top:4px}
+.session{color:var(--dim);border-left:1px solid var(--edge);padding-left:17px;gap:3px}
+.session select{font-weight:500;color:#cad6de;max-width:150px}
+nav{position:absolute;left:50%;transform:translateX(-50%);gap:3px;border:1px solid var(--edge);background:#141d26;border-radius:10px;padding:3px;color:#c5d0db}
+nav select{font:13px var(--mono);margin-left:3px;border-radius:0 5px 5px 0;border-left-color:var(--edge)}
+#play{width:52px}
+.files{margin-left:auto;gap:4px;color:#c1ccda}
+#save{border-color:var(--edge);background:var(--panel2)}
+#save:hover{border-color:var(--dim)}
+#layout{position:relative;display:grid;grid-template-columns:clamp(198px,16.6vw,265px) minmax(0,1fr) clamp(282px,22.4vw,380px);min-height:0}
+aside{background:var(--panel);display:flex;flex-direction:column;min-width:0;min-height:0}
+#tree{border-right:1px solid var(--edge)}
+#inspector{border-left:1px solid var(--edge)}
+.heading{gap:10px;padding:0 16px;height:46px;flex:none;font-size:13px;font-weight:650;border-bottom:1px solid var(--edge);letter-spacing:.5px}
+.count,.en{font:11px var(--mono);color:var(--dim);letter-spacing:1px}
+.count{font-size:11px;padding:2px 6px;border-radius:5px;background:#23303e;letter-spacing:0}
+.en{margin-left:auto}
+#showTree,#showInspector,.close-panel{display:none}
+.close-panel{margin-left:auto}
+.search{position:relative;padding:12px 12px 4px}
+.search span{position:absolute;left:22px;color:#7d91a3}
+.search input{width:100%;min-width:0;padding:7px 6px 7px 31px;font-size:12px}
+::placeholder{color:#7e8e9f}
+#objects{flex:1;padding:6px 8px 12px}
+summary{cursor:pointer;color:var(--dim);font-size:12px;letter-spacing:.3px;line-height:34px;padding:0 6px}
+summary span{margin-left:6px;color:#76899b;font:11px var(--mono)}
+.item{display:flex;width:100%;height:34px;text-align:left;justify-content:flex-start;gap:9px;padding:0 10px 0 13px;font-size:12px}
+.item .index{font:11px var(--mono);color:#879aab}
+.item .led{margin-left:auto}
+.item.current{color:var(--lime);background:#263731;box-shadow:inset 2px 0 #baf788}
+.item.current .index{color:#a4c6a5}
+.led,#status i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#617283;flex:none}
+.led.on,#status.on i{background:var(--lime);box-shadow:0 0 8px #b4eb7b66}
+.led.fault{background:var(--danger)}
+.world-stats{padding:12px 15px;border-top:1px solid var(--edge);font-size:11px;line-height:23px;color:var(--dim)}
+.world-stats>div,.row{justify-content:space-between;gap:8px}
+.world-stats strong,.row strong{font:12px var(--mono);color:#d0dbe5}
+#scene{position:relative;min-width:0;min-height:0;overflow:hidden;background:#192b37;isolation:isolate}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none;cursor:grab}
+canvas:active{cursor:grabbing}
+canvas.edit{cursor:crosshair}
+.hud{position:absolute;inset:14px 14px auto;gap:7px;pointer-events:none}
+.hud button,.camera,.tools,#zoom,#palette{pointer-events:auto}
+.world-id,.camera,.tools,#zoom,#palette,#showTree,#history,#hint,#toast{background:#101923eb;box-shadow:0 4px 16px #05080c26;border:1px solid #41515f99;border-radius:9px}
+.world-id{display:flex;align-items:center;gap:12px;padding:8px 12px;font:12px var(--mono);color:#a6b6c3}
+.world-id strong{color:white;letter-spacing:.8px;font-size:13px}
+#status{display:flex;align-items:center;gap:6px;font:11px system-ui;color:#d8e1e8}
+#status i{background:var(--warning)}
+#status.on{color:var(--lime)}
+.camera{margin-left:auto;color:#d2e0eb;padding:1px}
+.camera button,#zoom button{padding:0 7px}
+#sun,#coords{position:absolute;pointer-events:none;left:19px;color:#bfcedb;text-shadow:0 1px 5px #03090c}
+#sun{top:58px;font-size:11px}
+#coords{bottom:18px;font:11px var(--mono);white-space:pre}
+#zoom{position:absolute;right:14px;bottom:20px;display:grid}
+#zoom button+button{border-top:1px solid var(--edge);border-radius:0 0 8px 8px}
+#compass{position:absolute;right:28px;top:83px;width:26px;height:26px;border-radius:50%;border:1px solid #bdcce055;pointer-events:none}
+#compass span{position:absolute;bottom:29px;inset-inline:0;text-align:center;font:10px var(--mono)}
+#compass i{display:block;width:0;height:0;margin:3px auto;border:5px solid transparent;border-bottom:10px solid #d9ecff;border-top-width:0;filter:drop-shadow(0 6px 0 #7993aa)}
+.tools{position:absolute;bottom:17px;left:50%;transform:translateX(-50%);padding:4px;gap:1px;color:#c8d5e0}
+.tools button{font-size:12px;height:35px}
+.tools [data-mode=remove]:hover,.tools [data-mode=remove][aria-pressed=true]{color:var(--danger);background:#40292c}
+#palette,#history,#toast{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;padding:8px 11px;text-align:center}
+#palette{bottom:70px;max-width:94%;width:max-content;color:#c5d6e6}
+#palette select{margin:0 6px;color:#fff;border-color:var(--edge);background:#1c2b39}
+#history{top:64px;color:#ffd388;pointer-events:none}
+#hint{position:absolute;pointer-events:none;white-space:nowrap;padding:4px 9px;color:white;font-size:12px}
+#toast{z-index:10;bottom:30px;color:var(--lime);padding:11px 18px;pointer-events:none;max-width:94%;width:max-content}
+#toast.bad,#error,.error{color:var(--danger)}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#141d25;color:var(--lime)}
+#identity{padding:16px}
+.identity{gap:12px}
+.identity h2{margin:0;font-size:16px;font-weight:600;line-height:1.4}
+.identity .mono{color:var(--dim);font-size:11px}
+.identity button{margin-left:auto}
+.avatar{width:43px;height:43px;display:grid;place-items:center;border:1px solid var(--edge);background:#1d2936;border-radius:9px}
+.avatar svg{width:24px;height:24px}
+.tabs{border-bottom:1px solid var(--edge);gap:16px;padding:0 16px}
+.tabs button{border-radius:0;border:0;border-bottom:2px solid transparent;color:var(--dim);font-size:12px;padding:0 2px;height:35px}
+.tabs .active{color:var(--lime);border-bottom-color:var(--lime)}
+#details{padding:14px 16px;flex:1}
+.section{font-size:11px;font-weight:550;letter-spacing:.7px;color:#9eafc1;margin:19px 0 10px}
+.section:first-child{margin-top:0}
+.row{min-height:29px;font-size:12px;color:#adbdcb}
+.row strong{font-family:var(--mono),sans-serif;text-align:right;overflow-wrap:anywhere}
+.row .good,.good{color:var(--lime)}
+.xyz{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.xyz span{background:#0d141c;border:1px solid var(--edge);border-radius:5px;font:12px var(--mono);padding:8px 9px}
+.xyz b{color:var(--danger);margin-right:9px}
+.xyz span:nth-child(2) b{color:#a1d882}
+.xyz span:nth-child(3) b{color:#75b9ec}
+.meter{margin:8px 0 11px;height:7px;border-radius:8px;background:#283745;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--lime)}
+#details .plain{border:1px solid #354353;width:100%;font-size:12px;margin:5px 0}
+#details .link{font:12px var(--mono);color:var(--teal);min-width:0;padding:0}
+.note{font-size:12px;color:var(--dim);line-height:1.7}
+.code{font:11px/1.85 var(--mono);white-space:pre;overflow:auto;background:#0c131a;border:1px solid var(--edge);padding:8px 0;border-radius:7px;color:#d3dce9}
+.code div{padding:0 9px;min-width:max-content}
+.code b{font-weight:400;color:#687e90;display:inline-block;min-width:24px;user-select:none}
+.code .line{background:#23342b;color:var(--lime)}
+#actions{border-top:1px solid var(--edge);padding:12px;display:flex;gap:6px}
+#actions:empty{display:none}
+#actions button{background:#1a2430;border-color:#314051;flex:1;padding:0 6px;font-size:12px}
+#actions button:hover{background:#293747}
+#actions #delete{flex:0;color:#efa398}
+footer{border-top:1px solid #354250;background:#111821;min-width:0}
+.timeline{height:43px;padding:0 12px;gap:9px;background:#171f29;border-bottom:1px solid var(--edge);color:#adbccb;font:12px var(--mono)}
+.timeline button{font:12px system-ui;min-width:28px;height:28px;padding:0 6px}
+#fork,#verify{border:1px solid #344352;color:#d5dfea}
+.track{position:relative;flex:1;min-width:12px}
+#time{display:block;width:100%;appearance:none;border:0;cursor:pointer;padding:0;margin:0;height:18px;background:transparent;accent-color:var(--lime)}
+#time::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--lime) var(--progress,100%),#344656 var(--progress,100%));border-radius:5px}
+#time::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border:2px solid #edffdf;border-radius:50%;background:#90b96e;margin-top:-4px}
+#time::-moz-range-track{height:4px;background:#344656}
+#time::-moz-range-progress{height:4px;background:var(--lime)}
+#marks{position:absolute;inset:0;pointer-events:none}
+#marks i{position:absolute;height:5px;width:2px;bottom:-1px;background:#f6b860}
+#consoleHead{height:33px}
+#consoleHead button{height:33px}
+#engine{margin-left:auto;font:10px var(--mono);color:#8a9ead;letter-spacing:.6px}
+#console{height:clamp(70px,10.5vh,145px);padding:3px 14px 5px}
+.lineitem{display:grid;grid-template-columns:72px 108px 92px 1fr;gap:8px;font:11px/22px var(--mono);text-align:left;min-height:22px;color:#849bad;align-items:start}
+.lineitem [data-jump],.lineitem [data-tick]{cursor:pointer}
+.lineitem [data-jump]:hover,.lineitem [data-tick]:hover{text-decoration:underline;color:var(--lime)}
+.lineitem em{color:#82cfbc;font-style:normal}
+.lineitem .warn{color:var(--warning)}
+.lineitem .body{color:#c3d1da;font:12px/22px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#details .lineitem{display:block;border-bottom:1px solid var(--edge);padding:5px 0}
+#details .lineitem span,#details .lineitem em{margin-right:8px}
+#details .lineitem .body{display:block;white-space:normal;overflow-wrap:anywhere}
+body.collapsed #console,body.focus #console,body.focus #consoleHead{display:none}
+body.collapsed #collapse svg{transform:rotate(180deg)}
+body.focus #layout{grid-template-columns:1fr}
+body.focus aside{display:none}
+dialog{color:var(--txt);padding:0;background:var(--panel);border:1px solid #3b4a57;border-radius:13px;width:min(92vw,475px);box-shadow:0 24px 96px #03070dda}
+dialog.editor{width:min(94vw,685px)}
+dialog::backdrop{background:#050a11aa;backdrop-filter:blur(3px)}
+dialog .heading{justify-content:space-between;padding-right:8px}
+#modalBody{padding:16px 19px 0;max-height:62vh;overflow-wrap:anywhere}
+#modalBody label{display:block;color:#c0cfdb;font-size:12px;margin:5px 0}
+#modalBody input{display:block;width:100%;margin-top:6px}
+#modalBody textarea{display:block;font:13px/1.7 var(--mono);color:#dcedf7;background:#0a1118;resize:vertical;min-height:180px;max-height:40vh;width:100%;tab-size:2}
+#modalBody h3{font-size:13px;color:var(--lime);margin:10px 0 4px}
+#modalBody button:not(.primary){border-color:var(--edge);font-size:12px;margin:4px 4px 7px 0}
+#error{margin:0;padding:6px 19px;overflow-wrap:anywhere}
+.dialogActions{justify-content:flex-end;gap:8px;padding:10px 17px 15px}
+.dialogActions .primary{padding:0 18px}
+@media(max-height:730px){header{height:50px}.world-stats{display:none}#console{height:55px}.heading{height:39px}#identity{padding:10px 14px}}
+@media(max-width:1250px){#coords{bottom:69px}.tools button{padding:0 6px}#seed{display:none}}
+@media(max-width:1060px){
+  #layout{grid-template-columns:minmax(0,1fr) 276px}
+  #tree{display:none}
+  #showTree,.close-panel{display:flex}
+  #inspector .close-panel,body.focus #showTree{display:none}
+  #tree.open{display:flex;position:absolute;inset:0 auto 0 0;width:236px;z-index:5;box-shadow:15px 0 35px #0005}
+  .files span{display:none}.session{padding:0;border:0}.brand small{display:none}
+  #sun{left:60px}
+}
+@media(max-width:820px){
+  #layout{grid-template-columns:minmax(0,1fr)}
+  #inspector{display:none}
+  #showInspector,#inspector .close-panel{display:flex}
+  body.focus #showInspector{display:none}
+  #inspector.open{display:flex;position:absolute;inset:0 0 0 auto;width:min(320px,88%);z-index:5;box-shadow:-15px 0 35px #0005}
+  header{gap:8px;padding:0 9px}
+  .brand b{font-size:13px;letter-spacing:1px}
+  .brand svg{width:25px}
+  .session>span{display:none}.session select{max-width:88px}
+  #coords{bottom:70px}
+  .timeline button span{display:none}
+  .timeline{gap:5px;padding:0 8px}
+  .lineitem{grid-template-columns:53px 88px 64px 1fr;gap:4px;font-size:10px}
+  #engine{letter-spacing:0;font-size:9px}
+}
+@media(max-width:670px){
+  header{display:grid;grid-template-columns:auto 1fr auto;height:85px;gap:0 6px;padding:1px 9px 6px}
+  .session{margin-left:3px}
+  nav{position:static;transform:none;grid-row:2;grid-column:1/-1;margin:0 auto;padding:1px 5px}
+  nav button,nav select{height:29px}
+  .brand{gap:5px}.brand b{font-size:12px}.files{gap:0}.files button,.session button,.session select{padding:0 4px}
+  #console{height:60px}
+  #consoleHead{gap:12px;padding-left:10px}
+  #engine{font-size:0}
+  .hud{inset:9px 9px auto;gap:4px}
+  .world-id{gap:6px;padding:7px 8px}.world-id strong{font-size:11px}
+  #compass{top:76px}
+  #sun{top:51px;left:48px}
+  #zoom{right:8px;bottom:9px}
+  .tools{bottom:8px}
+  .tools button{min-width:39px}
+  .tools span,#history+.hint{display:none}
+  #coords{left:12px;bottom:60px}
+  .camera button,#showTree{padding:0 4px;min-width:28px}
+  #palette{bottom:83px}
+  #history{top:81px;white-space:nowrap}
+  #console{padding-inline:8px}
+  .lineitem{grid-template-columns:45px 82px 1fr}
+  .lineitem em{display:none}
+}
+@media(max-height:530px){#console,#consoleHead,.world-stats{display:none}.timeline{height:34px}#sun,#compass{display:none}#modalBody{max-height:43vh}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="32" height="34" viewBox="0 0 32 34" fill="none" aria-hidden="true"><path fill="#c5f586" d="m16 1 14 8-14 8L2 9Z"/><path fill="#89c375" d="M2 12v13l13 7.5V19.4z"/><path fill="#538452" d="M30 12v13l-13 7.5V19.4z"/><path fill="#141e20" d="m16 5 7 4-7 4-7-4Z"/></svg>
+    <div><b>GENESIS</b><small>PROJECT DEMIURGE</small></div>
+  </div>
+  <div class="session">
+    <span data-icon="branch"></span><select id="branches" title="切换世界分支" aria-label="切换世界分支"></select>
+    <button id="fresh" title="生成新世界" aria-label="生成新世界" data-icon="plus"></button>
+  </div>
+  <nav aria-label="模拟控制">
+    <button id="back" data-icon="back" title="退一刻 [←]" aria-label="退一刻"></button>
+    <button id="play" class="primary" title="运行或暂停 [空格]" aria-label="运行"></button>
+    <button id="step" data-icon="step" title="推进一刻 [→]" aria-label="推进一刻"></button>
+    <select id="speed" aria-label="运行速度" title="基础速度 2 Tick/s"><option value="1">1×</option><option value="5">5×</option><option value="20">20×</option></select>
+  </nav>
+  <div class="files">
+    <button id="load" title="导入世界" aria-label="导入世界" data-icon="folder"><span>导入</span></button>
+    <input type="file" id="file" accept=".json" hidden>
+    <button id="save" title="导出当前分支完整存档" aria-label="导出存档" data-icon="save"><span>导出</span></button>
+    <button id="help" title="操作说明 [?]" aria-label="操作说明" data-icon="help"></button>
+  </div>
+</header>
+<div id="layout">
+  <aside id="tree">
+    <div class="heading"><span>世界结构</span><span id="total" class="count"></span><button class="close-panel" data-icon="close" aria-label="关闭"></button></div>
+    <label class="search"><span data-icon="search"></span><input type="search" autocomplete="off" id="query" placeholder="查找实体或 ID" aria-label="查找实体"></label>
+    <div id="objects" class="scroll"></div>
+    <div class="world-stats">
+      <div><span>空间</span><strong>32 × 16 × 32</strong></div>
+      <div><span>累计耗能</span><strong id="spent">0 E</strong></div>
+      <div><span>研究者干预</span><strong id="revisions">0</strong></div>
+    </div>
+  </aside>
+  <main id="scene">
+    <canvas id="canvas" tabindex="0" aria-label="三维体素世界。拖动旋转，右键平移，滚轮缩放，单击选择。"></canvas>
+    <div class="hud">
+      <button id="showTree" data-icon="layers" title="世界结构" aria-label="世界结构"></button>
+      <div class="world-id"><span id="status"><i></i>已暂停</span><strong id="clock">T 000004</strong><span id="seed"></span></div>
+      <div class="camera">
+        <button id="grid" data-icon="grid" title="网格 [G]" aria-label="网格" aria-pressed="false"></button>
+        <button id="home" data-icon="home" title="重置视角 [H]" aria-label="重置视角"></button>
+        <button id="expand" data-icon="expand" title="专注视图 [V]" aria-label="专注视图" aria-pressed="false"></button>
+        <button id="showInspector" data-icon="panel" title="属性" aria-label="属性"></button>
+      </div>
+    </div>
+    <div id="sun"></div>
+    <div id="history" hidden>正在查阅历史 · 编辑前请先分叉</div>
+    <div id="hint" hidden></div>
+    <div id="zoom"><button id="zoomIn" data-icon="plus" aria-label="放大"></button><button id="zoomOut" data-icon="minus" aria-label="缩小"></button></div>
+    <div id="compass" title="北方 = −Z"><span>N</span><i></i></div>
+    <div class="tools" aria-label="编辑工具">
+      <button data-mode="select" data-icon="cursor" title="选择 [Esc]" aria-pressed="true"><span>选择</span></button>
+      <button data-mode="move" data-icon="move" title="移动所选实体"><span>移动</span></button>
+      <button data-mode="add" data-icon="cube" title="放置实体"><span>放置</span></button>
+      <button data-mode="terrain" data-icon="layers" title="修改体素"><span>地形</span></button>
+      <button data-mode="remove" data-icon="trash" aria-label="移除实体" title="点击实体后确认移除"></button>
+    </div>
+    <div id="palette" hidden></div>
+    <div id="coords">X —　Y —　Z —</div>
+    <div id="loading">初始化 LOGOS…</div>
+  </main>
+  <aside id="inspector">
+    <div class="heading"><span>检查器</span><span class="en">INSPECTOR</span><button class="close-panel" data-icon="close" aria-label="关闭"></button></div>
+    <div id="identity"></div>
+    <div class="tabs" id="detailTabs"><button data-tab="state" class="active">状态</button><button data-tab="process">进程</button><button data-tab="log">记录</button></div>
+    <div id="details" class="scroll"></div>
+    <div id="actions"></div>
+  </aside>
+</div>
+<footer>
+  <div class="timeline">
+    <button id="origin" data-icon="first" title="跳到 T0" aria-label="跳到起点"></button>
+    <span id="from">T0</span>
+    <div class="track"><div id="marks"></div><input type="range" min="0" max="4" value="4" id="time" aria-label="查阅历史"></div>
+    <span id="to">T4</span>
+    <button id="tip" data-icon="last" title="回到最新时刻" aria-label="回到最新时刻"></button>
+    <button id="fork" data-icon="branch" title="将查阅点复制为可编辑分支"><span>分叉</span></button>
+    <button id="verify" data-icon="check" title="从种子和干预重算此分支并核对终态"><span>校验回放</span></button>
+  </div>
+  <div id="consoleHead" class="tabs">
+    <button data-pane="events" class="active">事件流</button>
+    <button data-pane="processes">进程</button>
+    <button data-pane="edits">干预</button>
+    <span id="engine"></span>
+    <button id="collapse" data-icon="down" aria-label="收起或展开日志"></button>
+  </div>
+  <div id="console" class="scroll"></div>
+</footer>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="modal">
+  <form id="form">
+    <div class="heading"><span id="modalTitle"></span><button type="button" id="close" data-icon="close" aria-label="关闭"></button></div>
+    <div id="modalBody" class="scroll"></div>
+    <p id="error" role="alert"></p>
+    <div class="dialogActions"><button type="button" id="cancel">取消</button><button class="primary" id="confirm">确认</button></div>
+  </form>
+</dialog>
+<noscript>请启用 JavaScript 运行离线世界。</noscript>
+<script id="logic">// LOGOS/0 — small, deterministic JS generator-body subset. No host code evaluation.
+(function (G) {
+  "use strict";
+  const LIMIT = 1000000, FUEL = 48;
+  const binary = {
+    "||": 1, "&&": 2, "===": 3, "!==": 3, "<": 4, ">": 4, "<=": 4, ">=": 4,
+    "+": 5, "-": 5, "*": 6, "%": 6
+  };
+  const reserved = new Set(("const var let for if else while true false break return yield function class " +
+    "new this super self cell sense world constructor prototype __proto__ eval arguments " +
+    "async await null undefined NaN Infinity case catch continue debugger default delete do extends " +
+    "finally import in instanceof switch throw try typeof void with export static interface enum " +
+    "implements package private protected public").split(" "));
+  function fields(kind) {
+    if (kind === "lamp") return {read: ["cell.energy", "cell.capacity", "self.light"], write: ["self.light"]};
+    if (kind === "rover") return {
+      read: ["self.energy", "self.capacity", "self.blocked", "self.x", "self.y", "self.z",
+        "sense.north", "sense.south", "sense.west", "sense.east"],
+      write: ["self.dx", "self.dz"]
+    };
+    throw Error("该对象没有可编程进程");
+  }
+  function tokenize(source) {
+    if (typeof source !== "string" || !source.trim() || source.length > 2048) throw Error("源码需要 1–2048 个字符");
+    const rx = /[ \r\t]+|\n|\/\/[^\n]*|[0-9]+|[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?|===|!==|<=|>=|&&|\|\||[{}();+\-*%!<>=]/y;
+    const tokens = [];
+    let pos = 0, line = 1;
+    while (pos < source.length) {
+      const m = rx.exec(source);
+      if (!m) throw Error("L" + line + " 无法识别字符 " + source[pos]);
+      pos = rx.lastIndex;
+      if (m[0] === "\n") line++;
+      else if (!/^\s|^\/\//.test(m[0])) tokens.push({word:m[0], line});
+    }
+    if (tokens.length > 384 || line > 100) throw Error("程序过长（384 tokens / 100 行）");
+    tokens.push({word:"<eof>", line});
+    return tokens;
+  }
+  function compile(source, kind) {
+    const access = fields(kind), tokens = tokenize(source), locals = new Set(), code = [];
+    let p = 0;
+    const peek = () => tokens[p].word;
+    const fail = message => { throw Error("L" + tokens[p].line + " " + message); };
+    const take = word => {
+      if (word !== undefined && peek() !== word) fail("需要 " + word + "，收到 " + peek());
+      if (peek() === "<eof>") fail("意外结束");
+      return tokens[p++].word;
+    };
+    function expression(min = 1, depth = 0) {
+      if (depth > 24) fail("表达式嵌套过深");
+      let e;
+      const word = peek();
+      if (word === "(") {
+        take(); e = expression(1, depth+1); take(")");
+      } else if (word === "!" || word === "-") {
+        e = [take(), expression(7, depth+1)];
+      } else if (word === "true" || word === "false") {
+        e = ["lit", take() === "true"];
+      } else if (/^(0|[1-9]\d*)$/.test(word) && +word <= LIMIT) {
+        e = ["lit", Number(take())];
+      } else if (access.read.includes(word) || locals.has(word)) {
+        e = ["get", take()];
+      } else fail("不可读取 " + word);
+      while (Object.hasOwn(binary, peek()) && binary[peek()] >= min) {
+        const op = take();
+        e = [op, e, expression(binary[op]+1, depth+1)];
+      }
+      return e;
+    }
+    function block(depth) {
+      take("{");
+      while (peek() !== "}") statement(depth+1);
+      take("}");
+    }
+    function statement(depth) {
+      if (depth > 12) fail("控制流嵌套过深");
+      const line = tokens[p].line, word = peek();
+      if (word === "while" || word === "if") {
+        const start = code.length;
+        take(); take("(");
+        const branch = {op:"test", exp:expression(), line};
+        take(")"); code.push(branch);
+        block(depth);
+        if (word === "while") code.push({op:"jump", to:start, line});
+        if (word === "if" && peek() === "else") {
+          take();
+          const jump = {op:"jump", line};
+          code.push(jump); branch.to = code.length;
+          block(depth); jump.to = code.length;
+        } else branch.to = code.length;
+        return;
+      }
+      if (word === "yield" || word === "return") {
+        code.push({op:take(), line});
+      } else {
+        const declare = word === "let";
+        if (declare) {
+          if (depth) fail("let 仅支持顶层局部变量");
+          take();
+          if (!/^[a-zA-Z_]\w{0,23}$/.test(peek()) || reserved.has(peek()) || locals.has(peek()) || locals.size >= 16)
+            fail("局部变量名称无效或已超出 16 个");
+        } else if (!locals.has(word) && !access.write.includes(word)) fail("不可写入 " + word);
+        const key = take();
+        take("=");
+        code.push({op:"set", key, exp:expression(), line});
+        if (declare) locals.add(key);
+      }
+      take(";");
+    }
+    while (peek() !== "<eof>") statement(0);
+    if (!code.length) fail("缺少语句");
+    return code;
+  }
+  const int = n => {
+    if (!Number.isSafeInteger(n) || Math.abs(n)>LIMIT) throw Error("整数越界或类型不匹配");
+    return n === 0 ? 0 : n;
+  };
+  function evaluate(e, locals, input) {
+    const op = e[0];
+    if (op === "lit") return e[1];
+    if (op === "get") {
+      if (Object.hasOwn(locals,e[1])) return locals[e[1]];
+      if (Object.hasOwn(input,e[1])) return input[e[1]];
+      throw Error("缺失输入 " + e[1]);
+    }
+    const a = evaluate(e[1],locals,input);
+    if (op === "!") return !a;
+    if (op === "-" && e.length === 2) return int(-int(a));
+    if (op === "&&" && !a || op === "||" && a) return a;
+    const b = evaluate(e[2],locals,input);
+    if (op === "&&" || op === "||") return b;
+    if (op === "===") return a === b;
+    if (op === "!==") return a !== b;
+    int(a); int(b);
+    switch (op) {
+      case "+": return int(a+b);
+      case "-": return int(a-b);
+      case "*": return int(a*b);
+      case "%": if (!b) throw Error("余数运算除数为零"); return int(a%b);
+      case "<": return a<b;
+      case ">": return a>b;
+      case "<=": return a<=b;
+      case ">=": return a>=b;
+      default: throw Error("未知运算");
+    }
+  }
+  const cache = new Map();
+  function decode(source,kind) {
+    const key = kind + "\n" + source;
+    if (!cache.has(key)) {
+      if (cache.size >= 64) cache.delete(cache.keys().next().value);
+      cache.set(key,compile(source,kind));
+    }
+    return cache.get(key);
+  }
+  function start(source, kind) {
+    const code = decode(source,kind);
+    return {source, pc:0, line:code[0].line, locals:{}, pending:{}, status:"ready",
+      steps:0, lastCost:0, error:null, yields:0};
+  }
+  // A slice may span a yield boundary only once. Uncommitted writes survive preemption.
+  function resume(proc,kind,input) {
+    const code = decode(proc.source,kind);
+    let count = 0, out = {};
+    proc.status = "budget";
+    try {
+      while (count < FUEL) {
+        const ins = code[proc.pc];
+        if (!ins) { proc.status="done"; break; }
+        proc.line = ins.line;
+        count++; proc.steps++;
+        if (ins.op === "jump") proc.pc = ins.to;
+        else if (ins.op === "test") proc.pc = evaluate(ins.exp,proc.locals,input) ? proc.pc+1 : ins.to;
+        else if (ins.op === "set") {
+          const v = evaluate(ins.exp,proc.locals,input);
+          if (ins.key === "self.light" && typeof v !== "boolean") throw Error("light 需要布尔值");
+          if (ins.key === "self.dx" || ins.key === "self.dz") {
+            if (Math.abs(int(v)) > 1) throw Error("单轴位移超出一格");
+          }
+          (ins.key.startsWith("self.") ? proc.pending : proc.locals)[ins.key] = v;
+          proc.pc++;
+        } else {
+          proc.pc++;
+          proc.status = ins.op === "yield" ? "yield" : "done";
+          if (proc.status === "yield") proc.yields++;
+          break;
+        }
+      }
+      if (proc.status !== "budget") {
+        out = proc.pending; proc.pending = {};
+        if (Math.abs(out["self.dx"] || 0) + Math.abs(out["self.dz"] || 0)>1)
+          throw Error("每次提交只能沿单轴移动一格");
+      }
+    } catch (e) {
+      proc.error = "L" + proc.line + " " + e.message;
+      proc.status = "fault"; proc.pending = {}; out = {};
+    }
+    proc.lastCost = count;
+    return out;
+  }
+  G.VM = Object.freeze({compile, start, resume, fields, FUEL});
+})(globalThis.Logos ||= {});
+
+// The simulation has no clocks, model transport, DOM, random APIs or renderer dependencies.
+(function (G) {
+  "use strict";
+  const {VM} = G;
+  const W=32, H=16, D=32, DAY=240, MAX_ENTITIES=160;
+  const MAT=["air","grass","soil","stone","sand","water","snow","clay"];
+  const KINDS=["lamp","cell","rover","pine","maple","rock","crystal"];
+  const HEIGHT={lamp:3,cell:1,rover:2,pine:5,maple:4,rock:1,crystal:2};
+  const NAMES={lamp:"信标灯",cell:"电池",rover:"漫游体",pine:"云杉",maple:"槭树",rock:"岩石",crystal:"晶簇"};
+  const DEFAULT={
+    lamp:[
+      "while (cell.energy > 0) {",
+      "  self.light = true;",
+      "  yield;",
+      "}",
+      "self.light = false;"
+    ].join("\n"),
+    rover:[
+      "let step = 0;",
+      "let dir = 1;",
+      "while (self.energy > 0) {",
+      "  if (self.blocked || step >= 5) {",
+      "    dir = -dir;",
+      "    step = 0;",
+      "  }",
+      "  self.dx = dir;",
+      "  step = step + 1;",
+      "  yield;",
+      "}"
+    ].join("\n")
+  };
+  const ALT={
+    lamp: "let i = 0;\nwhile (cell.energy > 0) {\n  self.light = i % 4 < 2;\n  i = i + 1;\n  yield;\n}\nself.light = false;",
+    rover: "let dir = 1;\nwhile (self.energy > 0) {\n  if (self.blocked) {\n    dir = -dir;\n  }\n  self.dz = dir;\n  yield;\n}"
+  };
+  const integer=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
+  function check(ok,why){if(!ok) throw Error(why);}
+  const inside=(x,z)=>integer(x,0,W-1)&&integer(z,0,D-1);
+  const index=(x,y,z)=>x+W*(z+D*y);
+  function noise(seed,x,z) {
+    let a=Math.imul(x+11,0x51f81b9d)^Math.imul(z+29,0x1b873593)^Math.imul(seed,0x9e3779b9);
+    a=Math.imul(a^(a>>>16),0x7feb352d); a=Math.imul(a^(a>>>15),0x846ca68b);
+    return ((a^(a>>>16))>>>0)/4294967296;
+  }
+  function top(s,x,z) {
+    if(!inside(x,z)) return -1;
+    let y=H-1;
+    while(y>=0&&!s.voxels[index(x,y,z)]) y--;
+    return y;
+  }
+  function surface(s,x,z){return s.voxels[index(x,top(s,x,z),z)];}
+  const at=(s,x,z)=>s.entities.find(a=>a.x===x&&a.z===z);
+  const get=(s,id)=>s.entities.find(a=>a.id===id);
+  function makeTerrain(s) {
+    for(let z=0;z<D;z++) for(let x=0;x<W;x++) {
+      const r=noise(s.seed,x,z), coarse=noise(s.seed,Math.floor(x/4),Math.floor(z/4));
+      const path=8+Math.abs(z-14)*0.35+Math.max(0,z-20)*0.34+((s.seed%7)-3)*0.35;
+      const river=Math.abs(x-path)-(z<10?1.8:z>22?3.2:2);
+      const ridge=Math.max(0,8-Math.abs(x-22)*0.52-z*0.82,
+        5-Math.abs(x-4)*0.7-Math.abs(z-9)*0.68,
+        4-Math.abs(x-30)*0.58-Math.abs(z-13)*0.6);
+      let ground=Math.floor(3.1+ridge+coarse*0.86+r*0.28);
+      if(river<2.1) ground=river<0 ? (river<-1?0:1) : 2;
+      if(x>=12&&x<=24&&z>=12&&z<=21) ground=3;
+      for(let y=0;y<=Math.max(2,ground);y++) {
+        let material = y>ground ? 5 : y===ground ?
+          (ground<=2 ? 4 : ground>=9 ? 6 : ground>=7&&r>0.3 ? 3 : 1)
+          : y<ground-1 ? 3 : 2;
+        s.voxels[index(x,y,z)] = material;
+      }
+    }
+  }
+  function event(s,kind,id,message,extra={}) {
+    const e={tick:s.tick, seq:++s.serial, kind, id, message,...extra};
+    s.events.push(e);
+    if(s.events.length>90) s.events.shift();
+  }
+  function stand(s,kind,x,z,ignore) {
+    check(inside(x,z),"超出边界");
+    const y=top(s,x,z)+1;
+    check(y>0&&surface(s,x,z)!==5,"需要坚实的地面");
+    check(y+HEIGHT[kind]<=H,"上方空间不足");
+    const other=at(s,x,z);
+    check(!other||other.id===ignore,"目标格已占用");
+    return y;
+  }
+  function add(s,kind,x,z) {
+    check(KINDS.includes(kind),"未知实体");
+    check(s.entities.length<MAX_ENTITIES,"实体数量已达上限");
+    const y=stand(s,kind,x,z);
+    const id=kind+"-"+String(++s.next).padStart(3,"0");
+    const a={id,kind,x,y,z};
+    if(kind==="cell") Object.assign(a,{energy:100,capacity:100});
+    if(kind==="lamp") Object.assign(a,{light:false,cell:null});
+    if(kind==="rover") Object.assign(a,{energy:320,capacity:320,blocked:false,trail:[],travel:0});
+    if(DEFAULT[kind]) a.proc=VM.start(DEFAULT[kind],kind);
+    s.entities.push(a); return a;
+  }
+  const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)+Math.abs(a.z-b.z);
+  function link(s) {
+    for(const lamp of s.entities) if(lamp.kind==="lamp") {
+      // Pick the oldest adjacent cell. Links are derived, never authority supplied by the guest.
+      const cell=s.entities.find(a=>a.kind==="cell"&&dist(a,lamp)===1);
+      const next=cell?.id||null;
+      if(lamp.cell!==next) lamp.light=false;
+      lamp.cell=next;
+      if(!cell?.energy) lamp.light=false;
+    }
+  }
+  function init(seed=42) {
+    check(integer(seed,0,999999),"种子应为 0–999999 的整数");
+    const s={seed,tick:0,revision:0,next:0,serial:0,spent:0,events:[],entities:[],voxels:new Uint8Array(W*H*D)};
+    makeTerrain(s);
+    add(s,"lamp",17,16); add(s,"cell",18,16); add(s,"rover",14,19);
+    for(const [x,z,k] of [[14,13,"pine"],[22,14,"maple"],[19,21,"rock"],[12,17,"crystal"],[21,18,"pine"]]) add(s,k,x,z);
+    for(let z=1;z<D-1;z++) for(let x=1;x<W-1;x++) {
+      if(x>=12&&x<=23&&z>=12&&z<=22 || top(s,x,z)>9||surface(s,x,z)===5) continue;
+      const p=noise(seed+245,x,z);
+      if(p>0.135 || s.entities.some(a=>Math.abs(x-a.x)+Math.abs(z-a.z)<((a.kind==="pine"||a.kind==="maple")?3:2)))continue;
+      const r=noise(seed+77,x,z);
+      const k=surface(s,x,z)===4?"rock":r<0.50?"pine":r<0.69?"maple":r<0.91?"rock":"crystal";
+      add(s,k,x,z);
+    }
+    link(s);
+    event(s,"origin",null,"世界生成 · seed "+seed);
+    return s;
+  }
+  function free(s,a,dx,dz) {
+    const x=a.x+dx,z=a.z+dz;
+    return inside(x,z)&&!at(s,x,z)&&surface(s,x,z)!==5&&
+      Math.abs(top(s,x,z)+1-a.y)<=1&&top(s,x,z)+1+HEIGHT[a.kind]<=H;
+  }
+  function inputs(s,a) {
+    if(a.kind==="lamp") {
+      const c=get(s,a.cell);
+      return {"cell.energy":c?.energy??0,"cell.capacity":c?.capacity??0,"self.light":a.light};
+    }
+    return {"self.x":a.x,"self.y":a.y,"self.z":a.z,"self.energy":a.energy,"self.capacity":a.capacity,
+      "self.blocked":a.blocked,"sense.north":free(s,a,0,-1),"sense.south":free(s,a,0,1),
+      "sense.east":free(s,a,1,0),"sense.west":free(s,a,-1,0)};
+  }
+  function power(s,a){return a.kind==="lamp"?get(s,a.cell):a;}
+  function spend(s,b,n){check(b.energy>=n,"能量不足"); b.energy-=n; s.spent+=n;}
+  function advance(s) {
+    const actors=s.entities.filter(a=>a.proc);
+    const plans=[];
+    // No writes to public positions or batteries during observation and execution.
+    for (const a of actors) {
+      const p=a.proc;
+      if(p.status==="fault"||p.status==="done")continue;
+      const b=power(s,a);
+      if(!b?.energy) {p.status="unpowered"; p.lastCost=0; continue;}
+      const draft=structuredClone(p);
+      const out=VM.resume(draft,a.kind,inputs(s,a));
+      const dx=out["self.dx"]||0,dz=out["self.dz"]||0;
+      plans.push({a,b,draft,out,dx,dz,ok:!(dx||dz)||free(s,a,dx,dz)});
+    }
+    const offset=plans.length?s.tick%plans.length:0;
+    s.tick++;
+    for(let i=0;i<plans.length;i++) {
+      const {a,b,draft,out,dx,dz,ok}=plans[(i+offset)%plans.length];
+      if(!b.energy)continue; // A shared supply was exhausted; no speculative writes survive.
+      a.proc=draft;
+      spend(s,b,1); // one unit for the slice, including faults and pure loops
+      if(draft.status==="fault") event(s,"fault",a.id,draft.error);
+      if(draft.status==="done") event(s,"process",a.id,"程序结束");
+      if(a.kind==="lamp") {
+        const old=a.light;
+        a.light=b.energy>0 && !["fault","done"].includes(draft.status) &&
+          (out["self.light"]??a.light);
+        if(old!==a.light) event(s,"light",a.id,a.light?"信标灯点亮":"信标灯熄灭");
+      } else if(dx||dz) {
+        const x=a.x+dx,z=a.z+dz;
+        a.blocked=!ok||!!at(s,x,z)||b.energy<1;
+        if(!a.blocked) {
+          spend(s,b,1); a.trail.push([a.x,a.y,a.z]); if(a.trail.length>12)a.trail.shift();
+          a.x=x;a.y=top(s,x,z)+1;a.z=z;a.travel++;
+          event(s,"move",a.id,"移动至 "+[a.x,a.y,a.z].join(" · "));
+        } else event(s,"blocked",a.id,"移动被阻止");
+      }
+      if(!b.energy)event(s,"empty",b.id,"可用能量耗尽");
+    }
+    for(const a of actors) {
+      if(!power(s,a)?.energy) {
+        if(a.kind==="lamp"&&a.light){a.light=false;event(s,"light",a.id,"信标灯熄灭");}
+        if(!["fault","done"].includes(a.proc.status))a.proc.status="unpowered";
+      }
+    }
+  }
+  const spec={
+    add:["kind","x","z"], move:["id","x","z"], remove:["id"], terrain:["x","z","material"],
+    power:["id","energy","capacity"], program:["id","source"], restart:["id"]
+  };
+  function command(s,c) {
+    check(c&&typeof c==="object"&&typeof c.op==="string"&&Object.hasOwn(spec,c.op),"无效操作");
+    const keys=spec[c.op];
+    check(Object.keys(c).length===keys.length+1&&keys.every(k=>Object.hasOwn(c,k)),"参数不匹配");
+    let a=get(s,c.id);
+    if(keys.includes("id"))check(a,"找不到实体");
+    const {x,z}=c;
+    let message;
+    switch(c.op) {
+      case "add":
+        a=add(s,c.kind,x,z);message="放置 "+NAMES[c.kind];break;
+      case "move":
+        a.y=stand(s,a.kind,x,z,a.id);a.x=x;a.z=z;
+        if(a.trail)a.trail=[];
+        message="重定位至 "+[x,a.y,z].join(" · ");break;
+      case "remove":
+        s.entities.splice(s.entities.indexOf(a),1);
+        message="移除 "+NAMES[a.kind];break;
+      case "terrain": {
+        check(inside(x,z)&&!at(s,x,z),"不可编辑占用格或边界外");
+        const y=top(s,x,z),m=c.material;
+        check([0,1,3,4,5,7].includes(m),"无效材质");
+        check(m?y<H-1:y>0,"超出可编辑高度");
+        s.voxels[index(x,m?y+1:y,z)]=m;
+        message=(m?"垒高 "+MAT[m]:"移除顶层")+" ("+x+", "+z+")";
+        break;
+      }
+      case "power":
+        check("capacity" in a&&integer(c.capacity,1,9999)&&integer(c.energy,0,c.capacity),"需要满足 0 ≤ E ≤ C ≤ 9999");
+        a.capacity=c.capacity; a.energy=c.energy;
+        message="设置 E / C = "+c.energy+" / "+c.capacity;break;
+      case "program": case "restart":
+        check(a.proc,"没有可执行进程");
+        a.proc=VM.start(c.op==="program"?c.source:a.proc.source,a.kind);
+        if(a.kind==="lamp")a.light=false;
+        if(a.kind==="rover")a.blocked=false;
+        message=c.op==="restart"?"重启进程":"安装并重启程序";break;
+    }
+    link(s);s.revision++;
+    event(s,"edit",a?.id??null,message,{op:c.op});
+    return a?.id??null;
+  }
+  function verify(s) {
+    const cells=new Set(),ids=new Set();
+    check(s.voxels.length===W*H*D,"体素尺寸异常");
+    for(const a of s.entities) {
+      const key=a.x+","+a.z;
+      check(!cells.has(key)&&!ids.has(a.id),"碰撞或重复 ID");
+      cells.add(key);ids.add(a.id);
+      check(inside(a.x,a.z)&&a.y===top(s,a.x,a.z)+1&&surface(s,a.x,a.z)!==5&&a.y+HEIGHT[a.kind]<=H,"无支撑实体");
+      if("capacity" in a)check(integer(a.energy,0,a.capacity),"能量越界");
+      if(a.kind==="lamp"&&a.light)check(power(s,a)?.energy>0&&dist(a,power(s,a))===1,"无源发光");
+    }
+    return true;
+  }
+  G.World=Object.freeze({W,H,D,DAY,MAX_ENTITIES,MAT,KINDS,NAMES,HEIGHT,DEFAULT,ALT,integer,check,noise,index,
+    inside,top,surface,get,at,init,advance,command,verify,inputs,power});
+})(globalThis.Logos);
+
+// Deterministic command journal. Snapshots are rebuilt from the seed and accepted edits.
+// Only the selected experiment is exported. A fork copies its prefix, never changes its parent.
+(function(G){
+  "use strict";
+  const W=G.World, {check,integer}=W;
+  const LIMIT=12000, OPS=256, BRANCHES=8, PERIOD=64, FORMAT="genesis.logos.1";
+  const copy=x=>structuredClone(x);
+  function digest(value) {
+    // FNV-1a over UTF-16 code units. Regression/corruption check, not authentication.
+    let h=0x811c9dc5;
+    const str=JSON.stringify(value);
+    for(let i=0;i<str.length;i++)h=Math.imul(h^str.charCodeAt(i),16777619);
+    return (h>>>0).toString(16).padStart(8,"0");
+  }
+  function fingerprint(s) {
+    const {voxels,...rest}=s;
+    return digest([rest,Array.from(voxels)]);
+  }
+  function branch(id,name,state,log=[],parent=null) {
+    return {id,name,head:state,log,parent,cache:new Map()};
+  }
+  function checkpoint(b) {
+    const t=b.head.tick;
+    if(t%PERIOD===0||t===0)b.cache.set(t,copy(b.head));
+  }
+  function atTick(b,t) {
+    check(integer(t,0,b.head.tick),"时间点无效");
+    if(t===b.head.tick)return b.head;
+    let best=-1;
+    for(const k of b.cache.keys()) if(k<=t&&k>best)best=k;
+    const s=best<0?W.init(b.head.seed):copy(b.cache.get(best));
+    let j=s.revision;
+    for(;;) {
+      while(j<b.log.length&&b.log[j].tick===s.tick)W.command(s,b.log[j++].command);
+      if(s.tick%PERIOD===0&&!b.cache.has(s.tick))b.cache.set(s.tick,copy(s));
+      if(s.tick===t)return s;
+      W.advance(s);
+    }
+  }
+  function record(b) {
+    const payload={format:FORMAT,seed:b.head.seed,tick:b.head.tick,log:copy(b.log),state:fingerprint(b.head)};
+    return {...payload,checksum:digest(payload)};
+  }
+  function recover(data) {
+    check(data&&data.format===FORMAT&&Array.isArray(data.log)&&data.log.length<=OPS&&integer(data.tick,0,LIMIT),"存档版本或规模无效");
+    const {format,seed,tick,log,state,checksum}=data;
+    check(JSON.stringify(data).length<1500000&&digest({format,seed,tick,log,state})===checksum,"存档校验失败");
+    const b=branch(1,"导入世界",W.init(seed));
+    for(const item of log) {
+      check(item&&integer(item.tick,b.head.tick,tick),"操作时间异常");
+      while(b.head.tick<item.tick){checkpoint(b); W.advance(b.head);}
+      W.command(b.head,item.command); b.log.push(copy(item));
+    }
+    while(b.head.tick<tick){checkpoint(b); W.advance(b.head);}
+    W.verify(b.head);
+    check(fingerprint(b.head)===state,"重放终态不一致");
+    checkpoint(b);
+    return b;
+  }
+  class Session {
+    constructor(seed=42) {
+      this.b=branch(1,"原生世界",W.init(seed));
+      this.all=[this.b]; this.cursor=this.b.head; checkpoint(this.b);
+    }
+    get live(){return this.cursor===this.b.head;}
+    step(count=1) {
+      check(integer(count,1,256),"每次推进 1–256 tick");
+      if(!this.live) {
+        this.cursor=atTick(this.b,Math.min(this.cursor.tick+count,this.b.head.tick));
+      } else {
+        check(this.b.head.tick<LIMIT,"本次实验已到上限，请导出记录");
+        const stop=Math.min(this.b.head.tick+count,LIMIT);
+        while(this.cursor.tick<stop) {
+          W.advance(this.cursor);
+          checkpoint(this.b);
+        }
+      }
+    }
+    edit(c) {
+      check(this.live,"历史为只读，请先在此分叉");
+      check(this.b.log.length<OPS,"干预次数已达上限");
+      const id=W.command(this.cursor,c);
+      this.b.log.push({tick:this.cursor.tick,command:copy(c)});
+      checkpoint(this.b);
+      return id;
+    }
+    fork() {
+      check(this.all.length<BRANCHES,"分支最多 "+BRANCHES+" 个");
+      const id=this.all.length+1;
+      const t=this.cursor.tick;
+      const b=branch(id,"分支 "+String(id).padStart(2,"0"),copy(this.cursor),
+        copy(this.b.log.slice(0,this.cursor.revision)),{id:this.b.id,tick:t});
+      for(const [k,s] of this.b.cache) if(k<=t)b.cache.set(k,s);
+      b.cache.set(t,copy(this.cursor));
+      this.b=b;this.all.push(b);this.cursor=b.head;
+    }
+    save(){return record(this.b);}
+    view() {
+      return {state:copy(this.cursor), tip:this.b.head.tick, live:this.live, id:this.b.id,
+        branches:this.all.map(b=>({id:b.id,name:b.name,tick:b.head.tick,parent:b.parent})),
+        edits:this.b.log.map(({tick,command})=>({tick,op:command.op,id:command.id})),limit:LIMIT};
+    }
+    handle(m) {
+      let selected=null,notice="";
+      switch(m.type) {
+        case "view":break;
+        case "step":this.step(m.count);break;
+        case "edit":selected=this.edit(m.command);break;
+        case "seek":this.cursor=atTick(this.b,m.tick);break;
+        case "fork":this.fork();notice="已保留原轨迹，当前分支可以编辑";break;
+        case "switch":{
+          const b=this.all.find(b=>b.id===m.id);check(b,"分支不存在");this.b=b;this.cursor=b.head;break;
+        }
+        case "new":{
+          const fresh=new Session(m.seed);Object.assign(this,fresh);notice="新世界已生成";break;
+        }
+        case "save":return {file:this.save()};
+        case "load":{
+          const b=recover(m.file);
+          this.b=b; this.all=[b]; this.cursor=b.head;
+          notice="已重新结算并校验全部操作";break;
+        }
+        case "verify":{
+          const b=recover(this.save());
+          notice="回放通过 · T"+b.head.tick+" · "+fingerprint(b.head);break;
+        }
+        default:throw Error("未知会话操作");
+      }
+      return {...this.view(),selected,notice};
+    }
+  }
+  G.Session=Session;
+  G.Replay=Object.freeze({recover,record,fingerprint,digest,LIMIT,OPS,BRANCHES,FORMAT});
+})(globalThis.Logos);
+</script>
+<script id="dispatch" type="text/plain">"use strict";
+const session=new Logos.Session(42);
+session.step(4);
+self.onmessage = ({data})=>{
+  try { self.postMessage({ok:true,data:session.handle(data)}); }
+  catch(e) { self.postMessage({ok:false,error:e.message}); }
+};
+</script>
+<script>// Orthographic voxel renderer. The same per-pixel depth winners drive object and terrain picking.
+// Everything in this module is view state. Never mutates simulation objects.
+(function(G){
+  "use strict";
+  const {W,D,DAY,top,noise,index}=G.World;
+  const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+  const palette=[0,0x8cb962,0x935940,0x788492,0xe9b66f,0x35b6ce,0xe4f4fa,0xbf674d];
+  const rgb=(hex,k,sun)=>{
+    const r=hex>>16, g=(hex>>8)&255, b=hex&255;
+    return (255<<24) | (Math.min(255,b*k*(0.76+sun*0.24)+24*(1-sun))<<16)
+      | (Math.min(255,g*k*(0.37+sun*0.63)+6*(1-sun))<<8)
+      | Math.min(255,r*k*(0.28+sun*0.72));
+  };
+  class Renderer {
+    constructor(canvas) {
+      this.canvas=canvas; this.ctx=canvas.getContext("2d",{alpha:false});
+      this.reset();this.grid=false;
+    }
+    reset() {
+      this.yaw=0.57;this.pitch=0.61;this.zoom=1;this.tx=16;this.tz=16;this.ty=3;
+    }
+    pan(dx,dy) {
+      const u=dx/this.unit,v=dy/this.unit/this.sp;
+      this.tx-=this.cy*u+this.sy*v;this.tz+=this.sy*u-this.cy*v;
+      this.tx=clamp(this.tx,-5,37);this.tz=clamp(this.tz,-5,37);
+    }
+    rotate(dx,dy) {
+      this.yaw-=dx*0.007;this.pitch=clamp(this.pitch+dy*0.006,0.17,1.48);
+    }
+    focus(a) { this.tx=a.x+0.5;this.tz=a.z+0.5;this.ty=a.y+0.4; }
+    resize(w,h) {
+      if(this.w===w&&this.h===h)return;
+      this.w=this.canvas.width=w; this.h=this.canvas.height=h;
+      this.img=this.ctx.createImageData(w,h);
+      this.col=new Uint32Array(this.img.data.buffer);
+      this.zbuf=new Float32Array(w*h);this.ids=new Int32Array(w*h);
+      this.key=null;
+    }
+    project(x,y,z) {
+      x-=this.tx;z-=this.tz;y-=this.ty;
+      const d=this.sy*x+this.cy*z;
+      return [this.cx+this.unit*(this.cy*x-this.sy*z),this.my+this.unit*(d*this.sp-y*this.cp),d*this.cp+y*this.sp];
+    }
+    // Convex parallelogram scan converter. Sample pixel centers, use a half-open span on each edge.
+    face(a,b,c,d,color,id) {
+      const w=this.w,h=this.h;
+      const ymin=Math.max(0,Math.ceil(Math.min(a[1],b[1],c[1],d[1])-0.5));
+      const ymax=Math.min(h,Math.ceil(Math.max(a[1],b[1],c[1],d[1])-0.5));
+      const u=b[0]-a[0],v=b[1]-a[1],p=d[0]-a[0],q=d[1]-a[1];
+      const det=u*q-p*v;
+      if(ymin>=ymax||Math.abs(det)<0.000001)return;
+      const dzdx=((b[2]-a[2])*q-(d[2]-a[2])*v)/det;
+      const dzdy=((d[2]-a[2])*u-(b[2]-a[2])*p)/det;
+      const pts=[a,b,c,d,a];
+      for(let y=ymin;y<ymax;y++) {
+        const row=y+0.5;
+        let x0=1e9,x1=-1e9;
+        for(let i=0;i<4;i++){
+          const l=pts[i],r=pts[i+1];
+          if((l[1]>row)===(r[1]>row))continue;
+          const x=l[0]+(row-l[1])*(r[0]-l[0])/(r[1]-l[1]);
+          if(x<x0)x0=x;if(x>x1)x1=x;
+        }
+        x0=Math.max(0,Math.ceil(x0-0.5));x1=Math.min(w,Math.ceil(x1-0.5));
+        let depth=a[2]+dzdx*(x0+0.5-a[0])+dzdy*(row-a[1]),pos=y*w+x0;
+        for(let x=x0;x<x1;x++,pos++,depth+=dzdx) {
+          if(depth+0.000002<this.zbuf[pos])continue;
+          this.zbuf[pos]=depth;this.col[pos]=color;
+          if(id!==0)this.ids[pos]=id;
+        }
+      }
+    }
+    box(x,y,z,sx,sy,sz,hex,id,k=1,emit=false,mask=7) {
+      const sun=emit?1:this.sun;
+      const l=this.cy>=0?z+sz:z,r=this.cy>=0?z:z+sz;
+      const n=this.sy>=0?x+sx:x,f=this.sy>=0?x:x+sx;
+      const a=this.project(n,y+sy,l),b=this.project(f,y+sy,l),d=this.project(n,y+sy,r);
+      if(mask&4)this.face(a,b,this.project(f,y+sy,r),d,rgb(hex,k,sun),id);
+      if(mask&3){
+        const low=this.project(n,y,l);
+        if(mask&1)this.face(a,b,this.project(f,y,l),low,rgb(hex,k*(this.cy>0?0.83:0.62),sun),id);
+        if(mask&2)this.face(a,d,this.project(n,y,r),low,rgb(hex,k*(this.sy>0?0.63:0.88),sun),id);
+      }
+    }
+    terrain(s) {
+      const h=new Int8Array(W*D), shade=new Float32Array(W*D);
+      for(let z=0;z<D;z++)for(let x=0;x<W;x++)h[z*W+x]=top(s,x,z);
+      const read=(x,z)=>x<0||z<0||x>=W||z>=D?-1:h[z*W+x];
+      for(const a of s.entities) if(!a.proc) {
+        const tree=a.kind==="pine"||a.kind==="maple";
+        for(let k=0;k<(tree?4:1);k++){
+          const x=a.x+k,z=a.z-Math.floor(k/2);
+          if(x>=W||z<0)continue;
+          const i=x+z*W;
+          shade[i]=Math.max(shade[i],tree?0.32-k*0.045:0.2);
+          if(tree&&z+1<D)shade[i+W]=Math.max(shade[i+W],0.13);
+        }
+      }
+      for(let z=0;z<D;z++)for(let x=0;x<W;x++) {
+        const j=z*W+x,hi=h[j],id=-1-j;
+        const ez=read(x,z+(this.cy>=0?1:-1)),ex=read(x+(this.sy>=0?1:-1),z);
+        const north=read(x,z-1),west=read(x-1,z);
+        let shadow=shade[j]+(north>hi?0.09:0)+(west>hi?0.17:0);
+        if(read(x-2,z+1)>=hi+3)shadow+=0.13;
+        const n=noise(s.seed+17,x,z),m=noise(s.seed+18,x,z);
+        for(let y=Math.max(0,Math.min(hi,ez+1,ex+1));y<=hi;y++){
+          const mat=s.voxels[index(x,y,z)],water=mat===5;
+          const mask=(y===hi?4:0)|(y>ez?1:0)|(y>ex?2:0);
+          let hex=palette[mat];
+          if(mat===1) hex=hi>=5?0x7aaa64:((x+z)%9<4?0x9dc76a:0x94c464);
+          if(water)hex=s.voxels[index(x,y-1,z)]===5?0x229dba:0x52c8ce;
+          const k=(0.94+n*0.105+(y%2)*0.018)*(y===hi?1-shadow:0.74+0.24*y/Math.max(hi,1));
+          if(mat===1&&mask&3){
+            this.box(x,y,z,1,0.76,1,0x9e724f,id,k,false,mask&3);
+            this.box(x,y+0.76,z,1,0.24,1,hex,id,k,false,mask);
+          }else this.box(x,y,z,1,1,1,hex,id,k,false,mask);
+          if(y!==hi)continue;
+          if(water&&m<0.41){
+            this.box(x+0.1,y+1,z+0.17+n*0.61,0.2+m,0.014,0.064,0x98edf0,id,k);
+          } else if(mat===1&&m>0.77&&shade[j]<0.16) {
+            this.box(x+0.24,y+1,z+0.28,0.10,0.13,0.10,0x61984e,id,k);
+            this.box(x+0.39,y+1,z+0.35,0.08,0.21,0.10,0x62944d,id,k);
+            if(m>0.94)this.box(x+0.37,y+1.21,z+0.32,0.14,0.12,0.14,n>0.5?0xffe8a1:0xf59275,id,k);
+          }
+          if(this.grid) {
+            this.box(x,y+1.001,z,1,0.004,0.035,hex,id,k*0.66);
+            this.box(x,y+1.001,z,0.035,0.004,1,hex,id,k*0.66);
+          }
+        }
+      }
+    }
+    entity(a,id,s) {
+      const x=a.x+0.5,y=a.y,z=a.z+0.5;
+      const n=noise(871,a.x,a.z);
+      const cube=(h,w,t,c,b=0,d=0,l=w,em=false,k=1)=>this.box(x-w/2+b,y+h,z-l/2+d,w,t,l,c,id,k,em);
+      if(a.kind==="pine"){
+        const k=0.88+0.12*n;
+        cube(0,0.39,2,0x855039);
+        const leaves=[0x216957,0x258565,0x399756,0x64ac5d];
+        for(let i=0;i<4;i++) {
+          const w=(2.45-i*0.56)*k;
+          cube(0.88+i*0.86,w,0.88,leaves[i],0,0,w,false,k);
+          if(i<3)cube(0.92+i*0.86,w+0.42,0.61,leaves[i],0,0,w*0.54,false,k);
+        }
+        cube(4.34,0.36,0.52,0x86bd66);
+      } else if(a.kind==="maple"){
+        const c=n>0.48?[0xc15636,0xe67842,0xf99154,0xffad61]:[0xc38534,0xe2a943,0xf9c552,0xffdf76];
+        cube(0,0.48,2.3,0x734831);cube(1.32,2.12,1.3,c[0]);
+        cube(1.65,2.94,1.03,c[1],0,0,1.64);cube(1.73,1.6,1.14,c[2],0,0,2.81);
+        cube(2.5,2.1,0.85,c[2],-0.1);cube(3.32,1.15,0.56,c[3],0.12,0);
+      } else if(a.kind==="rock"){
+        cube(0,0.92,0.54,0x818e93);cube(0.45,0.6,0.34,0x9ea8a7,-0.09,0,0.68);
+        cube(0,0.35,0.36,0x6b7984,0.33,0.31);
+      } else if(a.kind==="crystal"){
+        cube(0,0.92,0.27,0x596479);cube(0.21,0.39,1.47,0x8f96fc,-0.12,0.02);
+        cube(1.61,0.24,0.32,0xc6d7ff,-0.12,0.02);
+        cube(0.23,0.27,0.87,0x89d0ff,0.24,0.12);cube(0.2,0.31,0.64,0xd2abfc,-0.22,0.32);
+      } else if(a.kind==="lamp"){
+        cube(0,0.96,0.26,0x334451);cube(0.26,0.72,0.23,0xe99d39);
+        cube(0.45,0.28,1.3,0x364654);cube(1.55,0.44,0.28,0xeb9d43);
+        cube(1.78,0.94,0.15,0x293949);cube(1.93,0.76,0.77,a.light?0xffef96:0x788698,0,0,0.76,a.light,1.12);
+        cube(2.7,1,0.15,0x384554);cube(2.85,0.48,0.12,0xe0a347);
+      } else if(a.kind==="cell"){
+        cube(0,0.91,0.81,0x374453);cube(0.81,0.94,0.12,0xc4d1d3);
+        cube(0.94,0.49,0.06,a.energy?0x97f99e:0xfe8b73,0,0,0.47,true);
+        for(let i=0;i<4;i++)cube(0.13+0.16*i,0.58,0.10,i<a.energy*4/a.capacity?0x8ff9ad:0x172736,0,0.46,0.03,true);
+      } else if(a.kind==="rover"){
+        for(const t of [-1,1]){cube(0,0.31,0.43,0x263951,0.245*t,0,0.55);cube(0.5,0.17,0.49,0xd4dfde,0.43*t,0,0.42);}
+        cube(0.35,0.65,0.64,0xefae4f,0,0,0.54);cube(0.98,0.88,0.73,0xf9f8e1,0,0,0.78);
+        cube(1.12,0.77,0.42,0x233b50,0,0.39,0.08);
+        for(const t of [-1,1])cube(1.24,0.10,0.15,a.energy?0x86edff:0x546074,t*0.17,0.44,0.06,true);
+        cube(1.71,0.08,0.21,0x444f58,-0.23);cube(1.9,0.15,0.1,0xf57342,-0.23);
+      }
+    }
+    pick(x,y) {
+      if(x<0||x>=this.w||y<0||y>=this.h)return null;
+      const id=this.ids[Math.floor(y)*this.w+Math.floor(x)];
+      if(id>0)return this.state.entities[id-1]?.id??null;
+      if(id<0)return {x:(-id-1)%W,z:Math.floor((-id-1)/W)};
+      return null;
+    }
+    draw(s,selected,hover=null) {
+      this.state=s;
+      const w=this.w,h=this.h,ctx=this.ctx;
+      this.cy=Math.cos(this.yaw);this.sy=Math.sin(this.yaw);this.sp=Math.sin(this.pitch);this.cp=Math.cos(this.pitch);
+      // Fit the full relief, including the tallest canopy, to the home view at any yaw.
+      const reach=16*(Math.abs(this.sy)+Math.abs(this.cy))*this.sp;
+      const near=reach+3*this.cp;
+      let high=reach;
+      if(this.fitSeed!==s.seed||this.fitRev!==s.revision||this.key===null){
+        this.profile=[];
+        for(let z=0;z<D;z++)for(let x=0;x<W;x++)this.profile.push([x+0.5,z+0.5,top(s,x,z)+1,0.5]);
+        for(const a of s.entities)if(!a.proc)this.profile.push([a.x+0.5,a.z+0.5,a.y+G.World.HEIGHT[a.kind],1.5]);
+        this.fitSeed=s.seed;this.fitRev=s.revision;
+      }
+      for(const [x,z,y,margin] of this.profile)
+        high=Math.max(high,(y-3)*this.cp-((x-16)*this.sy+(z-16)*this.cy)*this.sp+margin*reach/16);
+      this.unit=Math.min(w/49,h/(high+near+4))*this.zoom;
+      this.cx=w*0.5;this.my=h*0.49+(high-near)*this.unit*0.5/this.zoom;
+      const phase=Math.floor((s.tick%DAY)/6)*6;
+      this.sun=0.59+0.41*Math.cos(phase*Math.PI*2/DAY);
+      const key=[s.seed,s.revision,this.yaw,this.pitch,this.zoom,this.tx,this.ty,this.tz,phase,this.grid].join("/");
+      if(key!==this.key){
+        this.key=key;
+        this.background(s);
+        this.zbuf.fill(-1e6);this.ids.fill(0);
+        this.terrain(s);
+        s.entities.forEach((a,i)=>{if(!a.proc&&a.kind!=="cell")this.entity(a,i+1,s);});
+        this.staticCol=this.col.slice();this.staticZ=this.zbuf.slice();this.staticIds=this.ids.slice();
+      } else {
+        this.col.set(this.staticCol);this.zbuf.set(this.staticZ);this.ids.set(this.staticIds);
+      }
+      s.entities.forEach((a,i)=>{if(a.proc||a.kind==="cell")this.entity(a,i+1,s);});
+      ctx.putImageData(this.img,0,0);
+      for(const a of s.entities)if(a.kind==="lamp"&&a.light) {
+        const [x,y]=this.project(a.x+0.5,a.y+2.32,a.z+0.5);
+        if(this.pick(x,y)!==a.id)continue;
+        const r=this.unit*2.2;
+        const g=ctx.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,"rgba(255,247,153,0.78)");g.addColorStop(0.38,"rgba(255,195,42,0.32)");g.addColorStop(1,"rgba(255,157,30,0)");
+        ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+      }
+      const mark=(target,active)=>{
+        if(!target)return;
+        const a=typeof target==="string"?G.World.get(s,target):target;
+        if(!a)return;
+        const base=top(s,a.x,a.z)+1.03;
+        const [x,y]=this.project(a.x+0.5,base,a.z+0.5);
+        ctx.save();ctx.lineJoin="round";ctx.strokeStyle=active?"#e1ffa0":"#ffffff";ctx.lineWidth=active?2.4:1.4;
+        ctx.shadowColor="#081a1c";ctx.shadowBlur=3;
+        ctx.beginPath();
+        for(const [dx,dz] of [[0,0],[1,0],[1,1],[0,1],[0,0]]){
+          const pt=this.project(a.x+dx,base,a.z+dz);
+          ctx.lineTo(pt[0],pt[1]);
+        }
+        ctx.stroke();
+        if(active&&a.trail?.length){
+          ctx.setLineDash([3,4]);ctx.beginPath();
+          for(const [u,v,w] of a.trail){const t=this.project(u+0.5,v+0.12,w+0.5);ctx.lineTo(t[0],t[1]);}
+          ctx.lineTo(x,y);ctx.stroke();ctx.setLineDash([]);
+        }
+        if(active&&a.id) {
+          const q=this.project(a.x+0.5,base+G.World.HEIGHT[a.kind],a.z+0.5);
+          const bx=q[0],by=q[1]-8;
+          ctx.beginPath();ctx.moveTo(bx-6,by-7);ctx.lineTo(bx,by);ctx.lineTo(bx+6,by-7);
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+      mark(hover,false);mark(selected,true);
+    }
+    background(s) {
+      const w=this.w,h=this.h;
+      const sky=this.ctx.createRadialGradient(w*0.52,h*0.36,0,w*0.52,h*0.42,Math.max(w,h)*0.76);
+      sky.addColorStop(0,this.sun>0.5?"#31495a":"#202f55");
+      sky.addColorStop(0.64,this.sun>0.5?"#182735":"#131e32");
+      sky.addColorStop(1,"#0d151f");
+      const c=this.ctx;c.fillStyle=sky;c.fillRect(0,0,w,h);
+      c.fillStyle="rgba(184,221,244,0.145)";
+      for(let i=12;i<w;i+=24)for(let j=12;j<h;j+=24)c.fillRect(i,j,1,1);
+      c.save();c.translate(this.cx,this.my+this.unit*4);c.scale(this.unit*20,this.unit*(13*this.sp+3));
+      const shade=c.createRadialGradient(0,0,0,0,0,1);
+      shade.addColorStop(0,"#020809d9");shade.addColorStop(0.73,"#060c12c9");shade.addColorStop(1,"#07101600");
+      c.fillStyle=shade;c.fillRect(-1,-1,2,2);c.restore();
+      this.col.set(new Uint32Array(c.getImageData(0,0,w,h).data.buffer));
+    }
+  }
+  G.Renderer=Renderer;
+})(globalThis.Logos);
+</script>
+<script>(function(){
+  "use strict";
+  const {World:W,Renderer,Session,VM}=globalThis.Logos;
+  const el=id=>document.getElementById(id);
+  const all=selector=>Array.from(document.querySelectorAll(selector));
+  const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const idNum=id=>id.split("-")[1], pad=t=>String(t).padStart(6,"0");
+  const paths={
+    plus:"M12 5v14M5 12h14",minus:"M5 12h14",close:"M6 6l12 12M18 6 6 18",
+    play:"M6 4v16l13-8Z",pause:"M7 5h3v14H7zM14 5h3v14h-3z",
+    back:"M5 5v14M19 5v14L8 12Z",step:"M19 5v14M5 5v14l11-7Z",
+    first:"M5 5v14m14-14-8 7 8 7",last:"M19 5v14M5 5l8 7-8 7",
+    check:"M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M7 12l3 3 7-7",
+    down:"m6 9 6 6 6-6",home:"M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+    expand:"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+    grid:"M4 4h16v16H4zM4 9h16M4 15h16M9 4v16m6-16v16",
+    branch:"M6 5v13M17 7v1a6 6 0 0 1-6 6H6M4 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+    save:"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",folder:"M3 18V5h7l2 3h9v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+    search:"M17 10a7 7 0 1 0-14 0 7 7 0 1 0 14 0m-2 5 6 6",
+    help:"M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 3h.01",
+    cube:"M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10",
+    layers:"M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5",
+    panel:"M3 4h18v16H3ZM14 4v16",cursor:"M4 3l16 10-7 1-4 7Z",
+    move:"M3 12h18M12 3v18M9 6l3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3",
+    trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+    lamp:"M9 17h6m-5 4h4M9 14c0-2-3-3-3-6a6 6 0 0 1 12 0c0 3-3 4-3 6Z",
+    cell:"M8 5V3h8v2M6 5h12v16H6zM13 8l-3 5h4l-3 5",
+    rover:"M5 7h14v11H5zM12 3v4m-3 4v2m6-2v2M2 10v6m20-6v6M8 18v3m8-3v3",
+    pine:"M12 2 5 11h3l-5 7h18l-5-7h3ZM12 18v4",
+    maple:"M12 22V11m-4 1 4 4 4-4M7 17a5 5 0 0 1-1-10 6 6 0 0 1 12 0 5 5 0 0 1-1 10Z",
+    rock:"M2 16l5-9 8-3 7 9-2 6H5zM7 7l6 5-2 7m2-7 7-2",
+    crystal:"M12 2 5 9l7 13 7-13zM5 9h14m-7-7v20",
+    code:"m7 6-5 6 5 6m10-12 5 6-5 6M14 4l-4 16"
+  };
+  function icon(k){
+    return '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="'+
+      (["play","pause"].includes(k)?"currentColor":"none")+'" aria-hidden="true"><path d="'+(paths[k]||paths.cube)+'"/></svg>';
+  }
+  all("[data-icon]").forEach(b=>b.insertAdjacentHTML("afterbegin",icon(b.dataset.icon)));
+  const colors={lamp:"#ffca75",cell:"#98df9f",rover:"#8ad6ff",crystal:"#b4a4f8",pine:"#69b69e",maple:"#f59964",rock:"#9aa9b5"};
+  const symbol=k=>'<span style="color:'+(colors[k]||"#9db2c3")+'">'+icon(k)+'</span>';
+  const stages={ready:"就绪",unpowered:"断电",yield:"已让出",budget:"时间片用尽",fault:"异常",done:"已结束"};
+  const mats=["空气","草地","泥土","岩层","砂砾","水","积雪","红土"];
+  const status=a=>a.proc?stages[a.proc.status]:a.kind==="cell"?(a.energy?"可供电":"空"):"静态";
+  const canvas=el("canvas"),r=new Renderer(canvas);
+  let view,s,selected="lamp-001",hover=null,mode="select",kind="pine",material=1;
+  let pane="events",tab="state",running=false,busy=false,follow=false,pendingSeek=null;
+  let lastPaint="",toastTimer,transport,applyForm,clock,redraw=false,editTarget=null;
+  const modal=el("modal");
+  const current=()=>typeof selected==="string"?W.get(s,selected):null;
+  const on=(id,fn)=>el(id).onclick=fn;
+  function toast(msg,bad=false){
+    const t=el("toast");t.hidden=false;t.textContent=msg;t.classList.toggle("bad",bad);
+    clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true;},bad?5400:2600);
+  }
+  function draw(){
+    if(redraw||!s)return;
+    redraw=true;requestAnimationFrame(()=>{
+      redraw=false;
+      const rect=canvas.getBoundingClientRect();
+      const scale=Math.min(1.65,window.devicePixelRatio||1,1540/Math.max(rect.width,rect.height,1));
+      r.resize(Math.max(1,Math.floor(rect.width*scale)),Math.max(1,Math.floor(rect.height*scale)));
+      if(follow&&current())r.focus(current());
+      r.draw(s,selected,hover);
+      el("compass").style.transform="rotate("+Math.atan2(r.sy,r.cy*r.sp)+"rad)";
+    });
+  }
+  function inline(){
+    const local=new Session(42);local.step(4);el("engine").textContent="LOGOS/0 · LOCAL";
+    return async m=>local.handle(m);
+  }
+  function connect(){
+    if(document.documentElement.dataset.transport==="server"){
+      el("engine").textContent="LOGOS/0 · LOCAL SERVICE";
+      let revision;
+      return async m=>{
+        const reply=await fetch("/session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision,m})});
+        const result=await reply.json();
+        if(!result.ok)throw Error(result.error);
+        revision=result.revision;
+        if(result.data.state)result.data.state.voxels=Uint8Array.from(result.data.state.voxels);
+        return result.data;
+      };
+    }
+    if(!window.Worker)return inline();
+    try {
+      const url=URL.createObjectURL(new Blob([el("logic").textContent,"\n",el("dispatch").textContent],{type:"text/javascript"}));
+      const worker=new Worker(url);
+      URL.revokeObjectURL(url);
+      let waiting=false;
+      el("engine").textContent="LOGOS/0 · WORKER";
+      return m=>new Promise((resolve,reject)=>{
+        if(waiting)return reject(Error("引擎忙"));
+        waiting=true;
+        worker.onmessage=({data})=>{waiting=false;data.ok?resolve(data.data):reject(Error(data.error));};
+        worker.onerror=()=>{waiting=false;reject(Error("工作线程不可用"));};
+        worker.postMessage(m);
+      });
+    }catch(e){return inline();}
+  }
+  async function ask(m){
+    if(busy){
+      if(m.type==="seek")pendingSeek=m.tick;
+      else toast("请等待本次操作完成");
+      return false;
+    }
+    busy=true;
+    try {
+      const next=await transport(m);
+      if(next.file){
+        const url=URL.createObjectURL(new Blob([JSON.stringify(next.file)],{type:"application/json"}));
+        const link=document.createElement("a");
+        link.href=url;link.download="genesis-"+s.seed+"-B"+view.id+"-T"+view.tip+".json";
+        document.body.append(link);link.click();link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),5000);return true;
+      }
+      const past=view&&!view.live;
+      if(!view||view.id!==next.id||["new","load","switch"].includes(m.type)){
+        r.key=null;lastPaint="";follow=false;clearHover();
+        if(m.type==="new"||m.type==="load"){selected="lamp-001";r.reset();tab="state";}
+      }
+      view=next;s=next.state;
+      if(next.selected&&m.command?.op==="add"){selected=next.selected;tab="state";follow=false;}
+      if(typeof selected==="string"&&!current()){selected=null;follow=false;tab="state";}
+      if(next.notice)toast(next.notice);
+      if(running&&((past&&view.live)||s.tick===view.limit))pause();
+      if(!view.live&&mode!=="select")setMode("select");
+      render();return true;
+    }catch(err){
+      pause();toast(err.message,true);
+      if(modal.open)el("error").textContent=err.message;
+      if(s)render();return false;
+    }finally{
+      busy=false;
+      if(pendingSeek!==null){const t=pendingSeek;pendingSeek=null;void ask({type:"seek",tick:t});}
+    }
+  }
+  function updatePlay(){
+    el("play").innerHTML=icon(running?"pause":"play");
+    el("play").setAttribute("aria-label",running?"暂停":"运行");
+    el("status").innerHTML="<i></i>"+(!view?.live?(running?"回放中":"历史"):running?"运行中":"已暂停");
+    el("status").classList.toggle("on",running);
+  }
+  function pause(){
+    running=false;clearInterval(clock);updatePlay();
+  }
+  function play(){
+    if(running){pause();return;}
+    if(!s||busy||modal.open)return;
+    setMode("select");
+    running=true;updatePlay();
+    const speed=Number(el("speed").value);
+    clock=setInterval(()=>{if(!busy)void ask({type:"step",count:speed===20?2:1});},speed===20?50:500/speed);
+  }
+  function seek(t){
+    pause();if(view)void ask({type:"seek",tick:Math.min(view.tip,Math.max(0,t))});
+  }
+  function select(v,open=true){
+    selected=v;tab="state";follow=false;
+    if(open&&v&&innerWidth<=820&&!document.body.classList.contains("focus"))panel("inspector");
+    paintTree();inspect();draw();
+  }
+  function clearHover(){hover=null;el("hint").hidden=true;el("coords").textContent="X —　Y —　Z —";}
+  function panel(id){
+    for(const p of ["tree","inspector"])el(p).classList.toggle("open",p===id&&!el(p).classList.contains("open"));
+  }
+  function isolate(){
+    panel("");const yes=document.body.classList.toggle("focus");
+    el("expand").setAttribute("aria-pressed",yes);
+    draw();
+  }
+  function paintTree(){
+    const q=el("query").value.trim().toLowerCase();
+    const signature=[s.seed,s.revision,view.id,q,selected?.x??selected,view.tip===0].join("|");
+    if(signature!==lastPaint) {
+      lastPaint=signature;
+      const old=new Set(all("#objects details[open]").map(n=>n.dataset.key));
+      const first=!el("objects").childElementCount;
+      let body="";
+      for(const [k,label,kinds] of [["live","运行装置",["lamp","cell","rover"]],["flora","植被",["pine","maple"]],["rock","岩矿",["rock","crystal"]]]){
+        const group=s.entities.filter(a=>kinds.includes(a.kind)&&(!q||(W.NAMES[a.kind]+a.id).includes(q)));
+        if(!group.length)continue;
+        body+='<details data-key="'+k+'" '+(q||old.has(k)||first&&k!=="rock"||group.some(a=>a.id===selected)?"open":"")+'><summary>'+label+'<span>'+group.length+'</span></summary>';
+        for(const a of group)body+='<button class="item'+(selected===a.id?' current':'')+'" data-jump="'+a.id+'">'+symbol(a.kind)+W.NAMES[a.kind]+'<span class="index">'+idNum(a.id)+'</span>'+(k==="live"?'<i id="led-'+a.id+'" class="led"></i>':'')+'</button>';
+        body+='</details>';
+      }
+      el("objects").innerHTML=body||'<p class="note">没有匹配项</p>';
+    }
+    for(const a of s.entities){
+      const dot=el("led-"+a.id);
+      if(dot){
+        dot.className="led "+(a.proc?.error?"fault":a.light||a.energy?"on":"");
+        dot.title=status(a);
+      }
+    }
+  }
+  const section=t=>'<div class="section">'+t+'</div>';
+  const row=(label,value,cls="")=>'<div class="row"><span>'+label+'</span><strong class="'+cls+'">'+value+'</strong></div>';
+  const button=(id,label,k="")=>'<button class="plain" id="'+id+'">'+(k?icon(k):"")+label+'</button>';
+  const jump=id=>'<button class="link" data-jump="'+id+'">'+id+'</button>';
+  function codeView(proc){
+    return '<div class="code">'+proc.source.split("\n").map((line,i)=>'<div class="'+(proc.line===i+1?"line":"")+'"><b>'+(i+1)+'</b>'+esc(line)+'</div>').join("")+'</div>';
+  }
+  function meter(a){
+    return row("能量 E / C",a.energy+" / "+a.capacity,a.energy?"good":"error")+
+      '<div class="meter"><i style="width:'+100*a.energy/a.capacity+'%"></i></div>';
+  }
+  function describe(a){
+    let body=section("空间坐标")+'<div class="xyz"><span><b>X</b>'+a.x+'</span><span><b>Y</b>'+a.y+'</span><span><b>Z</b>'+a.z+'</span></div>';
+    if(!a.id)return body+section("体素")+row("表层",mats[W.surface(s,a.x,a.z)])+row("列高",a.y+1)+
+      row("占用",W.at(s,a.x,a.z)?jump(W.at(s,a.x,a.z).id):"空闲")+'<p class="note">使用地形工具可增加或移除本列最上方的体素。</p>';
+    body+=section("实体状态");
+    if(a.kind==="lamp"){
+      const b=W.power(s,a);
+      body+=row("光源",a.light?"点亮":"熄灭",a.light?"good":"")+row("相邻电池",b?jump(b.id):"未连接");
+      if(b)body+=meter(b)+button("power","调整供电");
+      else body+='<p class="note">在信标灯相邻、同高度的一格放置电池。</p>';
+    } else if(a.capacity) {
+      body+=meter(a)+button("power","调整能量");
+      if(a.kind==="cell"){
+        const lamps=s.entities.filter(e=>e.cell===a.id);
+        body+=row("连接负载",lamps.length);
+        for(const l of lamps)body+=row("供电对象",jump(l.id));
+      } else body+=row("累计步数",a.travel)+row("上次移动",a.blocked?"受阻":a.travel?"成功":"待命");
+    } else body+=row("类型",a.kind)+row("高度",W.HEIGHT[a.kind]+" 格")+row("占用","1 列");
+    if(a.proc)body+=section("LOGOS / 0")+row("进程",status(a),a.proc.error?"error":"good")+codeView(a.proc)+button("editor","编辑程序","code");
+    return body;
+  }
+  function processInfo(a){
+    if(!a?.proc)return '<p class="note">该对象没有活跃程序。</p>';
+    const p=a.proc;
+    let body=section("执行状态")+row("调度",status(a))+row("指令位置",p.pc+" · L"+p.line)+row("时间片用量",p.lastCost+" / "+VM.FUEL)+
+      row("累计指令",p.steps)+row("yield 次数",p.yields)+(p.error?'<p class="error">'+esc(p.error)+'</p>':"")+codeView(p)+
+      button("editor","编辑程序","code")+button("restart","重置进程");
+    for(const [label,obj] of [["局部变量",p.locals],["未提交输出",p.pending],["下一拍的可见输入",W.inputs(s,a)]]) {
+      body+=section(label);
+      for(const [k,v] of Object.entries(obj))body+=row(esc(k),esc(v));
+      if(!Object.keys(obj).length)body+='<p class="note">空</p>';
+    }
+    return body;
+  }
+
+  const ticks=(t)=>'<span data-tick="'+t+'">T'+t+'</span>';
+  const name=id=>id?'<span data-jump="'+id+'">'+id+'</span>':'<span>world</span>';
+  function line(t,id,kind,message,warn=false){
+    return '<div class="lineitem">'+ticks(t)+name(id)+'<em class="'+(warn?"warn":"")+'">'+esc(kind)+'</em><span class="body">'+esc(message)+'</span></div>';
+  }
+  function events(id=null){
+    return s.events.slice().reverse().filter(e=>!id||id===e.id).map(e=>
+      line(e.tick,e.id,e.kind,e.message,["edit","empty","fault","blocked"].includes(e.kind))).join("")||'<p class="note">最近 90 条事件中没有匹配记录。</p>';
+  }
+  function inspect(){
+    const a=current(),geo=typeof selected==="object"&&selected?{...selected,y:W.top(s,selected.x,selected.z)}:null;
+    const k=a?.kind||"cube";
+    const title=a?W.NAMES[k]+" "+idNum(a.id):geo?"地形 · "+mats[W.surface(s,geo.x,geo.z)]:"未选中";
+    const subtitle=a?a.id:geo?"voxel":"单击视口或世界树选择";
+    const identity='<div class="identity"><div class="avatar">'+symbol(k)+'</div><div><h2>'+title+'</h2><span class="mono">'+subtitle+'</span></div>'+
+      (a||geo?'<button id="locate" title="聚焦 [F]" aria-label="聚焦">'+icon("home")+'</button>':"")+'</div>';
+    if(el("identity").innerHTML!==identity)el("identity").innerHTML=identity;
+    if(a||geo)on("locate",focus);
+    if(!a?.proc&&tab==="process")tab="state";
+    for(const b of all("[data-tab]")){
+      b.classList.toggle("active",b.dataset.tab===tab);b.disabled=b.dataset.tab==="process"&&!a?.proc;
+    }
+    const detail=el("details"),old=detail.scrollTop;
+    const content=tab==="log"?events(a?.id):tab==="process"?processInfo(a):a||geo?describe(a||geo):'<p class="note">选择信标灯或漫游体可查看 LOGOS 程序与当前指令。</p>';
+    const savedScroll=detail.querySelector(".code")?.scrollLeft||0;
+    if(detail._render!==content){detail.innerHTML=content;detail._render=content;}
+    detail.scrollTop=old;
+    if(savedScroll&&detail.querySelector(".code"))detail.querySelector(".code").scrollLeft=savedScroll;
+    const actions=el("actions");
+    const html=a?'<button id="follow" aria-pressed="'+follow+'">'+(follow?"停止跟随":"跟随")+'</button><button id="move">'+icon("move")+'移动</button><button id="delete" aria-label="移除">'+icon("trash")+'</button>':"";
+    if(actions._render!==html){actions.innerHTML=html;actions._render=html;}
+    for(const id of ["power","editor","restart","move","delete"])if(el(id))el(id).disabled=!view.live;
+    if(a){
+      on("follow",()=>{follow=!follow;if(follow)r.zoom=Math.max(1.65,r.zoom);inspect();draw();panel("");});
+      on("move",()=>setMode("move"));on("delete",()=>remove(a));
+      if(el("editor"))on("editor",()=>editProgram(a));
+      if(el("power"))on("power",()=>editPower(W.power(s,a)));
+      if(el("restart"))on("restart",()=>applyEdit({op:"restart",id:a.id}));
+    }
+  }
+  function paintLog(){
+    for(const b of all("[data-pane]"))b.classList.toggle("active",b.dataset.pane===pane);
+    el("console").innerHTML=pane==="events"?events():pane==="processes"?
+      s.entities.filter(e=>e.proc).map(a=>line(s.tick,a.id,a.proc.status,
+        "PC "+a.proc.pc+"  ·  L"+a.proc.line+"  ·  "+a.proc.steps+" instructions  ·  "+a.proc.yields+" yields")).join("")||'<p class="note">没有进程</p>':
+      view.edits.slice().reverse().map(e=>line(e.tick,e.id,e.op,e.tick>s.tick?"后续干预":"研究者操作",true)).join("")||'<p class="note">本分支尚无干预。修改地形、程序、实体或能源都会留下记录。</p>';
+  }
+  function render(){
+    el("loading").hidden=true;
+    el("total").textContent=s.entities.length;el("spent").textContent=s.spent+" E";el("revisions").textContent=s.revision;
+    el("clock").textContent="T "+pad(s.tick);el("seed").textContent="SEED "+s.seed;
+    const day=s.tick%W.DAY;
+    el("sun").textContent="第 "+(Math.floor(s.tick/W.DAY)+1)+" 日 · "+(day<45||day>=200?"日间":day<80?"黄昏":day<160?"夜间":"清晨");
+    el("history").hidden=view.live;
+    el("back").disabled=el("origin").disabled=s.tick===0;
+    el("tip").disabled=view.live;el("step").disabled=el("play").disabled=view.live&&s.tick>=view.limit;
+    el("time").max=Math.max(view.tip,1);el("time").value=s.tick;el("time").disabled=!view.tip;
+    el("time").style.setProperty("--progress",(view.tip?100*s.tick/view.tip:0)+"%");
+    el("marks").innerHTML=view.edits.map(e=>'<i style="left:'+(100*e.tick/Math.max(view.tip,1))+'%"></i>').join("");
+    el("to").textContent="T"+view.tip;
+    const opts=view.branches.map(b=>'<option value="'+b.id+'">'+b.name+(b.parent?" · B"+b.parent.id+" @"+b.parent.tick:"")+'</option>').join("");
+    if(el("branches")._html!==opts){el("branches").innerHTML=opts;el("branches")._html=opts;}
+    el("branches").value=view.id;
+    for(const b of all("[data-mode]"))b.disabled=!view.live&&b.dataset.mode!=="select";
+    updatePlay();paintTree();inspect();paintLog();draw();
+  }
+  function focus(){
+    const a=current()||(selected&&typeof selected==="object"?{...selected,y:W.top(s,selected.x,selected.z)}:null);
+    if(a){r.focus(a);r.zoom=Math.max(r.zoom,1.9);panel("");draw();}
+  }
+  function show(title,body,ok,fn,cls=""){
+    pause();applyForm=fn;
+    el("error").textContent="";modal.className=cls;el("modalTitle").textContent=title;
+    el("modalBody").innerHTML=body;
+    el("cancel").hidden=!fn;el("confirm").textContent=ok;el("confirm").classList.toggle("danger",cls==="dangerous");
+    modal.showModal();
+  }
+  function remove(a){
+    show("移除 "+a.id,"该实体及其进程将从当前分支移除。若要保留原状态，请先分叉。","移除",async()=>{
+      const ok=await applyEdit({op:"remove",id:a.id});if(ok)setMode("select");return ok;
+    },"dangerous");
+  }
+  function editPower(a){
+    show("研究者干预 · "+a.id,'<label>当前能量 E<input type="number" required id="energy" min="0" max="9999" value="'+a.energy+'"></label>'+
+      '<label>可变上限 C<input type="number" required id="capacity" min="1" max="9999" value="'+a.capacity+'"></label><p class="note">每拍执行耗费 1 E，漫游体成功移动再消耗 1 E。修改计入干预记录。</p>',
+      "应用",()=>applyEdit({op:"power",id:a.id,energy:Number(el("energy").value),capacity:Number(el("capacity").value)}));
+  }
+  function editProgram(a){
+    const fields=VM.fields(a.kind);
+    show("LOGOS / 0 · "+a.id,
+      '<p class="note">JS 生成器函数体子集 · 每拍最多 48 条指令。yield; 提交并让出，进程断电后等待恢复。安装将重置局部变量。</p>'+
+      '<button type="button" id="example">默认程序</button><button type="button" id="alt">'+(a.kind==="lamp"?"双拍闪烁":"沿 Z 轴巡航")+'</button>'+
+      '<textarea id="source" spellcheck="false" maxlength="2048" rows="11" aria-label="LOGOS 程序"></textarea>'+
+      '<p class="note">可读　<code>'+esc(fields.read.join(", "))+'</code><br>可写　<code>'+esc(fields.write.join(", "))+'</code></p>'+
+      '<p class="note">可用顶层 let、整数、布尔、if / else、while、赋值、yield 和 return。语句带分号。'+
+      (a.kind==="rover"?"X 向东、Z 向南，单拍仅沿一轴移动 ±1。sense 表示相邻格是否可达。":"电池同高度相邻才供电，亮灯需持续运行。")+'</p>',
+      "安装并重启",()=>{
+        const source=el("source").value;VM.compile(source,a.kind);
+        return applyEdit({op:"program",id:a.id,source});
+      },"editor");
+    el("source").value=a.proc.source;
+    on("example",()=>{el("source").value=W.DEFAULT[a.kind];});
+    on("alt",()=>{el("source").value=W.ALT[a.kind];});
+  }
+  function help(){
+    show("Genesis · 世界操作",'<h3>从一盏灯开始</h3><p>首屏在 T4 暂停。选中信标灯，展开进程后单步观察局部变量和电池。默认 T100 断电。把时间轴拖回 T40，分叉并修改电量或程序，比较两条轨迹。</p>'+
+      '<h3>观察与编辑</h3><p>拖动旋转，右键或 Shift 拖动平移，滚轮缩放，双指缩放平移。点击对象选中，双击聚焦。放置、移动与地形工具均在暂停状态下工作。单列只允许一件实体，树冠是外观。</p>'+
+      '<h3>时间与存档</h3><p>空格运行 / 暂停，← → 单步，F 聚焦，G 网格，H 复位，V 专注，Esc 选择。历史模式播放到最新时刻即停止，可在历史点分叉。导出保存当前分支的整条轨迹。离线页面刷新后重置，请先导出。</p>'+
+      '<h3>实验范围</h3><p>这是 LOGOS/0 真实离散运行实例。漫游体是程序驱动的测试体，未连接模型。日夜只影响光照。每分支最多 12,000 tick、256 次干预，每会话 8 个分支。</p>',"知道了",null);
+  }
+  async function applyEdit(command){
+    pause();return ask({type:"edit",command});
+  }
+  function setMode(next){
+    if(next!=="select"&&!view?.live){toast("请先分叉或回到最新时刻");return;}
+    if(next==="move"&&!current()){toast("请先选择一个实体");return;}
+    if(next!=="select"){pause();panel("");follow=false;inspect();}
+    mode=next;editTarget=current()?.id;
+    canvas.classList.toggle("edit",mode!=="select");
+    for(const b of all("[data-mode]"))b.setAttribute("aria-pressed",b.dataset.mode===mode);
+    const box=el("palette");box.hidden=mode==="select";
+    const options=(values,value,label)=>values.map(v=>'<option value="'+v+'" '+(value===v?"selected":"")+'>'+label(v)+'</option>').join("");
+    if(mode==="add"||mode==="terrain"){
+      box.innerHTML=(mode==="add"?"放置":"地形")+'<select id="brush" aria-label="工具类型">'+
+        (mode==="add"?options(W.KINDS,kind,v=>W.NAMES[v]):options([1,3,4,5,7,0],material,v=>v?"垒高 · "+mats[v]:"移除顶层"))+
+        '</select>点击空地 · Esc 退出';
+      el("brush").onchange=e=>{if(mode==="add")kind=e.target.value;else material=Number(e.target.value);};
+    }else box.textContent=mode==="remove"?"点击要移除的实体":mode==="move"?"移动 "+editTarget+" · 点击目标格":"";
+  }
+
+  async function clickScene(hit){
+    if(mode==="select"){select(hit);return;}
+    if(!hit){toast("请点击地图中的目标");return;}
+    if(mode==="remove"){
+      if(typeof hit==="string")remove(W.get(s,hit));
+      else toast("请点击实体。地形编辑可移除顶层。");
+      return;
+    }
+    if(typeof hit==="string"){toast("目标格已占用");return;}
+    if(mode==="move"){
+      if(await applyEdit({op:"move",id:editTarget,...hit})){select(editTarget,false);setMode("select");}
+    } else if(mode==="add")await applyEdit({op:"add",kind,...hit});
+    else if(mode==="terrain"&&await applyEdit({op:"terrain",material,...hit}))select(hit,false);
+  }
+  const fingers=new Map();
+  let dragged=false;
+  function pick(e) {
+    const rect=canvas.getBoundingClientRect();
+    return r.pick((e.clientX-rect.left)*r.w/rect.width,(e.clientY-rect.top)*r.h/rect.height);
+  }
+  function hoverAt(e){
+    const hit=pick(e),hint=el("hint");
+    hover=hit;
+    const a=typeof hit==="string"?W.get(s,hit):hit;
+    if(!a)clearHover();
+    else{
+      el("coords").textContent="X "+a.x+"  Y "+(a.y??W.top(s,a.x,a.z))+"  Z "+a.z;
+      hint.hidden=!a.id;
+      if(a.id){
+        hint.textContent=W.NAMES[a.kind]+" "+idNum(a.id);
+        hint.style.left=Math.max(3,Math.min(canvas.clientWidth-112,e.offsetX+14))+"px";
+        hint.style.top=Math.max(2,e.offsetY-38)+"px";
+      }
+    }
+    draw();
+  }
+  const zoom=f=>{r.zoom=Math.min(6,Math.max(0.42,r.zoom*f));draw();};
+  canvas.oncontextmenu=e=>e.preventDefault();
+  canvas.onpointerdown=e=>{
+    if(!s||!r.ids)return;
+    canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);
+    dragged=fingers.size>1;clearHover();
+  };
+  canvas.onpointermove=e=>{
+    if(!s||!r.ids)return;
+    const prev=fingers.get(e.pointerId);
+    if(!prev){if(e.pointerType==="mouse")hoverAt(e);return;}
+    const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
+    if(!dragged&&Math.hypot(dx,dy)<3)return;
+    dragged=true;
+    const ratio=r.w/canvas.clientWidth;
+    if(fingers.size===2){
+      const other=Array.from(fingers.values()).find(v=>v!==prev);
+      const length=v=>Math.max(2,Math.hypot(v.clientX-other.clientX,v.clientY-other.clientY));
+      follow=false;zoom(length(e)/length(prev));r.pan(dx*ratio/2,dy*ratio/2);
+    }else if(prev.buttons!==1||e.shiftKey){follow=false;r.pan(dx*ratio,dy*ratio);}
+    else r.rotate(dx,dy);
+    fingers.set(e.pointerId,e);draw();
+  };
+  canvas.onpointerup=e=>{
+    const old=fingers.get(e.pointerId);fingers.delete(e.pointerId);
+    if(!old||dragged||old.button!==0)return;
+    const hit=pick(e);clearHover();draw();
+    void clickScene(hit);
+  };
+  canvas.onpointercancel=canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId);};
+  canvas.onpointerleave=()=>{clearHover();draw();};
+  canvas.ondblclick=()=>{if(mode==="select")focus();};
+  canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-Math.sign(e.deltaY)*0.13));};
+  on("zoomIn",()=>zoom(1.25));on("zoomOut",()=>zoom(0.8));
+  on("grid",()=>{r.grid=!r.grid;el("grid").setAttribute("aria-pressed",r.grid);draw();});
+  on("home",()=>{follow=false;r.reset();inspect();draw();});
+  on("expand",isolate);
+  on("play",play);on("back",()=>seek(s.tick-1));on("step",()=>{pause();void ask({type:"step"});});
+  on("origin",()=>seek(0));on("tip",()=>seek(view.tip));
+  on("fork",()=>{pause();setMode("select");void ask({type:"fork"});});
+  on("verify",()=>{pause();void ask({type:"verify"});});
+  el("speed").onchange=()=>{if(running){pause();play();}};
+  el("time").oninput=e=>seek(+e.target.value);
+  el("branches").onchange=e=>{pause();setMode("select");void ask({type:"switch",id:+e.target.value});};
+  el("query").oninput=paintTree;
+  on("showTree",()=>panel("tree"));on("showInspector",()=>panel("inspector"));
+  all(".close-panel").forEach(b=>b.onclick=()=>panel(""));
+  all("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;el("details").scrollTop=0;inspect();});
+  all("[data-pane]").forEach(b=>b.onclick=()=>{pane=b.dataset.pane;paintLog();});
+  all("[data-mode]").forEach(b=>b.onclick=()=>setMode(mode===b.dataset.mode?"select":b.dataset.mode));
+  on("collapse",()=>{document.body.classList.toggle("collapsed");draw();});
+  on("fresh",()=>show("生成新世界",'<label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
+    '<p>将从 T0 开始。当前会话的全部分支会被替换，重要分支请先逐个导出。</p>',"生成世界",
+    ()=>{setMode("select");return ask({type:"new",seed:+el("newSeed").value});}));
+  on("save",()=>{pause();void ask({type:"save"});});
+  on("load",()=>{pause();el("file").click();});
+  el("file").onchange=async e=>{
+    const file=e.target.files[0];e.target.value="";if(!file)return;
+    try {
+      if(file.size>2000000)throw Error("文件大于 2 MB");
+      const data=JSON.parse(await file.text());
+      show("导入存档","导入会替换当前会话的所有分支。引擎将先从种子重算，校验通过才替换。","校验并导入",
+        ()=>{setMode("select");return ask({type:"load",file:data});});
+    }catch(e){toast("无法读取存档 · "+e.message,true);}
+  };
+  on("help",help);on("close",()=>modal.close());on("cancel",()=>modal.close());
+  el("form").onsubmit=async e=>{
+    e.preventDefault();el("confirm").disabled=true;
+    try {if(!applyForm||await applyForm())modal.close();}
+    catch(err){el("error").textContent=err.message;}
+    finally{el("confirm").disabled=false;}
+  };
+  document.addEventListener("click",e=>{
+    if(!s)return;
+    const t=e.target.closest("[data-tick]");if(t)seek(+t.dataset.tick);
+    const item=e.target.closest("[data-jump]");
+    if(item){
+      const id=item.dataset.jump;
+      if(W.get(s,id)){setMode("select");select(id);if(innerWidth<=1060)el("tree").classList.remove("open");}
+      else toast("对象已移除，请回到更早的时间点");
+    }
+  });
+  document.addEventListener("keydown",e=>{
+    if(!s||modal.open||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+    const key=e.key.toLowerCase();
+    if(key==="escape"){setMode("select");panel("");if(document.body.classList.contains("focus"))isolate();return;}
+    const keys={" ":"play",arrowleft:"back",arrowright:"step",g:"grid",h:"home",v:"expand","?":"help"};
+    if(key==="f"){focus();return;}
+    if(Object.hasOwn(keys,key)){e.preventDefault();el(keys[key]).click();}
+  });
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
+  new ResizeObserver(draw).observe(canvas);
+  async function boot(){
+    transport=connect();
+    if(!await ask({type:"view"})){
+      if(document.documentElement.dataset.transport!=="server"){
+        transport=inline();if(await ask({type:"view"}))return;
+      }
+      el("loading").textContent="引擎连接失败，请检查服务后刷新";
+    }
+  }
+  void boot();
+})();
+</script>
+</body>
+</html>
