@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
       - name: Check headless kernel, worker, replay, geometry, and bundle
@@ -23,4 +23,11 @@ jobs:
       - name: Exercise offline and loopback UIs with Chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/genesis-test" --no-fund --no-audit --ignore-scripts --no-save playwright-core@1.56.1
-          NODE_PATH="$RUNNER_TEMP/genesis-test/node_modules" CHROME_BIN="$(command -v google-chrome)" node genesis/tests/browser.cjs
+          mkdir -p "$RUNNER_TEMP/genesis-shots"
+          GENESIS_SHOTS="$RUNNER_TEMP/genesis-shots" NODE_PATH="$RUNNER_TEMP/genesis-test/node_modules" CHROME_BIN="$(command -v google-chrome)" node genesis/tests/browser.cjs
+          cp genesis/index.html "$RUNNER_TEMP/genesis-shots/Genesis.html"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: genesis-offline-and-screenshots
+          path: ${{ runner.temp }}/genesis-shots
+          retention-days: 14

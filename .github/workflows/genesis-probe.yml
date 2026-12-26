@@ -1,0 +1,35 @@
+name: Genesis CPU authoring probe
+on:
+  push:
+    branches: [feature/genesis-logos-v1]
+    paths:
+      - 'genesis/experiments/qwen.py'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      HF_HUB_DISABLE_XET: "1"
+      HF_HUB_DOWNLOAD_TIMEOUT: "120"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Local CPU runtime
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/probe"
+          "$RUNNER_TEMP/probe/bin/pip" install --quiet --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          "$RUNNER_TEMP/probe/bin/pip" install --quiet transformers==4.56.2 huggingface-hub==0.34.4
+      - name: Generate code on CPU and check only against the restricted interpreter
+        run: |
+          node --test genesis/tests/probe.test.cjs
+          "$RUNNER_TEMP/probe/bin/python" genesis/experiments/qwen.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: qwen-cpu-result
+          path: qwen-result.json
+          retention-days: 7

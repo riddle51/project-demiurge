@@ -1,0 +1,75 @@
+"""Run the four LOGOS/0 authoring probes on CPU with a public local model.
+Model provenance: see REFERENCES.md (QWEN25C05) and genesis/README.md.
+No inference API. First run downloads pinned-at-start safetensors and tokenizer assets.
+"""
+import argparse
+import json
+from pathlib import Path
+import platform
+import subprocess
+
+import huggingface_hub as hub
+import torch
+import transformers as hf
+
+MODEL = "Qwen/Qwen2.5-Coder-0.5B-Instruct"
+
+
+def probe(**query):
+    result = subprocess.run(
+        ["node", str(Path(__file__).with_name("probe.cjs"))],
+        input=json.dumps(query), text=True, capture_output=True, check=True, timeout=12,
+    )
+    return json.loads(result.stdout)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--revision", help="Full HF commit from a previous report")
+    parser.add_argument("--out", type=Path, default=Path("qwen-result.json"))
+    args = parser.parse_args()
+    revision = args.revision or hub.model_info(MODEL, token=False).sha
+    if not revision or len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
+        raise ValueError("Pass a full Hugging Face commit")
+    torch.set_num_threads(3)
+    torch.manual_seed(42)
+    info = dict(model=MODEL, revision=revision, python=platform.python_version(),
+                torch=torch.__version__, transformers=hf.__version__, hub=hub.__version__,
+                device="cpu", dtype="float32", max_new_tokens=128, greedy=True, seed=42)
+    print(json.dumps(info), flush=True)
+    tokenizer = hf.AutoTokenizer.from_pretrained(MODEL, revision=revision, trust_remote_code=False, token=False)
+    model = hf.AutoModelForCausalLM.from_pretrained(MODEL, revision=revision, use_safetensors=True,
+                                                   trust_remote_code=False, token=False,
+                                                   torch_dtype=torch.float32).eval()
+    rows = []
+    for card in probe(op="tasks"):
+        messages = [{"role": "system", "content": card["system"]}, {"role": "user", "content": card["prompt"]}]
+        for attempt in (1, 2):
+            text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            encoded = tokenizer(text, return_tensors="pt", add_special_tokens=False)
+            length = encoded.input_ids.shape[1]
+            with torch.inference_mode():
+                result = model.generate(**encoded, max_new_tokens=128, do_sample=False,
+                                        pad_token_id=tokenizer.eos_token_id)
+            ids = result[0, length:]
+            raw = tokenizer.decode(ids, skip_special_tokens=True)
+            score = probe(op="score", key=card["key"], raw=raw)
+            row = dict(key=card["key"], attempt=attempt, input_tokens=length, output_tokens=len(ids),
+                       raw=raw, score=score)
+            rows.append(row)
+            print("GENESIS_PROBE " + json.dumps(row, ensure_ascii=True), flush=True)
+            if score["passed"]:
+                break
+            messages.extend([{"role": "assistant", "content": raw},
+                             {"role": "user", "content": "Interpreter feedback: " + score["feedback"]
+                              + "\nTry once more. Return only the corrected body."}])
+    totals = dict(first_parse=sum(r["score"]["parsed"] for r in rows if r["attempt"] == 1),
+                  first_pass=sum(r["score"]["passed"] for r in rows if r["attempt"] == 1),
+                  final_pass=sum(r["score"]["passed"] for r in rows), attempts=len(rows))
+    report = dict(environment=info, cards=probe(op="tasks"), runs=rows, totals=totals)
+    args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf8")
+    print("GENESIS_TOTALS " + json.dumps(totals))
+
+
+if __name__ == "__main__":
+    main()

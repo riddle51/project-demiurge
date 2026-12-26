@@ -23,6 +23,7 @@ async function verify(browser,url,local){
   assert.match(await text("details"),/96 \/ 100/);
   const canvas=page.locator("canvas");
   await page.waitForFunction(()=>document.querySelector("canvas").width>400);
+  if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,(local?"file":"service")+"-default.png")});
   // Click via projection in a detached renderer at the same camera, without reading app internals.
   async function pick(x,y,z) {
     const pt=await page.evaluate(([x,y,z])=>{
