@@ -24,7 +24,11 @@ def kernel(q):
                      text=True,check=True,timeout=15)
     return strict(p.stdout)
 
-def run(send,emit):
+def run(send,emit,*,study=None):
+    execute=kernel if study is None else study.kernel
+    prompt=TASK if study is None else study.prompt
+    report_tool=REPORT if study is None else study.report
+    prior=PRIOR if study is None else study.prior
     spent=D(0)
     counts={"write":0,"read":0,"dream":0}
     model=None
@@ -61,11 +65,14 @@ def run(send,emit):
     def pair(call,result):
         history.extend([call,{"role":"tool","tool_call_id":call["tool_calls"][0]["id"],"content":wire(result)}])
     try:
-        history=[{"role":"user","content":TASK+"\n"+wire(kernel({"op":"view"}))}]
+        history=[{"role":"user","content":prompt+"\n"+wire(execute({"op":"view"}))}]
         _,args,call=ask("write",history,[INSTALL])
-        score=kernel({"op":"install",**args})
+        score=execute({"op":"install",**args})
         emit({"source":args["source"] if len(args["source"])<=2200 else None,
               "authoring":{k:v for k,v in score.items() if k not in ("first","actual","control")}})
+        if study is not None and not score.get("compiled"):
+            emit({"outcome":"rejected_before_execution"})
+            return None
         require(score.get("compiled"),"compile")
         for arm in ("actual","control"):
             emit({"offline_arm":arm,**score[arm]})
@@ -76,12 +83,12 @@ def run(send,emit):
         while True:
             require(chunk["replay"],"replay")
             emit({"observed":obs,"state":chunk["file"]["state"]})
-            available=[REPORT] if obs["tick"]==12 else [WAIT]
+            available=[report_tool] if obs["tick"]==12 else [WAIT]
             if not rested and counts["dream"]<2:available.append(REST)
             name,args,call=ask("read",history,available)
             if name=="report":
                 require(chunk["file"]==score["actual"]["file"],"resumption")
-                expected={"id":obs["id"],"lit":sum(r["light"] for r in score["actual"]["rows"]),"energy":obs["cell.energy"]}
+                expected=score["actual"]["expected"] if study is not None else {"id":obs["id"],"lit":sum(r["light"] for r in score["actual"]["rows"]),"energy":obs["cell.energy"]}
                 emit({"report":args,"reference":args["id"]==obs["id"],"expected":expected,"understood":args==expected})
                 return chunk["file"]
             if name=="sleep":
@@ -97,7 +104,7 @@ def run(send,emit):
             require(1<=n<=2 and obs["tick"]+4*n<=12,"invalid interval")
             readings=[]
             for _ in range(n):
-                chunk=kernel({"op":"wait","file":chunk["file"]})
+                chunk=execute({"op":"wait","file":chunk["file"]})
                 require(chunk["replay"],"replay")
                 readings.extend(chunk["observation"]["history"])
             obs={**chunk["observation"],"history":readings}
@@ -107,7 +114,7 @@ def run(send,emit):
         emit({"stopped":type(e).__name__})
         return None
     finally:
-        emit({"counts":counts,"confirmed_CNY":str(spent),"known_total_CNY":str(PRIOR+spent),
+        emit({"counts":counts,"confirmed_CNY":str(spent),"known_total_CNY":str(prior+spent),
               "historical_reserve_CNY":str(HISTORICAL)})
 
 def main():
@@ -118,18 +125,5 @@ def main():
     if not a.live:
         print(wire(dict(study="G3",view=kernel({"op":"view"}),max_requests=8,cap_CNY=str(CAP),risk_CNY=str(RISK))))
         return
-    require(os.environ.get("DASHSCOPE_API_KEY") and RISK<10 and CAP<5,"preflight")
-    a.output.mkdir(mode=0o700)
-    start=time.monotonic()
-    with (a.output/"journal.jsonl").open("x",encoding="utf-8") as journal:
-        def emit(row):
-            journal.write(wire({**row,"utc":datetime.now(timezone.utc).isoformat(),
-                "elapsed_ms":round((time.monotonic()-start)*1000)})+"\n")
-            journal.flush()
-            os.fsync(journal.fileno())
-        emit(dict(study="G3",proxy_selected=bool(url.getproxies().get("https")),
-                  bypass=url.proxy_bypass("maas.qianwenaiapi.com")))
-        saved=run(transport,emit)
-        if not saved:raise SystemExit("Stopped. Inspect the journal. Do not retry.")
-        (a.output/"world.json").write_text(wire(saved),encoding="utf-8")
+    raise SystemExit("G3 closed. No further dispatch.")
 if __name__=="__main__":main()

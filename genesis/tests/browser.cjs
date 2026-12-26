@@ -98,6 +98,11 @@ async function verify(browser,url,local){
     assert.ok((await text("details")).includes(energy+" / 320"));
     await click("verify");await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),fp);
   }
+  const offlineG3=require("../examples/g3-syntax.json");
+  await page.setInputFiles("#file",{name:"g3-syntax.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(offlineG3))});
+  await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});await waitTick(12);
+  assert.ok((await text("details")).includes("else if"));
+  await click("verify");await page.waitForFunction(()=>document.querySelector("#toast").innerText.includes("64675e1c"));
   const lampDemo=require("../examples/g3-handwritten.json");
   await page.setInputFiles("#file",{name:"g3-handwritten.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(lampDemo))});
   await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});await waitTick(12);

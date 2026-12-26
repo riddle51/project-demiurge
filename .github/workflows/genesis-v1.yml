@@ -24,6 +24,9 @@ jobs:
           python3 -B genesis/experiments/test_flash.py
           python3 -B genesis/experiments/g3/run.py
           python3 -B genesis/experiments/g3/test_run.py
+          node genesis/experiments/g4/audit.cjs
+          python3 -B genesis/experiments/g4/batch.py
+          python3 -B genesis/experiments/g4/test_batch.py
       - name: Exercise offline and loopback UIs with Chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/genesis-test" --no-fund --no-audit --ignore-scripts --no-save playwright-core@1.56.1

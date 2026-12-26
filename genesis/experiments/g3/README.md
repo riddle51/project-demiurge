@@ -1,6 +1,19 @@
-# G3 · 灯控进程、供电中断和自选观察
+# G3 · 已关闭的灯控实验
 
-**独立预注册，未发模型请求。** 以首次包含本目录的提交为冻结版本。G1、G2 已关闭。本线程只做离线验证，由协调端独占一次实盘。只使用合成观察，代码与记录不得包含凭据。
+[冻结方案和源代码](https://github.com/riddle51/project-demiurge/tree/9d1477a64e33f02ec19d0e543746863cefe24bd3/genesis/experiments/g3) · [协调端脱敏日志](journal.jsonl) · [后续语法审计](../g4/AUDIT.md)
+
+**原始结果为失败。** 2026-12-26 13:15:46 UTC，qwen3.7-flash 返回一次 HTTP 200，结束原因为 tool_calls。协议、安装目标与生成器外壳各 1/1，编译 0/1，端到端 0/1。第 7 行 `else if` 触发 `L7 需要 {，收到 if`。没有生成现场世界文件，未发生结算、读回或 Dream。程序持久性、行为意图、后继理解及留存均无分母。日志未保留原始 HTTP 信封，协议结果采用当时的判定。
+
+P=503，H=0，O=399，R=256，T=902。输出远低于 2048 上限。按[原公开费率](https://platform.qianwenai.com/docs/models/qwen3-7-flash)，本次 ¥0.0004198，回执累计 ¥0.22453300，历史风险 ¥3.6582912 单列，无新增未决。
+
+**事后反事实。** 保留旧语法配置和原来两套世界的判定器。手写对照仅把 else if 展开成 else 块内嵌套的 if，保持源行号。新语法直接编译原始函数体。两者指令和逐拍结果完全一致。自然耗尽的世界在 T1、4、10 亮，连续供电的世界在 T1、4、7、10 亮。新语法指纹分别为 `64675e1c` 和 `04c6ce1f`。手写版本的指纹不同，原因是存档也记录了源码。可导入[事后对照存档](../../examples/g3-syntax.json)。这项复核不改变 G3 原始分数。
+
+```sh
+node --test genesis/tests/syntax.test.cjs
+python3 -B genesis/experiments/g3/test_run.py
+```
+
+## 冻结评测方法摘录
 
 ## 问题和判据
 
@@ -15,19 +28,5 @@
 ## 手写验收
 
 [手写存档](../../examples/g3-handwritten.json) 可在工作台导入。手写程序按独立局部计数分相，主世界与连续世界指纹分别为 `172b5f02`、`d48fc238`。负对照包括依赖电量猜相位、写入无权字段、不准确报告及越界。模拟调用覆盖两次压缩与无压缩路径，均不作为真实推理。使用 [lamp.cjs](lamp.cjs) 的原生 Session、World 和 VM，无模拟器替身。
-
-## 仅协调端执行
-
-使用冻结提交的仓库相对目录。最小运行文件为 genesis 下的 vm.js、world.js、session.js、experiments/flash.py，以及本目录的三个源文件 run.py、test_run.py、lamp.cjs。需要 Python 3.11+ 与 Node.js 22+，无第三方依赖。首两行离线，最后一行为唯一实盘命令。执行前确认未有 G3 预约、同一账户无增量未记费用、临时凭据可用，并仅在启动进程环境设置 DASHSCOPE_API_KEY。不要把密钥写进命令行、网页、工作流或文件。原路径普通 HTTPS 代理，不直连、不重定向、不更换服务。目录必须不存在，禁止更换目录补发。
-
-```sh
-python3 -B genesis/experiments/g3/test_run.py
-python3 -B genesis/experiments/g3/run.py
-python3 -B genesis/experiments/g3/run.py --live --output genesis-g3-01
-```
-
-- 沿用 G2 的 maas.qianwenaiapi.com、qwen3.7-flash、temperature 0、seed 42、单原生调用和用量核验。write 思考 256，后续 Wake 128，各自总输出上限 2048。Dream 使用默认思考配置，总输出 8192。传输上限 24,000 B，不等同于分词数。请求前同步记录预约。HTTP、模型、用量、预算或协议异常即停。只要阶段不明或可能已发，不重试。
-- 最多 1 write、5 次后续 Wake、2 Dream。按[公开价](https://platform.qianwenai.com/docs/models/qwen3-7-flash)每百万 Token 未命中 0.20、命中 0.04、输出 0.80 元。R 已含于 O。32K 档零缓存整批上界 ¥0.0741376，低于 ¥5。G2 后已确认 ¥0.22411320，旧未决 ¥3.6582912、单独在途预留 ¥1.8291456，覆盖合计 ¥5.78568760，低于 ¥10。旧两笔未决保持独立，G1/G2 无新增未决。非账户账单。
-- 归档 journal.jsonl。有效报告后另存 world.json 供工作台导入。失败时核对最后预约与实际回执。日志不保存推理文本，发布前仍须人工脱敏审阅。
 
 **来源**　[项目来源表](../../../REFERENCES.md) 中 SWI_NATIVE_G1、DREAM_G1 与 CACHE_G1 的协议、预算和计费沿用方式见 [G1](../FLASH.md)。Adapted from 本项目 G2 原生调用与回放。灯控相位、自然耗尽后补电、分段观察和独立双世界判定为本项目原创。没有移植外部实现。

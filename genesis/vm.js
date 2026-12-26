@@ -44,7 +44,7 @@
     tokens.push({word:"<eof>", line});
     return tokens;
   }
-  function parse(source, access, expressionOnly=false, postfix=false) {
+  function parse(source, access, expressionOnly=false, postfix=false, familiar=false) {
     const tokens = tokenize(source), locals = new Set(), code = [];
     let p = 0;
     const peek = () => tokens[p].word;
@@ -94,7 +94,10 @@
           take();
           const jump = {op:"jump", line};
           code.push(jump); branch.to = code.length;
-          block(depth); jump.to = code.length;
+          // The implicit else block consumes exactly the depth of an explicit block.
+          if(familiar && peek()==="if") statement(depth+1);
+          else block(depth);
+          jump.to = code.length;
         } else branch.to = code.length;
         return;
       }
@@ -109,13 +112,21 @@
             fail("局部变量名称无效或已超出 16 个");
         } else if (!locals.has(word) && !access.write.includes(word)) fail("不可写入 " + word);
         const key = take();
-        // Statement-only postfix increment. Keep the ordinary set opcode and its fuel charge.
-        if(postfix && !declare && locals.has(key) && peek()==="+" &&
-           tokens[p].line===line && tokens[p+1].word==="+" &&
-           tokens[p+1].end===tokens[p].end+1){
-          take("+");take("+");take(";");
-          code.push({op:"set",key,exp:["+",["get",key],["lit",1]],line});
-          return;
+        // Lower only standalone local updates. A port is never a read-modify-write target.
+        const op=peek(),next=tokens[p+1];
+        if(!declare && locals.has(key) && next && next.end===tokens[p].end+1){
+          const update=postfix && op==="+" || familiar && op==="-";
+          if(update && tokens[p].line===line && next.word===op){
+            take();take();take(";");
+            code.push({op:"set",key,exp:[op,["get",key],["lit",1]],line});
+            return;
+          }
+          if(familiar && ["+","-","*","%"].includes(op) && next.word==="="){
+            take();take();
+            code.push({op:"set",key,exp:[op,["get",key],expression()],line});
+            take(";");
+            return;
+          }
         }
         take("=");
         code.push({op:"set", key, exp:expression(), line});
@@ -132,7 +143,9 @@
     if (!code.length) fail("缺少语句");
     return code;
   }
-  const compile = (source,kind,withCard=true,postfix=withCard) => parse(source, fields(kind,withCard),false,postfix);
+  // Historical studies explicitly select the legacy no-card surface. New studies use current().
+  const compile = (source,kind,withCard=true,postfix=withCard) => parse(source, fields(kind,withCard),false,postfix,withCard);
+  const current = (source,kind,withCard=true) => parse(source,fields(kind,withCard),false,true,true);
   function inspect(source, values) {
     const tree = parse(source,{read:Object.keys(values),write:[]},true);
     return evaluate(tree,{},values);
@@ -231,5 +244,5 @@
     proc.lastCost = count;
     return out;
   }
-  G.VM = Object.freeze({compile, start, resume, fields, inspect, FUEL});
+  G.VM = Object.freeze({compile, current, start, resume, fields, inspect, FUEL});
 })(globalThis.Logos ||= {});

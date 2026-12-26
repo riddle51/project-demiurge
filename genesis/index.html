@@ -401,7 +401,7 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
     tokens.push({word:"<eof>", line});
     return tokens;
   }
-  function parse(source, access, expressionOnly=false, postfix=false) {
+  function parse(source, access, expressionOnly=false, postfix=false, familiar=false) {
     const tokens = tokenize(source), locals = new Set(), code = [];
     let p = 0;
     const peek = () => tokens[p].word;
@@ -451,7 +451,10 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
           take();
           const jump = {op:"jump", line};
           code.push(jump); branch.to = code.length;
-          block(depth); jump.to = code.length;
+          // The implicit else block consumes exactly the depth of an explicit block.
+          if(familiar && peek()==="if") statement(depth+1);
+          else block(depth);
+          jump.to = code.length;
         } else branch.to = code.length;
         return;
       }
@@ -466,13 +469,21 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
             fail("局部变量名称无效或已超出 16 个");
         } else if (!locals.has(word) && !access.write.includes(word)) fail("不可写入 " + word);
         const key = take();
-        // Statement-only postfix increment. Keep the ordinary set opcode and its fuel charge.
-        if(postfix && !declare && locals.has(key) && peek()==="+" &&
-           tokens[p].line===line && tokens[p+1].word==="+" &&
-           tokens[p+1].end===tokens[p].end+1){
-          take("+");take("+");take(";");
-          code.push({op:"set",key,exp:["+",["get",key],["lit",1]],line});
-          return;
+        // Lower only standalone local updates. A port is never a read-modify-write target.
+        const op=peek(),next=tokens[p+1];
+        if(!declare && locals.has(key) && next && next.end===tokens[p].end+1){
+          const update=postfix && op==="+" || familiar && op==="-";
+          if(update && tokens[p].line===line && next.word===op){
+            take();take();take(";");
+            code.push({op:"set",key,exp:[op,["get",key],["lit",1]],line});
+            return;
+          }
+          if(familiar && ["+","-","*","%"].includes(op) && next.word==="="){
+            take();take();
+            code.push({op:"set",key,exp:[op,["get",key],expression()],line});
+            take(";");
+            return;
+          }
         }
         take("=");
         code.push({op:"set", key, exp:expression(), line});
@@ -489,7 +500,9 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
     if (!code.length) fail("缺少语句");
     return code;
   }
-  const compile = (source,kind,withCard=true,postfix=withCard) => parse(source, fields(kind,withCard),false,postfix);
+  // Historical studies explicitly select the legacy no-card surface. New studies use current().
+  const compile = (source,kind,withCard=true,postfix=withCard) => parse(source, fields(kind,withCard),false,postfix,withCard);
+  const current = (source,kind,withCard=true) => parse(source,fields(kind,withCard),false,true,true);
   function inspect(source, values) {
     const tree = parse(source,{read:Object.keys(values),write:[]},true);
     return evaluate(tree,{},values);
@@ -588,7 +601,7 @@ body.collapsed #evaluation,body.focus #evaluation{display:none}
     proc.lastCost = count;
     return out;
   }
-  G.VM = Object.freeze({compile, start, resume, fields, inspect, FUEL});
+  G.VM = Object.freeze({compile, current, start, resume, fields, inspect, FUEL});
 })(globalThis.Logos ||= {});
 
 // The simulation has no clocks, model transport, DOM, random APIs or renderer dependencies.
@@ -1696,7 +1709,7 @@ self.onmessage = ({data})=>{
       '<textarea id="source" spellcheck="false" maxlength="2048" rows="11" aria-label="LOGOS 程序"></textarea>'+
       '<p class="note">可读　<code>'+esc(fields.read.join(", "))+'</code><br>可写　<code>'+esc(fields.write.join(", "))+'</code></p>'+
       '<p class="note">同高四邻格只有一张程序卡时可读写。写卡保存当前源码，读卡在下一拍从头执行。成功额外耗 1 E，不能同拍调灯或移动。</p>'+
-      '<p class="note">可用顶层 let、整数、布尔、if / else、while、赋值、yield 和 return。局部整数可用独立语句 i++;。语句带分号。'+
+      '<p class="note">可用顶层 let、整数、布尔、if / else、while、赋值、yield 和 return。支持 else if，局部整数支持独立的 ++、--、+=、-=、*=、%=。语句带分号。'+
       (a.kind==="rover"?"X 向东、Z 向南，单拍仅沿一轴移动 ±1。sense 表示相邻格是否可达。":"电池同高度相邻才供电，亮灯需持续运行。")+'</p>',
       "安装并重启",()=>{
         const source=el("source").value;VM.compile(source,a.kind);

@@ -49,7 +49,7 @@ function evaluate(s,control){
   const intent=checks.every(x=>x.signal);
   return {intent,settled:intent&&replay&&checks.every(x=>x.budget),replay,rows,file:s.save()};
 }
-function command(q){
+function command(q,{current=false}={}){
   if(q.op==="view")return view(world(false));
   if(q.op==="wait"){
     const s=new Session();s.handle({type:"load",file:q.file});
@@ -61,7 +61,7 @@ function command(q){
     /^\s*function\s*\*\s*main\s*\(\s*\)\s*\{([\s\S]*)\}\s*$/.exec(q.source);
   if(!match)return {reference:true,wrapper:false};
   const source=match[1];
-  try{VM.compile(source,"lamp",false,true);}
+  try{if(current)VM.current(source,"lamp",false);else VM.compile(source,"lamp",false,true);}
   catch(e){return {reference:true,wrapper:true,compiled:false,error:e.message};}
   const make=control=>{
     const s=world(control);

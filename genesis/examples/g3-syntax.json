@@ -1,0 +1,35 @@
+{
+  "format": "genesis.logos.1",
+  "seed": 42,
+  "tick": 12,
+  "log": [
+    {
+      "tick": 0,
+      "command": {
+        "op": "power",
+        "id": "cell-002",
+        "energy": 5,
+        "capacity": 100
+      }
+    },
+    {
+      "tick": 0,
+      "command": {
+        "op": "program",
+        "id": "lamp-001",
+        "source": "\n  let phase = 0;\n  while (true) {\n    if (phase === 0) {\n      self.light = true;\n      phase = 1;\n    } else if (phase === 1) {\n      self.light = false;\n      phase = 2;\n    } else {\n      self.light = false;\n      phase = 0;\n    }\n    yield;\n  }\n"
+      }
+    },
+    {
+      "tick": 8,
+      "command": {
+        "op": "power",
+        "id": "cell-002",
+        "energy": 8,
+        "capacity": 100
+      }
+    }
+  ],
+  "state": "64675e1c",
+  "checksum": "02751dfd"
+}
