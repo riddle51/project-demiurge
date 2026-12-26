@@ -1,0 +1,5 @@
+{"recorded_utc":"2026-12-26 12:55:32 UTC","slot":"G1","attempt":1,"proxy":"https via urllib","bypass":false,"origin_request_sent":false,"provider_receipt":false}
+{"phase":"write","bytes":1361,"protocol":null,"transport":"reserved"}
+{"phase":"write","bytes":1361,"protocol":null,"transport":"proxy_connect_403_before_origin"}
+{"stopped":"URLError"}
+{"confirmed_CNY":"0","known_total_CNY":"0.22301360","historical_reserve_CNY":"3.6582912"}
