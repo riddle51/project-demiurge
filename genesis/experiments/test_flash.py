@@ -11,6 +11,18 @@ def response(name,args):
                      "prompt_tokens_details":{"cached_tokens":100},"completion_tokens_details":{"reasoning_tokens":10}}}
 
 class Check(unittest.TestCase):
+    def test_archived_usage(self):
+        rows=strict(Path(__file__).with_name("flash-historical.json").read_text())
+        self.assertEqual([x[0] for x in rows],list(range(2,37)))
+        total=D(0)
+        for slot,model,p,h,o,r,t,expected,valid in rows:
+            bill=usage(dict(model=model,usage=dict(prompt_tokens=p,completion_tokens=o,
+                prompt_tokens_details=dict(cached_tokens=h),
+                completion_tokens_details=dict(reasoning_tokens=r),total_tokens=t)))
+            self.assertEqual(D(bill["CNY"]),D(expected))
+            total+=D(bill["CNY"])
+        self.assertEqual(total,D(".01916852"))
+        self.assertEqual(sum(x[-1] for x in rows),34)
     def test_parity(self):
         a=kernel(dict(id=ID,source=GEN,format="generator"))
         self.assertTrue(a["settled"])

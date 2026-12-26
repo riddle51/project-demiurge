@@ -1,0 +1,5 @@
+{"utc":"2026-12-26T12:55:45.879242+00:00","slot":"G1","attempt":2,"route":"maas.qianwenaiapi.com","proxy_selected":true,"bypass":false,"policy_headers":"not exposed by urllib tunnel"}
+{"phase":"write","bytes":1361,"protocol":null,"transport":"reserved","utc":"2026-12-26T12:55:45.969885+00:00","elapsed_ms":90}
+{"phase":"write","bytes":1361,"protocol":null,"transport":"proxy_connect_403_before_origin","utc":"2026-12-26T12:55:45.981393+00:00","elapsed_ms":102}
+{"stopped":"URLError","utc":"2026-12-26T12:55:45.981430+00:00","elapsed_ms":102}
+{"confirmed_CNY":"0","known_total_CNY":"0.22301360","historical_reserve_CNY":"3.6582912","utc":"2026-12-26T12:55:45.981489+00:00","elapsed_ms":102}

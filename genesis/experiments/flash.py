@@ -1,5 +1,7 @@
 """Genesis single-run native calling harness. See FLASH.md for scope and provenance."""
 import argparse
+from datetime import datetime, timezone
+import time
 import http.client
 import json
 import os
@@ -199,14 +201,24 @@ def main():
         print(wire({"initial":kernel({"op":"observe"}),"max_requests":4,"cap_CNY":str(CAP)}))
         return
     a.output.mkdir(mode=0o700)
+    start=time.monotonic()
+    failed=False
     with (a.output/"journal.jsonl").open("x") as journal:
         def emit(row):
-            journal.write(wire(row)+"\n")
+            nonlocal failed
+            failed |= "stopped" in row
+            journal.write(wire({**row,"utc":datetime.now(timezone.utc).isoformat(),
+                "elapsed_ms":round((time.monotonic()-start)*1000)})+"\n")
             journal.flush()
             os.fsync(journal.fileno())
+        emit(dict(route="maas.qianwenaiapi.com",proxy_selected=bool(url.getproxies().get("https")),
+                  bypass=url.proxy_bypass("maas.qianwenaiapi.com")))
         saved=trial(transport,emit)
         if saved:
             (a.output/"world.json").write_text(wire(saved),encoding="utf-8")
+
+    if failed:
+        raise SystemExit("Run stopped. Inspect journal before considering any further action.")
 
 if __name__=="__main__":
     main()

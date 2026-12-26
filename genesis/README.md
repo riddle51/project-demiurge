@@ -92,3 +92,7 @@ NODE_PATH=/tmp/genesis-test/node_modules node genesis/tests/browser.cjs
 ## 观察真实模型的失败
 
 点世界名称旁的 +，选择“模型错例 · 常亮失败”，或导入 [model-constant.json](examples/model-constant.json)。随后检查信标灯的源代码，尝试在控制台输入 `cell.energy > 120`。模型得到的任务是持续点亮，但它将另一道题的条件直接搬进程序。查看[三组实验原始记录和复现说明](experiments/REPORT.md)了解原因与证据范围。
+
+## Qwen3.7-Flash 调用实验
+
+[实验入口、真实传输状态和离线对照](experiments/FLASH.md)。网页不持有密钥。G1 在代理 CONNECT 阶段受阻，尚无新模型回执。可在本机离线复验手写程序与历史用量。

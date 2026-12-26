@@ -90,6 +90,16 @@ async function verify(browser,url,local){
   await click("play");
   await click("fresh");await page.selectOption("#preset","model");await click("confirm");await waitTick(4);
   assert.equal(await text("answer"),"= false");
+  // Handwritten reference, never a model receipt. Exercise the same import path as flash.py.
+  const trial=require("../experiments/settle.cjs").assess({id:"rover-003",format:"generator",
+    source:"function* main(){if(sense.east){self.dx=1;}yield;if(sense.east){self.dx=1;}yield;return;}"});
+  assert.ok(trial.settled);
+  await page.setInputFiles("#file",{name:"world.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(trial.actual.file))});
+  await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});
+  await page.locator('#objects [data-jump="rover-003"]').click();
+  assert.match(await text("details"),/315 \/ 320/);
+  await click("verify");
+  await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),trial.actual.file.state);
   await click("fresh");await page.selectOption("#preset","transfer");await click("confirm");await waitTick(0);
   await page.waitForSelector("#modal",{state:"hidden"});
   assert.match(await text("identity"),/rover-058/);

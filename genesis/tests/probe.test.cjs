@@ -41,3 +41,19 @@ test("re-score every raw CI response; reproduce the compiled but unsuccessful pr
   assert.equal(file.state,recorded.checks[0].state);
   assert.equal(globalThis.Logos.Replay.recover(require("../examples/pulse.json")).head.tick,172);
 });
+
+test("post-hoc wrapper diagnostic stays separate from original scoring",()=>{
+  const archive=require("../experiments/results.json");
+  const rows=archive.experiments.flatMap(e=>e.runs);
+  assert.equal(rows.filter(row=>row.output_tokens===128).length,9);
+  assert.equal(rows.filter(row=>/\bfunction\s*\*/.test(row.raw)).length,10);
+  const diagnostic=[];
+  for(const [i,row] of rows.entries()){
+    const fn=/^function\s*\*\s*\w+\s*\(\s*\)\s*\{([\s\S]*)\}\s*$/.exec(sourceOf(row.raw));
+    if(!fn)continue;
+    const result=assess(cases.find(c=>c.key===row.key),fn[1]);
+    diagnostic.push([i+1,result.parsed,result.passed]);
+    if(result.parsed)assert.deepEqual(result.checks[0].observed,[[14,18],[14,17],[14,16],[14,15]]);
+  }
+  assert.deepEqual(diagnostic,[[7,false,false],[8,false,false],[14,false,false],[16,true,false]]);
+});
