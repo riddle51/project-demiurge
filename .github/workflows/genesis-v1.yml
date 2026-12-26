@@ -1,0 +1,26 @@
+name: Genesis v1 checks
+on:
+  push:
+    branches: [feature/genesis-logos-v1]
+    paths:
+      - 'genesis/**'
+      - '.github/workflows/genesis-v1.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check headless kernel, worker, replay, geometry, and bundle
+        run: |
+          node --version
+          node genesis/build.cjs --check
+          node --test genesis/tests/*.test.cjs
+      - name: Exercise offline and loopback UIs with Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/genesis-test" --no-fund --no-audit --ignore-scripts --no-save playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/genesis-test/node_modules" CHROME_BIN="$(command -v google-chrome)" node genesis/tests/browser.cjs

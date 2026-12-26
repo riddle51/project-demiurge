@@ -1,0 +1,113 @@
+// Opt-in end-to-end test. Install playwright-core in an isolated test environment.
+// Runs the checked-in file directly, then the HTTP service. No third-party web resources.
+"use strict";
+const assert=require("node:assert/strict");
+const {once}=require("node:events");
+const {pathToFileURL}=require("node:url");
+const path=require("node:path");
+const {chromium}=require("playwright-core");
+const {createServer}=require("../server.cjs");
+
+async function verify(browser,url,local){
+  const page=await browser.newPage({viewport:{width:1440,height:920},acceptDownloads:true});
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.setDefaultTimeout(6000);
+  const text=async id=>(await page.locator("#"+id).innerText()).trim();
+  const click=id=>page.locator("#"+id).click();
+  const waitTick=async n=>page.waitForFunction(n=>document.querySelector("#clock").textContent==="T "+String(n).padStart(6,"0"),n);
+  await page.goto(url);
+  await page.waitForSelector("#loading",{state:"hidden"});
+  assert.equal(await text("engine"),local?"LOGOS/0 · WORKER":"LOGOS/0 · LOCAL SERVICE");
+  await waitTick(4);
+  assert.match(await text("details"),/96 \/ 100/);
+  const canvas=page.locator("canvas");
+  await page.waitForFunction(()=>document.querySelector("canvas").width>400);
+  // Click via projection in a detached renderer at the same camera, without reading app internals.
+  async function pick(x,y,z) {
+    const pt=await page.evaluate(([x,y,z])=>{
+      const c=document.querySelector("canvas");
+      const r=new Logos.Renderer(document.createElement("canvas"));
+      r.resize(c.width,c.height);
+      const s=new Logos.Session();s.step(4);r.draw(s.cursor,null);
+      const [u,v]=r.project(x,y,z);
+      return {x:u*c.clientWidth/c.width,y:v*c.clientHeight/c.height};
+    },[x,y,z]);
+    await canvas.click({position:pt});
+  }
+  await pick(17.5,6.38,16.5);
+  assert.match(await text("identity"),/lamp-001/);
+  await page.locator('[data-mode="add"]').click();
+  await page.selectOption("#brush","rock");
+  await pick(15.5,4,16.5);
+  await page.waitForFunction(()=>document.querySelector("#identity").innerText.includes("rock-"));
+  await page.keyboard.press("Escape");
+  await click("move");await pick(15.5,4,17.5);
+  await page.waitForFunction(()=>document.querySelector("#revisions").textContent==="2");
+  await click("delete");await click("confirm");
+  await page.waitForFunction(()=>document.querySelector("#revisions").textContent==="3");
+  await page.locator('#objects [data-jump="lamp-001"]').click();
+  await click("editor");
+  await page.fill("#source","cell.energy = 100;");
+  await click("confirm");
+  assert.match(await text("error"),/不可写入/);
+  await click("alt");await click("confirm");
+  await page.waitForSelector("#modal",{state:"hidden"});
+  await click("step");await waitTick(5);
+  await page.locator('[data-tab="process"]').click();
+  assert.match(await text("details"),/yield/);
+  await page.locator('[data-tab="state"]').click();
+  await click("power");await page.fill("#energy","1");await click("confirm");
+  await page.waitForSelector("#modal",{state:"hidden"});
+  await click("step");await waitTick(6);
+  assert.match(await text("details"),/熄灭/);
+  await click("back");await waitTick(5);
+  assert.ok(await page.isDisabled("#editor"));
+  await click("fork");
+  await page.waitForFunction(()=>document.querySelector("#branches").value==="2");
+  await click("power");await page.fill("#energy","50");await click("confirm");
+  await page.waitForSelector("#modal",{state:"hidden"});
+  await click("step");await waitTick(6);
+  assert.match(await text("details"),/49 \/ 100/);
+  await page.selectOption("#branches","1");
+  await page.waitForFunction(()=>document.querySelector("#details").innerText.includes("0 / 100"));
+  await click("verify");
+  await page.waitForFunction(()=>document.querySelector("#toast").innerText.includes("回放通过"));
+  const download=page.waitForEvent("download");
+  await click("save");
+  const file=await (await download).path();
+  await click("fresh");await click("confirm");await waitTick(0);
+  await page.setInputFiles("#file",file);await click("confirm");await waitTick(6);
+  await click("play");
+  await page.waitForFunction(()=>parseInt(document.querySelector("#clock").textContent.slice(2))>6);
+  await click("play");
+  await click("grid");await click("zoomIn");await click("home");
+  const rect=await canvas.boundingBox();
+  await page.mouse.move(rect.x+120,rect.y+110);await page.mouse.down();
+  await page.mouse.move(rect.x+250,rect.y+160,{steps:6});await page.mouse.up();
+  for(const [width,height] of [[1440,920],[1100,710],[768,1024],[390,844],[360,740]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const size=await canvas.boundingBox();
+    assert.ok(size.width>=width*0.46&&size.height>=height*0.48,"canvas layout "+width);
+    assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),"overflow "+width);
+    if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,(local?"file":"service")+"-"+width+".png")});
+  }
+  await click("showTree");await page.locator('#objects [data-jump="rover-003"]').click();
+  await page.waitForSelector("#inspector",{state:"visible"});
+  assert.match(await text("identity"),/rover-003/);
+  assert.deepEqual(errors,[]);
+  console.log((local?"file":"service")+": selection, place/move/remove, VM, E/C, fork, import/export, play, orbit and responsive layout passed");
+  await page.close();
+}
+async function main(){
+  const b=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:"chrome"});
+  const server=createServer();
+  try{
+    console.log("Chromium",b.version());
+    await verify(b,pathToFileURL(path.join(__dirname,"../index.html")).href,true);
+    server.listen(0,"127.0.0.1");await once(server,"listening");
+    await verify(b,"http://127.0.0.1:"+server.address().port+"/",false);
+  }finally{server.close();await b.close();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
