@@ -45,7 +45,9 @@ jobs:
           GENESIS_SHOTS="$RUNNER_TEMP/genesis-shots" NODE_PATH="$RUNNER_TEMP/genesis-test/node_modules" CHROME_BIN="$(command -v google-chrome)" node genesis/tests/browser.cjs
           cp genesis/index.html "$RUNNER_TEMP/genesis-shots/Genesis.html"
           cp -R genesis/examples "$RUNNER_TEMP/genesis-shots/"
-          printf '%s\n' '打开 Genesis.html，无需安装。' '左上角 + 可加载程序传递、断电恢复或真实小模型的失败轨迹。' '空格运行 / 暂停，左右方向键单步，点击 ? 查看快捷键和存档说明。' > "$RUNNER_TEMP/genesis-shots/开始.txt"
+          node genesis/experiments/stage.cjs --pack "$RUNNER_TEMP/genesis-shots/replays"
+          test "$(find "$RUNNER_TEMP/genesis-shots/replays" -name '*.json' | wc -l)" -eq 24
+          printf '%s\n' '打开 Genesis.html，无需安装。' '请查阅 replays/索引.txt，使用文件导入逐一查看 G1–G9 中产生的 24 份主世界、对照与续接存档。' '左上角 + 可加载程序传递、断电恢复或真实小模型的失败轨迹。' '空格运行 / 暂停，左右方向键单步，点击 ? 查看快捷键和存档说明。' > "$RUNNER_TEMP/genesis-shots/开始.txt"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: genesis-offline-and-screenshots

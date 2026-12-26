@@ -4,6 +4,8 @@
 
 ![实际渲染，T4，种子 42](preview.png)
 
+[G1–G9 阶段审计](experiments/STAGE.md) 汇总真实回执及能力边界。离线构建包的 replays 目录含 24 份主世界、对照与分段存档，对照和现场记录的区别见索引。
+
 ## 开始
 
 - **离线**　打开 [index.html](index.html) 的 GitHub 文件页，点右上角 Download raw file。将该文件保存为 HTML，直接用现代浏览器打开。所有脚本和样式都已嵌入，建议用 Chrome。默认在 Worker 内运行，如环境禁止 Worker 则降级到同一页面内的同一内核。

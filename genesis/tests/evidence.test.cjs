@@ -62,3 +62,24 @@ test("between-window events depend on carrying the prior window endpoint",()=>{
   truncated.segments.shift();
   assert.throws(()=>query(truncated,external));
 });
+test("offline calibration uses only the same 12 public readings across legal partitions",()=>{
+  const original=load("g9",5),rows=original.segments.flatMap(s=>s.readings);
+  for(const spans of [[1,2],[2,1],[1,1,1]]){
+    let i=0;
+    // Hypothetical segment boundaries. No archival slot numbers are being asserted.
+    const segments=spans.map((n,j)=>({slot:j+1,readings:rows.slice(i,i+=4*n)}));
+    const result=query({...original,segments},external);
+    assert.deepEqual(result.hits.map(r=>r.tick),[25,28]);
+    assert.equal(result.count,2);
+    const endpoints=[original.first,...segments.map(s=>s.readings.at(-1).after)];
+    const changes=endpoints.slice(1).filter((r,j)=>r.x!==endpoints[j].x).length;
+    assert.equal(changes,spans[0]===2?0:2);
+  }
+});
+test("offline query caps do not expand the available history",()=>{
+  const c=load("g9",5);
+  assert.equal(query(c,external.padEnd(256)).count,2);
+  assert.throws(()=>query(c,external.padEnd(257)));
+  const segments=c.segments.flatMap(s=>s.readings.map(r=>({slot:s.slot,readings:[r]})));
+  assert.throws(()=>query({...c,segments},external));
+});

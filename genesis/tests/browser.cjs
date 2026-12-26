@@ -90,6 +90,13 @@ async function verify(browser,url,local){
   await click("play");
   await click("fresh");await page.selectOption("#preset","model");await click("confirm");await waitTick(4);
   assert.equal(await text("answer"),"= false");
+  for(const name of ["g2-world.json","g2-control.json"]){
+    const saved=require("../examples/"+name);
+    await page.setInputFiles("#file",{name,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(saved))});
+    await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});await waitTick(saved.tick);
+    await click("verify");
+    await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),saved.state);
+  }
   for(const [preset,energy,fp] of [["g2",313,"1afcc5fb"],["g2Control",315,"d49a3be4"]]){
     await click("fresh");await page.selectOption("#preset",preset);await click("confirm");
     await page.waitForSelector("#modal",{state:"hidden"});await waitTick(0);
