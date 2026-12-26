@@ -101,4 +101,4 @@ NODE_PATH=/tmp/genesis-test/node_modules node genesis/tests/browser.cjs
 
 [G3 真实失败与事后对照](experiments/g3/README.md) · [49 项语法审计](experiments/g4/AUDIT.md) · [G4 双任务实测](experiments/g4/README.md)。原始得分、手写控制和后续版本运行分开记录。
 
-**G4** 的灯控程序未满足任务，但模型正确读回了实际结果。导入[主世界存档](examples/g4-signal.json)和[连续供电对照](examples/g4-control.json)比较 T10。参阅 [G5 表示与反馈配对方案](experiments/g5/README.md)。
+**G4** 的灯控程序未满足任务，但模型正确读回了实际结果。导入[主世界存档](examples/g4-signal.json)和[连续供电对照](examples/g4-control.json)比较 T10。[G5](experiments/g5/README.md) 已停批，四份存档可下载后导入面板。初始观察与包装均无完整配对。[G6](experiments/g6/README.md) 检验相邻起拍状态、协议拒绝分类和读回。

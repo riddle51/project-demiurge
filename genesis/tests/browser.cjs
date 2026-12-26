@@ -98,6 +98,13 @@ async function verify(browser,url,local){
     assert.ok((await text("details")).includes(energy+" / 320"));
     await click("verify");await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),fp);
   }
+  for(const name of ["1-band-actual","1-band-control","3-band-actual","3-band-control"]){
+    const saved=require("../experiments/g5/"+name+".json");
+    await page.setInputFiles("#file",{name:name+".json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(saved))});
+    await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});await waitTick(6);
+    await click("verify");
+    await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),saved.state);
+  }
   for(const [name,fp] of [["g4-signal","ff9f76c5"],["g4-control","a04a745d"]]){
     const g4=require("../examples/"+name+".json");
     await page.setInputFiles("#file",{name:name+".json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(g4))});
