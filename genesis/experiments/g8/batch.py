@@ -169,18 +169,5 @@ def main():
         print(wire(dict(study="G8",max_requests=36,cap_CNY=str(CAP),risk_CNY=str(RISK),
                    baseline={k:plan(k)[1] for k in METRIC})))
         return
-    require(os.environ.get("DASHSCOPE_API_KEY"),"missing credential")
-    a.output.mkdir(mode=0o700)
-    start=time.monotonic()
-    with (a.output/"journal.jsonl").open("x",encoding="utf-8") as f:
-        def emit(row):
-            f.write(wire({**row,"utc":datetime.now(timezone.utc).isoformat(),
-                          "elapsed_ms":round((time.monotonic()-start)*1000)})+"\n")
-            f.flush()
-            os.fsync(f.fileno())
-        def save(name,record):
-            (a.output/(name+".json")).write_text(wire(record),encoding="utf-8")
-        emit(dict(study="G8",proxy_selected=bool(url.getproxies().get("https")),
-                  bypass=url.proxy_bypass("maas.qianwenaiapi.com")))
-        if not batch(transport,emit,save):raise SystemExit("Stopped. Inspect the journal. No retry.")
+    raise SystemExit("G8 closed. No further dispatch.")
 if __name__=="__main__":main()

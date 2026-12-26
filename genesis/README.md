@@ -101,4 +101,4 @@ NODE_PATH=/tmp/genesis-test/node_modules node genesis/tests/browser.cjs
 
 [G3 真实失败与事后对照](experiments/g3/README.md) · [49 项语法审计](experiments/g4/AUDIT.md) · [G4 双任务实测](experiments/g4/README.md)。原始得分、手写控制和后续版本运行分开记录。
 
-**G4** 的灯控程序未满足任务，但模型正确读回了实际结果。导入[主世界存档](examples/g4-signal.json)和[连续供电对照](examples/g4-control.json)比较 T10。[G5](experiments/g5/README.md) 已停批，四份存档可下载后导入面板。初始观察与包装均无完整配对。[G6](experiments/g6/README.md) 在编译阶段结束，具体原因未知。[G7](experiments/g7/README.md) 的三项任务中两项执行达标，六次读回仅两次全对。六份存档均可导入面板。[G8](experiments/g8/README.md) 从两份存档续接调查，隔离程序执行和跨窗口读回。
+**G4** 的灯控程序未满足任务，但模型正确读回了实际结果。导入[主世界存档](examples/g4-signal.json)和[连续供电对照](examples/g4-control.json)比较 T10。[G5](experiments/g5/README.md) 已停批，四份存档可下载后导入面板。初始观察与包装均无完整配对。[G6](experiments/g6/README.md) 在编译阶段结束，具体原因未知。[G7](experiments/g7/README.md) 的三项任务中两项执行达标，六次读回仅两次全对。六份存档均可导入面板。[G8](experiments/g8/README.md) 六段续接均可重放，四路有两路因跨度非法结束。[G9](experiments/g9/README.md) 预注册动态范围对照，含离线调查检查器。

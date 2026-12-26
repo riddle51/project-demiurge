@@ -1,6 +1,21 @@
 # G8 · 从已有世界续接调查
 
-首次包含此目录的提交冻结，尚无实盘数据。[G7](../g7/README.md) 出现两种不同失配。clock 程序正确但两次读回计数都错，pair 的进程早已结束但两次都误判达标。现有读回没有保留错误数值，也没有证据把失误归因于格式。下一步固定已有程序和初始世界，在多次真实观察之间检查状态延续及事件归属。
+[fb2cbcb 冻结版](https://github.com/riddle51/project-demiurge/tree/fb2cbcbef40c72fcf130e81c78bd079e9e97a2b6/genesis/experiments/g8) 已关闭，不补发。[完整脱敏日志](journal.jsonl) 与六个分段存档来自协调端。[G7](../g7/README.md) 出现两种不同失配。clock 程序正确但两次读回计数都错，pair 的进程早已结束但两次都误判达标。现有读回没有保留错误数值，也没有证据把失误归因于格式。下一步固定已有程序和初始世界，在多次真实观察之间检查状态延续及事件归属。
+
+## 实测与归因
+
+十笔请求均为 HTTP 200，计量完整，原生协议 10/10。八次 observe 中六次跨度合法，另两次是领域拒绝，具体整数未记，不能推断是负数、计量单位错误还是终点越界。两个有效报告中一个全对。无 Sleep 或 Dream，无压缩留存分母。
+
+|路径|合法窗口与可导入存档|终点|
+|---|---|---|
+|clock 行|无|T6 即拒绝，未收到行式历史|
+|pair 列|2、2，[T14](pair-columns-14.json)、[T22](pair-columns-22.json)|报 1，正确值 0，ID 和 E317 对|
+|clock 列|2、2，[T14](clock-columns-14.json)、[T22](clock-columns-22.json)|报 3，ID 和 E4 对|
+|pair 行|1、2，[T10](pair-rows-10.json)、[T18](pair-rows-18.json)|T18 拒绝，剩余合法集合仅含 1|
+
+完整配对 0/2，两对均缺失。两条列式路径到达不代表列式更优。冻结源码中同一任务首轮请求没有展示分支，clock 两次均 1072 字节和 417 输入 token。首次拒绝发生在变量呈现之前，不能归因于行式历史。pair 两路径的决策时点已经不同。T18 只有一个合法选择不能证明实际选择了 2。G8 只保留错误计数，不能据此确定模型是否把外部搬移算作自主移动。
+
+全部六段离线重放及逐拍对照见 node --test genesis/tests/g8.test.cjs。¥0.0025664，累计 ¥0.23565544，历史未决风险 ¥3.6582912 另列，无新增未决。后续 [G9](../g9/README.md) 把跨度领域诊断与实际世界调查分开验证。以下保留预注册条件。
 
 ## 假设与比较
 
@@ -30,12 +45,11 @@
 
 ## 独占交接
 
-Python 3.11+、Node 22+，需 genesis/{vm.js,world.js,session.js}，genesis/experiments 下 flash.py、g6/diagnostics.py、g7/{clock-actual.json,pair-actual.json} 和本目录三个源文件。前两条只做离线验收。最后一条仅协调端确认无本批预约、未决或并行执行，预算费率不变后通过进程环境注入凭据运行一次。保存独占目录中的 journal 和每段回放。
+Python 3.11+、Node 22+，需 genesis/{vm.js,world.js,session.js}，genesis/experiments 下 flash.py、g6/diagnostics.py、g7/{clock-actual.json,pair-actual.json} 和本目录三个源文件。前两条只做离线验收。实盘入口关闭。保存独占目录中的 journal 和每段回放。
 
 ```sh
 python3 -B genesis/experiments/g8/test_batch.py
 python3 -B genesis/experiments/g8/batch.py
-python3 -B genesis/experiments/g8/batch.py --live --output genesis-g8-01
 ```
 
 沿用 G7 的传输、脱敏与停批门禁。已计量且在白名单中的格式失败或越界调查只结束该路径，不补发、不截短、不改答。未计量、发出状态不明、明确拒绝、重复调用 ID、未知信封、模型变化、存盘、重放或预算异常立即停批。重复 ID 限同一上下文路径检查。日志不含原始响应或隐藏推理。每笔先记预约，核算后判协议，异常费用待核。
