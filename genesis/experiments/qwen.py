@@ -34,7 +34,7 @@ def fim(card):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["chat", "fim"], default="chat")
+    parser.add_argument("--mode", choices=["chat", "fim", "example"], default="chat")
     parser.add_argument("--revision", help="Full HF commit from a previous report")
     parser.add_argument("--out", type=Path, default=Path("qwen-result.json"))
     args = parser.parse_args()
@@ -59,7 +59,16 @@ def main():
     rows = []
     for card in probe(op="tasks"):
         messages = [{"role": "system", "content": card["system"]}, {"role": "user", "content": card["prompt"]}]
-        for attempt in ((1,) if args.mode == "fim" else (1, 2)):
+        if args.mode == "example":
+            # One syntax demonstration for the same entity, unrelated to the target trace.
+            if card["key"] in ("constant", "pulse"):
+                question = "Keep the lamp on only when cell.energy exceeds 120. Check each tick."
+                answer = "while (true) {\n  self.light = cell.energy > 120;\n  yield;\n}"
+            else:
+                question = "Keep going north while more than 90 energy remains."
+                answer = "while (self.energy > 90) {\n  self.dz = -1;\n  yield;\n}"
+            messages[1:1] = [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
+        for attempt in ((1,) if args.mode != "chat" else (1, 2)):
             text = (fim(card) if args.mode == "fim" else
                     tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True))
             encoded = tokenizer(text, return_tensors="pt", add_special_tokens=False)

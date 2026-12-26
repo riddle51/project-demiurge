@@ -27,7 +27,7 @@ jobs:
       - name: Generate code on CPU and check only against the restricted interpreter
         run: |
           node --test genesis/tests/probe.test.cjs
-          "$RUNNER_TEMP/probe/bin/python" genesis/experiments/qwen.py --mode fim --revision ea3f2471cf1b1f0db85067f1ef93848e38e88c25
+          "$RUNNER_TEMP/probe/bin/python" genesis/experiments/qwen.py --mode example --revision ea3f2471cf1b1f0db85067f1ef93848e38e88c25
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: qwen-cpu-result

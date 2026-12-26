@@ -179,3 +179,23 @@ test("in-flight program counter and locals survive an unplug and replug",()=>{
   ss.edit({op:"move",id:cell,x:18,z:16});ss.step();
   assert.equal(lampState().proc.locals.i,11);
 });
+
+test("T12000: 109 interventions, recorder round-trip, 20 reverse-order historical checkpoints",()=>{
+  const s=new Session(94),snap=[];
+  for(let t=0;t<12000;t+=120){
+    if(t%240===0)s.edit({op:"power",id:cell,energy:198,capacity:198});
+    if(t%360===0)s.edit({op:"power",id:rover,energy:400,capacity:400});
+    if(t%480===0)s.edit(edit(lamp,t%960===0?W.ALT.lamp:W.DEFAULT.lamp));
+    if(t%600===0)snap.push([t,hash(s)]);
+    s.step(120);W.verify(s.cursor);
+  }
+  const file=JSON.parse(JSON.stringify(s.save()));
+  assert.equal(file.log.length,109);assert.equal(file.state,"fb15c66b");
+  const u=new Session();u.handle({type:"load",file});
+  assert.equal(hash(u),hash(s));assert.throws(()=>u.step());
+  for(const [tick,fp] of snap.reverse()){
+    u.handle({type:"seek",tick});assert.equal(hash(u),fp);
+  }
+  u.handle({type:"seek",tick:12000});
+  assert.equal(hash(u),file.state);
+});
