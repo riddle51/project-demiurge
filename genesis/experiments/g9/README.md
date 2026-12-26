@@ -1,6 +1,21 @@
 # G9 · 可执行调查与合法观察跨度
 
-首次包含此目录的提交冻结，尚无实盘结果。[G8](../g8/README.md) 的 10 次原生调用都可解析，8 次观察中却有 2 次超出合法领域。clock 的一次拒绝发生在首次历史反馈之前。简单更换展示格式无法检验跨度错误。这里把工具合同、合法取值、世界推进和事件读回分开。
+[2140388 冻结版](https://github.com/riddle51/project-demiurge/tree/214038882d02ec9adef212316d71de2cc16aeb36/genesis/experiments/g9) 已完成并关闭。[完整脱敏日志](journal.jsonl) 和以下四份分段存档均来自协调端。[G8](../g8/README.md) 的 10 次原生调用都可解析，8 次观察中却有 2 次超出合法领域。clock 的一次拒绝发生在首次历史反馈之前。简单更换展示格式无法检验跨度错误。这里把工具合同、合法取值、世界推进和事件读回分开。
+
+## 实测与解释
+
+8 笔 HTTP 200 计量完整，按既定解析器 8/8 原生调用结构与参数类型合法。7 次 observe 中 4 次领域合法，3 次被本地拒绝。这里的协议通过只指结构与类型，enum 臂在 T30 返回 2 违反已声明的枚举，不能称为完整 Schema 合规。无 Sleep、Dream、安全异常或新未决。¥0.0019100，累计 ¥0.23756544，历史风险 ¥3.6582912 另列。
+
+|路径|轨迹与世界存档|结局|
+|---|---|---|
+|clock 普通|选 2 至 [T30](clock-plain-30.json)|余 1 选 2，beyond_horizon|
+|pair 枚举|选 1 至 [T26](pair-enum-26.json)，再选 2 至 [T34](pair-enum-34.json)|ID、能量正确，报 1 次，实为 2 次|
+|clock 枚举|选 2 至 [T30](clock-enum-30.json)|enum 仅 1 仍选 2，beyond_horizon|
+|pair 普通|未推进|T22 选 3，above_limit|
+
+首次观察两组完整配对，clock 皆对，pair 仅枚举对。两条 clock 的 T30 存档逐字节相同，指纹 8241f0b0，均拒绝越界且无额外推进。只有 pair 枚举抵达终点，报告全对 0/1，报告完整配对 0/2。动态枚举不保证取值合法，也无依据推断展示优势、服务端解码实现或长期行为质量。拒绝均未回传或补发。
+
+离线复核用 node --test genesis/tests/g9.test.cjs。[证据调查](../evidence/README.md) 仅使用已观察区间，单独核对可见事实与模型报告。下文保留预注册条件。
 
 ## 只改变一处
 
@@ -43,12 +58,11 @@ python3 -B genesis/experiments/g9/audit.py clock 2 2
 
 ## 独占执行
 
-Python 3.11+、Node 22+。依赖 genesis/{vm.js,world.js,session.js}、genesis/experiments/{flash.py,g6/diagnostics.py,g8/clock-columns-22.json,g8/pair-columns-22.json} 及本目录 batch.py、world.cjs、audit.py、test_batch.py。前两条命令仅离线。最后一条仅协调端确认无并发、无本批预约或未决、预算费率不变后，通过进程环境传入凭据执行一次。
+Python 3.11+、Node 22+。依赖 genesis/{vm.js,world.js,session.js}、genesis/experiments/{flash.py,g6/diagnostics.py,g8/clock-columns-22.json,g8/pair-columns-22.json} 及本目录 batch.py、world.cjs、audit.py、test_batch.py。前两条命令仅离线。实盘入口已关闭。
 
 ```sh
 python3 -B genesis/experiments/g9/test_batch.py
 python3 -B genesis/experiments/g9/batch.py
-python3 -B genesis/experiments/g9/batch.py --live --output genesis-g9-01
 ```
 
 沿用 G8 计量、传输与失败门禁。已计量白名单格式错误只结束当前路径，其他未知信封、明确拒绝、网络、计量、模型、存档或回放异常立即停批。无重试、无重定向。各路径最多两次自主 Sleep，每观察点至多一次，Dream 只替换上下文，不推进世界。无压缩时没有留存分母。日志不存隐藏推理、原始回复、调用 ID 或压缩正文。
