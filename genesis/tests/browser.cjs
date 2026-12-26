@@ -90,6 +90,22 @@ async function verify(browser,url,local){
   await click("play");
   await click("fresh");await page.selectOption("#preset","model");await click("confirm");await waitTick(4);
   assert.equal(await text("answer"),"= false");
+  for(const [preset,energy,fp] of [["g2",313,"1afcc5fb"],["g2Control",315,"d49a3be4"]]){
+    await click("fresh");await page.selectOption("#preset",preset);await click("confirm");
+    await page.waitForSelector("#modal",{state:"hidden"});await waitTick(0);
+    assert.match(await text("identity"),/rover-003/);
+    await click("tip");await waitTick(4);
+    assert.ok((await text("details")).includes(energy+" / 320"));
+    await click("verify");await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),fp);
+  }
+  const lampDemo=require("../examples/g3-handwritten.json");
+  await page.setInputFiles("#file",{name:"g3-handwritten.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(lampDemo))});
+  await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});await waitTick(12);
+  assert.match(await text("details"),/4 \/ 100/);
+  await click("back");await waitTick(11);await click("back");await waitTick(10);
+  assert.match(await text("details"),/点亮/);
+  await click("tip");await waitTick(12);await click("verify");
+  await page.waitForFunction(()=>document.querySelector("#toast").innerText.includes("172b5f02"));
   // Replay the historical source only under the extended syntax. G1 did not produce a world.
   const counter=require("../examples/g1-syntax.json");
   await page.setInputFiles("#file",{name:"g1-syntax.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(counter))});

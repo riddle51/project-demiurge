@@ -80,7 +80,7 @@ def usage(reply):
     cost=D((p-h)*rates[0]+h*rates[1]+o*rates[2])/100000000
     return dict(model=m,P=p,H=h,O=o,R=r,T=t,CNY=str(cost))
 
-def parse(reply,phase):
+def parse(reply,phase,offered=None):
     c,=reply["choices"]
     msg=c["message"]
     require(msg["role"]=="assistant","role")
@@ -96,8 +96,9 @@ def parse(reply,phase):
     require(call["type"]=="function" and type(call["id"]) is str and 0<len(call["id"])<=256,"call")
     f=call["function"]
     name=f["name"]
-    spec=next(x["function"]["parameters"]["properties"] for x in
-              {"write":[INSTALL],"read":[REPORT,SLEEP],"wake":[REPORT]}[phase] if x["function"]["name"]==name)
+    if offered is None:
+        offered={"write":[INSTALL],"read":[REPORT,SLEEP],"wake":[REPORT]}[phase]
+    spec=next(x["function"]["parameters"]["properties"] for x in offered if x["function"]["name"]==name)
     args=strict(f["arguments"])
     require(type(args) is dict and set(args)==set(spec) and
             all(type(args[k]) is (str if v["type"]=="string" else int) for k,v in spec.items()),"arguments")
@@ -199,33 +200,14 @@ def trial(send,emit,*,g2=False):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--live",action="store_true")
-    p.add_argument("--g2",action="store_true",help="one new paired trial; G1 is closed")
+    p.add_argument("--g2",action="store_true",help="archived G2 offline configuration only")
     p.add_argument("--output",type=Path,default=Path("genesis-g2-01"))
     a=p.parse_args()
     if not a.live:
-        print(wire({"study":"G2","initial":kernel({"op":"observe"},True),"max_requests":4,
+        print(wire({"study":"G2","closed":True,"initial":kernel({"op":"observe"},True),"max_requests":4,
                     "cap_CNY":str(CAP),"prior_CNY":str(KNOWN),"risk_covered_CNY":str(KNOWN+HISTORICAL+FLIGHT+CAP)}))
         return
-    require(a.g2,"G1 closed. Use the approved G2 entry point only.")
-    a.output.mkdir(mode=0o700)
-    start=time.monotonic()
-    failed=False
-    with (a.output/"journal.jsonl").open("x") as journal:
-        def emit(row):
-            nonlocal failed
-            failed |= "stopped" in row
-            journal.write(wire({**row,"utc":datetime.now(timezone.utc).isoformat(),
-                "elapsed_ms":round((time.monotonic()-start)*1000)})+"\n")
-            journal.flush()
-            os.fsync(journal.fileno())
-        emit(dict(study="G2",route="maas.qianwenaiapi.com",proxy_selected=bool(url.getproxies().get("https")),
-                  bypass=url.proxy_bypass("maas.qianwenaiapi.com")))
-        saved=trial(transport,emit,g2=True)
-        if saved:
-            (a.output/"world.json").write_text(wire(saved),encoding="utf-8")
-
-    if failed:
-        raise SystemExit("Run stopped. Inspect journal before considering any further action.")
+    raise SystemExit("G1 and G2 are closed. Do not dispatch archived studies.")
 
 if __name__=="__main__":
     main()

@@ -4,6 +4,7 @@
   const example=null /* @example */;
   const modelCase=null /* @modelCase */;
   const transfer=null /* @transfer */;
+  const g2Actual=null /* @g2Actual */,g2Control=null /* @g2Control */;
   const el=id=>document.getElementById(id);
   const all=selector=>Array.from(document.querySelectorAll(selector));
   const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -507,10 +508,19 @@
   all("[data-pane]").forEach(b=>b.onclick=()=>{pane=b.dataset.pane;document.body.classList.remove("collapsed");paintLog();});
   all("[data-mode]").forEach(b=>b.onclick=()=>setMode(mode===b.dataset.mode?"select":b.dataset.mode));
   on("collapse",()=>{document.body.classList.toggle("collapsed");draw();});
-  on("fresh",()=>{show("生成新世界",'<label>启动方式<select id="preset"><option value="new">新种子 · 空白历史</option><option value="transfer">实验 · 程序传递（T0 到 T6）</option><option value="pulse">实验 · 断电与恢复（T39 到 T172）</option><option value="model">模型错例 · 常亮失败（T4）</option></select></label><label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
+  on("fresh",()=>{show("生成新世界",'<label>启动方式<select id="preset"><option value="new">新种子 · 空白历史</option><option value="g2">Qwen3.7 · 三步东行（真实回执）</option><option value="g2Control">Qwen3.7 · 第二格受阻（离线对照）</option><option value="transfer">实验 · 程序传递（T0 到 T6）</option><option value="pulse">实验 · 断电与恢复（T39 到 T172）</option><option value="model">模型错例 · 常亮失败（T4）</option></select></label><label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
     '<p>新种子从 T0 开始。当前会话的全部分支会被替换，重要分支请先逐个导出。</p>',"生成世界",
     async ()=>{
       setMode("select");
+      if(["g2","g2Control"].includes(el("preset").value)){
+        const control=el("preset").value==="g2Control";
+        if(!await ask({type:"load",file:control?g2Control:g2Actual}))return false;
+        if(!await ask({type:"seek",tick:0}))return false;
+        select("rover-003",false);r.focus(current());r.zoom=2.7;draw();
+        document.body.classList.remove("collapsed");
+        toast(control?"同一份程序，第二格有岩石。按 → 逐拍观察":"Qwen3.7-Flash 实际程序 · 按 → 逐拍观察三步东行");
+        return true;
+      }
       if(el("preset").value==="transfer"){
         if(!await ask({type:"load",file:transfer}))return false;
         if(!await ask({type:"seek",tick:0}))return false;

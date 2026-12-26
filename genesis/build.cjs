@@ -10,6 +10,8 @@ function bundle(read=file=>fs.readFileSync(path.join(__dirname,file),"utf8")){
       .replace("null /* @example */",()=>literal("examples/pulse.json"))
       .replace("null /* @modelCase */",()=>literal("examples/model-constant.json"))
       .replace("null /* @transfer */",()=>literal("examples/transfer.json"))
+      .replace("null /* @g2Actual */",()=>literal("examples/g2-world.json"))
+      .replace("null /* @g2Control */",()=>literal("examples/g2-control.json"))
   };
   return read("shell.html").replace(/\/\* @(logic|dispatch|style|render|app) \*\//g,(tag,key)=>entries[key]);
 }

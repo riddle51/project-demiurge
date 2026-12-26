@@ -95,4 +95,6 @@ NODE_PATH=/tmp/genesis-test/node_modules node genesis/tests/browser.cjs
 
 ## Qwen3.7-Flash 调用实验
 
-[实验入口、真实传输状态和离线对照](experiments/FLASH.md)。网页不持有密钥。协调端 G1 收到真实模型回复，旧解释器拒绝第 14 行的 tick++。初始实验已关闭。当前版本允许已声明局部整数的独立自增语句。导入 [G1 事后语法对照存档](examples/g1-syntax.json) 即可观察相同源码在新语法下的运行轨迹。见 [G2 独立配对计划](experiments/G2.md)。
+[实验入口、真实传输状态和离线对照](experiments/FLASH.md)。网页不持有密钥。协调端 G1 收到真实模型回复，旧解释器拒绝第 14 行的 tick++。初始实验已关闭。当前版本允许已声明局部整数的独立自增语句。导入 [G1 事后语法对照存档](examples/g1-syntax.json) 即可观察相同源码在新语法下的运行轨迹。
+
+**G2 已取得真实模型回执。** 点左上角 +，在“三步东行”和“第二格受阻”之间对照。同一个程序在空地走三步，在岩石前走一步。查看 [G2 日志和复核](experiments/G2.md) 或 [G3 持久灯控实验](experiments/g3/README.md)。

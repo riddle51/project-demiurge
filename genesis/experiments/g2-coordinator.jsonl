@@ -1,0 +1,9 @@
+{"study":"G2","route":"maas.qianwenaiapi.com","proxy_selected":true,"bypass":false,"utc":"2026-12-26T13:07:38.761542+00:00","elapsed_ms":0}
+{"phase":"write","bytes":1401,"protocol":null,"transport":"reserved","utc":"2026-12-26T13:07:38.818429+00:00","elapsed_ms":57}
+{"phase":"write","bytes":1401,"protocol":true,"transport":"response","http":200,"model":"qwen3.7-flash","P":509,"H":0,"O":350,"R":256,"T":859,"CNY":"0.0003818","finish":"tool_calls","utc":"2026-12-26T13:07:49.891055+00:00","elapsed_ms":11130}
+{"authoring":{"reference":true,"wrapper":true,"compiled":true,"intent":true,"settled":true,"baseline":{"reference":true,"wrapper":true,"compiled":false,"diagnostic":"L1 需要 =，收到 +"}},"source":"function* main() { let tick = 0; while (tick < 4) { if (tick < 3 && sense.east && !self.blocked) { self.dx = 1; } yield; tick++; } return; }","utc":"2026-12-26T13:07:49.987178+00:00","elapsed_ms":11226}
+{"actual":[[15,19,318,false,"yield"],[16,19,316,false,"yield"],[17,19,314,false,"yield"],[17,19,313,false,"yield"]],"control":[[15,19,318,false,"yield"],[15,19,317,false,"yield"],[15,19,316,false,"yield"],[15,19,315,false,"yield"]],"fingerprint":"1afcc5fb","control_fingerprint":"d49a3be4","utc":"2026-12-26T13:07:49.987285+00:00","elapsed_ms":11226}
+{"phase":"read","bytes":2423,"protocol":null,"transport":"reserved","utc":"2026-12-26T13:07:49.987444+00:00","elapsed_ms":11226}
+{"phase":"read","bytes":2423,"protocol":true,"transport":"response","http":200,"model":"qwen3.7-flash","P":774,"H":0,"O":186,"R":128,"T":960,"CNY":"0.0003036","finish":"tool_calls","utc":"2026-12-26T13:07:54.381303+00:00","elapsed_ms":15620}
+{"report":{"id":"rover-003","steps":3,"energy":313},"reference":true,"understood":true,"utc":"2026-12-26T13:07:54.381468+00:00","elapsed_ms":15620}
+{"confirmed_CNY":"0.0006854","known_total_CNY":"0.22411320","historical_reserve_CNY":"3.6582912","utc":"2026-12-26T13:07:54.381493+00:00","elapsed_ms":15620}

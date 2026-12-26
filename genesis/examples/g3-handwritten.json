@@ -1,0 +1,35 @@
+{
+  "format": "genesis.logos.1",
+  "seed": 42,
+  "tick": 12,
+  "log": [
+    {
+      "tick": 0,
+      "command": {
+        "op": "power",
+        "id": "cell-002",
+        "energy": 5,
+        "capacity": 100
+      }
+    },
+    {
+      "tick": 0,
+      "command": {
+        "op": "program",
+        "id": "lamp-001",
+        "source": "let i=0;while(true){self.light=i%3===0;i++;yield;}"
+      }
+    },
+    {
+      "tick": 8,
+      "command": {
+        "op": "power",
+        "id": "cell-002",
+        "energy": 8,
+        "capacity": 100
+      }
+    }
+  ],
+  "state": "172b5f02",
+  "checksum": "b895e564"
+}
