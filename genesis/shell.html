@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Genesis · LOGOS 体素世界工作台</title>
+<style>/* @style */</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="32" height="34" viewBox="0 0 32 34" fill="none" aria-hidden="true"><path fill="#c5f586" d="m16 1 14 8-14 8L2 9Z"/><path fill="#89c375" d="M2 12v13l13 7.5V19.4z"/><path fill="#538452" d="M30 12v13l-13 7.5V19.4z"/><path fill="#141e20" d="m16 5 7 4-7 4-7-4Z"/></svg>
+    <div><b>GENESIS</b><small>PROJECT DEMIURGE</small></div>
+  </div>
+  <div class="session">
+    <span data-icon="branch"></span><select id="branches" title="切换世界分支" aria-label="切换世界分支"></select>
+    <button id="fresh" title="生成新世界" aria-label="生成新世界" data-icon="plus"></button>
+  </div>
+  <nav aria-label="模拟控制">
+    <button id="back" data-icon="back" title="退一刻 [←]" aria-label="退一刻"></button>
+    <button id="play" class="primary" title="运行或暂停 [空格]" aria-label="运行"></button>
+    <button id="step" data-icon="step" title="推进一刻 [→]" aria-label="推进一刻"></button>
+    <select id="speed" aria-label="运行速度" title="基础速度 2 Tick/s"><option value="1">1×</option><option value="5">5×</option><option value="20">20×</option></select>
+  </nav>
+  <div class="files">
+    <button id="load" title="导入世界" aria-label="导入世界" data-icon="folder"><span>导入</span></button>
+    <input type="file" id="file" accept=".json" hidden>
+    <button id="save" title="导出当前分支完整存档" aria-label="导出存档" data-icon="save"><span>导出</span></button>
+    <button id="help" title="操作说明 [?]" aria-label="操作说明" data-icon="help"></button>
+  </div>
+</header>
+<div id="layout">
+  <aside id="tree">
+    <div class="heading"><span>世界结构</span><span id="total" class="count"></span><button class="close-panel" data-icon="close" aria-label="关闭"></button></div>
+    <label class="search"><span data-icon="search"></span><input type="search" autocomplete="off" id="query" placeholder="查找实体或 ID" aria-label="查找实体"></label>
+    <div id="objects" class="scroll"></div>
+    <div class="world-stats">
+      <div><span>空间</span><strong>32 × 16 × 32</strong></div>
+      <div><span>累计耗能</span><strong id="spent">0 E</strong></div>
+      <div><span>研究者干预</span><strong id="revisions">0</strong></div>
+    </div>
+  </aside>
+  <main id="scene">
+    <canvas id="canvas" tabindex="0" aria-label="三维体素世界。拖动旋转，右键平移，滚轮缩放，单击选择。"></canvas>
+    <div class="hud">
+      <button id="showTree" data-icon="layers" title="世界结构" aria-label="世界结构"></button>
+      <div class="world-id"><span id="status"><i></i>已暂停</span><strong id="clock">T 000004</strong><span id="seed"></span></div>
+      <div class="camera">
+        <button id="grid" data-icon="grid" title="网格 [G]" aria-label="网格" aria-pressed="false"></button>
+        <button id="home" data-icon="home" title="重置视角 [H]" aria-label="重置视角"></button>
+        <button id="expand" data-icon="expand" title="专注视图 [V]" aria-label="专注视图" aria-pressed="false"></button>
+        <button id="showInspector" data-icon="panel" title="属性" aria-label="属性"></button>
+      </div>
+    </div>
+    <div id="sun"></div>
+    <div id="history" hidden>正在查阅历史 · 编辑前请先分叉</div>
+    <div id="hint" hidden></div>
+    <div id="zoom"><button id="zoomIn" data-icon="plus" aria-label="放大"></button><button id="zoomOut" data-icon="minus" aria-label="缩小"></button></div>
+    <div id="compass" title="北方 = −Z"><span>N</span><i></i></div>
+    <div class="tools" aria-label="编辑工具">
+      <button data-mode="select" data-icon="cursor" title="选择 [Esc]" aria-pressed="true"><span>选择</span></button>
+      <button data-mode="move" data-icon="move" title="移动所选实体"><span>移动</span></button>
+      <button data-mode="add" data-icon="cube" title="放置实体"><span>放置</span></button>
+      <button data-mode="terrain" data-icon="layers" title="修改体素"><span>地形</span></button>
+      <button data-mode="remove" data-icon="trash" aria-label="移除实体" title="点击实体后确认移除"></button>
+    </div>
+    <div id="palette" hidden></div>
+    <div id="coords">X —　Y —　Z —</div>
+    <div id="loading">初始化 LOGOS…</div>
+  </main>
+  <aside id="inspector">
+    <div class="heading"><span>检查器</span><span class="en">INSPECTOR</span><button class="close-panel" data-icon="close" aria-label="关闭"></button></div>
+    <div id="identity"></div>
+    <div class="tabs" id="detailTabs"><button data-tab="state" class="active">状态</button><button data-tab="process">进程</button><button data-tab="log">记录</button></div>
+    <div id="details" class="scroll"></div>
+    <div id="actions"></div>
+  </aside>
+</div>
+<footer>
+  <div class="timeline">
+    <button id="origin" data-icon="first" title="跳到 T0" aria-label="跳到起点"></button>
+    <span id="from">T0</span>
+    <div class="track"><div id="marks"></div><input type="range" min="0" max="4" value="4" id="time" aria-label="查阅历史"></div>
+    <span id="to">T4</span>
+    <button id="tip" data-icon="last" title="回到最新时刻" aria-label="回到最新时刻"></button>
+    <button id="fork" data-icon="branch" title="将查阅点复制为可编辑分支"><span>分叉</span></button>
+    <button id="verify" data-icon="check" title="从种子和干预重算此分支并核对终态"><span>校验回放</span></button>
+  </div>
+  <div id="consoleHead" class="tabs">
+    <button data-pane="events" class="active">事件流</button>
+    <button data-pane="processes">进程</button>
+    <button data-pane="edits">干预</button>
+    <span id="engine"></span>
+    <button id="collapse" data-icon="down" aria-label="收起或展开日志"></button>
+  </div>
+  <div id="console" class="scroll"></div>
+</footer>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="modal">
+  <form id="form">
+    <div class="heading"><span id="modalTitle"></span><button type="button" id="close" data-icon="close" aria-label="关闭"></button></div>
+    <div id="modalBody" class="scroll"></div>
+    <p id="error" role="alert"></p>
+    <div class="dialogActions"><button type="button" id="cancel">取消</button><button class="primary" id="confirm">确认</button></div>
+  </form>
+</dialog>
+<noscript>请启用 JavaScript 运行离线世界。</noscript>
+<script id="logic">/* @logic */</script>
+<script id="dispatch" type="text/plain">/* @dispatch */</script>
+<script>/* @render */</script>
+<script>/* @app */</script>
+</body>
+</html>
