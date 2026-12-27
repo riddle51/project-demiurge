@@ -6,7 +6,7 @@
 
 [G1–G9 阶段审计](experiments/STAGE.md) 汇总真实回执及能力边界。离线构建包的 replays 目录含 24 份主世界、对照与分段存档，对照和现场记录的区别见索引。
 
-[G10 当前上下文调查](experiments/g10/README.md) 在实验 Harness 内提供可选的一次性只读查询。继续由 Creature 自选观察间隔，没有事件提前唤醒。网页仍离线运行，不接入模型。[局部结果合同](experiments/g10/TERMINAL.md) 区分物理部分结果、已知未执行和不确定传输。
+[G10 当前上下文调查](experiments/g10/README.md) 四次机会中自主查询一次，该次命中拍与报告均正确。[采用率分析](experiments/g10/ADOPTION.md) 与 [G11 说明顺序和思考预算对照](experiments/g11/README.md) 分开讨论额外推理与计算证据。继续由 Creature 自选观察间隔，没有事件提前唤醒。网页仍离线运行，不接入模型。[局部结果合同](experiments/g10/TERMINAL.md) 区分物理部分结果、已知未执行和不确定传输。
 
 ## 开始
 

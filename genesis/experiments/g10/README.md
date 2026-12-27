@@ -1,6 +1,23 @@
 # G10 · 当前上下文只读调查与配对读回
 
-首次包含本目录的提交冻结，尚无实盘成绩。沿用 Creature 自选调查间隔，不引入事件提前唤醒。只允许用 LOGOS 检查当前 Context 仍持有的局部事实。已接入[终端式局部结果与受限新决策](TERMINAL.md)。G1–G9 的判分与入口保持封存。
+[8afd672 原冻结版](https://github.com/riddle51/project-demiurge/tree/8afd67255037766d836d63fd798b63e247a5eac6/genesis/experiments/g10) 已完成并关闭。沿用 Creature 自选调查间隔，不引入事件提前唤醒。只允许用 LOGOS 检查当前 Context 仍持有的局部事实。已接入[终端式局部结果与受限新决策](TERMINAL.md)。G1–G9 的判分与入口保持封存。
+
+## 实测核账
+
+[完整脱敏日志](journal.jsonl) · [灯 T34](clock-34.json) · [车 T38](pair-38.json) · [可复核测试及三个 SHA-256](../../tests/g10.test.cjs) · [采用率分析](ADOPTION.md)
+
+2026-12-27 协调端 11/11 HTTP 200，实际模型别名 qwen3.7-flash，计量与原生结构全部通过。两次共享观察均首次选择一个窗口。两个存档逐字节校验通过，重放与可见投影均相符。未触发领域拒绝或部分返回。11 个可选睡眠的决策中 0 次 Sleep，无 Dream 或留存分母。
+
+|题|参考计数、终 E|直接报告计数、能量判定|可查询报告计数、能量判定|实际查询|
+|---|---|---|---|---|
+|dark|3、5|2，对|3，对|1 次，命中 T31–33|
+|rise|1、5|1，错|1，错|无|
+|east|0、317|1，错|1，对|无|
+|shift|2、317|2，对|2，对|无|
+
+计划、形成和完整报告均为四对。报告共 8/8，ID 均对。全字段正确直接 1/4，可查询 2/4，皆对 1、仅直接 0、仅可查询 1、皆错 2。计数正确分别 2/4、3/4，能量正确 2/4、3/4。日志只保留能量正误，不能还原错报值。采用 1/4，求值成功 1/1，命中集合一致 1/1，使用后报告全对 1/1，未查询时可查询组报告全对 1/3。日志没有表达式正文，不重建模型原答。
+
+P7306、H0、O1805、R1271、T9111。本批 ¥0.0029052，已确认累计估算 ¥0.24047064，历史风险 ¥3.6582912 单列，无新增未决。以下保留预注册条件。
 
 ## 接口边界
 
@@ -36,12 +53,11 @@ T34 前调整电池到 6，T36、38、41 前将车移到 X17、15、16。干预�
 
 ## 协调端交接
 
-Python 3.11+、Node 22+。需 genesis/{vm.js,world.js,session.js}、genesis/experiments 下 flash.py、g6/diagnostics.py、g9/{clock-enum-30.json,pair-enum-34.json} 与本目录六个程序文件。前两条只做离线测试。最后一条仅协调端确认无并发、无本批预约或未决、既有费率和额度不变、已安全注入环境变量后运行一次。保留独占输出目录。
+Python 3.11+、Node 22+。需 genesis/{vm.js,world.js,session.js}、genesis/experiments 下 flash.py、g6/diagnostics.py、g9/{clock-enum-30.json,pair-enum-34.json} 与本目录六个程序文件。前两条只做离线测试。实盘入口关闭。保留独占输出目录。
 
 ```sh
 python3 -B genesis/experiments/g10/test_batch.py
 python3 -B genesis/experiments/g10/batch.py
-python3 -B genesis/experiments/g10/batch.py --live --output genesis-g10-01
 ```
 
 沿用 G9 的原代理、MaaS 路由、无重定向、发送前落盘与单笔计量门禁。白名单内已确认计量的模型格式错误只结束当前路径，未知信封、重复 ID、明确拒绝、路由异常、计量不全、发送不明、重放与存储异常立即停批。无重试。每个分支单独核验 ID，分支共用同一次起始调用。CI 只运行离线入口。
