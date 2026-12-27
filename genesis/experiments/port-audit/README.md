@@ -55,3 +55,5 @@ node --test genesis/tests/g14.test.cjs genesis/tests/port-audit.test.cjs
 [回执与回放](../../tests/g14.test.cjs) 使用真实存档。[六项离线检查](../../tests/port-audit.test.cjs) 从其副本手写干预，覆盖多卡和无卡、同拍读写与失败保持、可通行但供能不足、同拍重置、不同源码相同端口、历史字段隔离和诊断。手写试验没有真实模型、传输或费用。
 
 来源见 [项目索引](../../../REFERENCES.md)。Adapted from Genesis VM、World、G12 查询和 G14 结算。沿用 SWI_NATIVE_G1、DREAM_G1 的证据及上下文边界。分类器、时序反例和快照建议为本次离线工作，无新增第三方代码。
+
+[Wake-only 与自然进入 Context 的离线回归](WAKE.md) 分开验证授权封印、同拍刷新、Dream 序列化和自主复述。两个候选均未启用。
