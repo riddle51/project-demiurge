@@ -105,6 +105,13 @@ async function verify(browser,url,local){
     assert.ok((await text("details")).includes(energy+" / 320"));
     await click("verify");await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),fp);
   }
+  for(const name of ["clock-38.json","pair-42.json"]){
+    const saved=require("../experiments/g11/"+name);
+    await page.setInputFiles("#file",{name,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(saved))});
+    await click("confirm");await page.waitForSelector("#modal",{state:"hidden"});await waitTick(saved.tick);
+    await click("verify");
+    await page.waitForFunction(fp=>document.querySelector("#toast").innerText.includes(fp),saved.state);
+  }
   for(const name of ["clock-34.json","pair-38.json"]){
     const saved=require("../experiments/g10/"+name);
     await page.setInputFiles("#file",{name,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(saved))});

@@ -106,3 +106,5 @@ NODE_PATH=/tmp/genesis-test/node_modules node genesis/tests/browser.cjs
 [G3 真实失败与事后对照](experiments/g3/README.md) · [49 项语法审计](experiments/g4/AUDIT.md) · [G4 双任务实测](experiments/g4/README.md)。原始得分、手写控制和后续版本运行分开记录。
 
 **G4** 的灯控程序未满足任务，但模型正确读回了实际结果。导入[主世界存档](examples/g4-signal.json)和[连续供电对照](examples/g4-control.json)比较 T10。[G5](experiments/g5/README.md) 已停批，四份存档可下载后导入面板。初始观察与包装均无完整配对。[G6](experiments/g6/README.md) 在编译阶段结束，具体原因未知。[G7](experiments/g7/README.md) 的三项任务中两项执行达标，六次读回仅两次全对。六份存档均可导入面板。[G8](experiments/g8/README.md) 六段续接均可重放，四路有两路因跨度非法结束。[G9](experiments/g9/README.md) 记录了枚举仅允许 1 时仍返回 2 的反例。[离线证据检查器](experiments/evidence/README.md) 可复核 G8 和 G9 每次请求前已返回的局部事实。
+
+[G11 实测](experiments/g11/README.md) 有 4 次自主查询，1 次精确命中，6 份报告均未全对。可导入灯 T38、车 T42 两份存档。[G12 离线设计](experiments/g12/README.md) 分开检验可见字段清单与终态展示，研究诊断不进入模型反馈。

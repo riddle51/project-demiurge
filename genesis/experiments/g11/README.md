@@ -1,6 +1,6 @@
 # G11 · 查询说明显著性与单轮思考预算
 
-首次包含此目录的提交冻结，未实测。[G10](../g10/README.md) 已关闭。四次机会中仅一次查询。该次报告正确，但只看灯态也能命中同一组拍，详见[采用率分析](../g10/ADOPTION.md)。本批沿用当前 Context 查询和真实局部结果机制，不新增工具、权限、强制调用、额外唤醒或人格目标。
+[de202ac 冻结版](https://github.com/riddle51/project-demiurge/tree/de202acd4a6f89aeaffb4134d6a1ff8682ce7b4c/genesis/experiments/g11) 已由协调端独占运行并关闭。下文保留原设计。[G10](../g10/README.md) 已关闭。四次机会中仅一次查询。该次报告正确，但只看灯态也能命中同一组拍，详见[采用率分析](../g10/ADOPTION.md)。本批沿用当前 Context 查询和真实局部结果机制，不新增工具、权限、强制调用、额外唤醒或人格目标。
 
 ## 两个独立问题
 
@@ -29,14 +29,32 @@
 
 ## 独占交接
 
-Python 3.11+、Node 22+。需要 genesis/{vm.js,world.js,session.js}，genesis/experiments 下 flash.py、g6/diagnostics.py、g10/{context.py,outcomes.py,query.cjs,clock-34.json,pair-38.json} 和本目录 batch.py、test_batch.py、world.cjs。前两条只做离线验收。第三条只限协调端确认无并发、无本批预约或未决、费率与预算未变，通过进程环境注入授权凭据后执行一次。沿用普通代理及原 MaaS 服务，无重定向。
+Python 3.11+、Node 22+。需要 genesis/{vm.js,world.js,session.js}，genesis/experiments 下 flash.py、g6/diagnostics.py、g10/{context.py,outcomes.py,query.cjs,clock-34.json,pair-38.json} 和本目录 batch.py、test_batch.py、world.cjs。前两条只做离线验收。实盘入口已关闭。沿用普通代理及原 MaaS 服务，无重定向。
 
 ```sh
 python3 -B genesis/experiments/g11/test_batch.py
 python3 -B genesis/experiments/g11/batch.py
-python3 -B genesis/experiments/g11/batch.py --live --output genesis-g11-01
 ```
 
 qwen3.7-flash，温度 0，seed 42，默认读回思考 128。Dream 不传思考预算和强度，总生成上限 8192，记忆编码字符串最多 1024 B。请求最多 24000 B。全完成且无 Sleep 和拒绝时共 10–14 次。最大 2 次选窗、2 次拒绝后新选择、8 次报告、4 次查询、10 次 Sleep 与 10 次 Dream，共 36 次。沿用 [G10 费率假设](https://platform.qianwenai.com/docs/models/qwen3-7-flash)，每百万输入、缓存命中、输出 ¥0.20、0.04、0.80。32K 档零缓存上界 ¥0.3385344，前序累计 ¥0.24047064，历史风险 ¥3.6582912、在途预留 ¥1.8291456，合计覆盖 ¥6.06644184。
 
 来源见 [项目索引](../../../REFERENCES.md)。Adapted from G10 的调度、传输、上下文授权、执行回放及预算门禁，沿用 SWI_NATIVE_G1、CACHE_G1、DREAM_G1 的协议与计量。两项配对、单条件捷径校准为原创设计，无新增第三方代码。
+
+## 2026-12-27 实测核验
+
+[原始脱敏记录](journal.jsonl) 与 [灯 T38](clock-38.json)、[车 T42](pair-42.json) 的 SHA-256 均与交接一致。[离线复核](../../tests/g11.test.cjs) 校验逐笔费用和两段实际回放。两次首次选择均一窗，无跨度拒绝。14/14 HTTP 200，12/14 协议合法。未 Sleep 或 Dream，压缩留存无分母，无新未决。
+
+|路径|灯 count / E|车 count / E|请求|估算 ¥|
+|---|---|---|---:|---:|
+|共享选窗|—|—|2|0.00032160|
+|direct128|2 / 3|1 / 317|2|0.00055600|
+|direct256|1 / 3|1 / 317|2|0.00076080|
+|syntax|2 / 3|缺报|4|0.00140480|
+|result|1 / 3|缺报|4|0.00133920|
+|应报|1 / 0|2 / 317| | |
+
+两项各形成 2/2 对。说明组两对均首选查询，单侧或皆不选均 0。有效查询仅灯 result，命中 T35。灯 syntax 为 unavailable，车两组均为 expression。没有保存表达式，无法从字节数或粗分类反推。车 result 槽 10 返回文本且调用结构无效，finish 为 stop。syntax 槽 13 文本混合单调用，finish 为 tool_calls。均按 mixed_content 失败，不提取答案。说明组报告完整配对 1/2。直接组报告完整配对 2/2，两个世界的 R 都用满 128 和 256，皆错两对，单侧或皆对 0。仅灯计数随预算变对。direct128 与 syntax 都没有全对报告。不同任务无法由 G10 的 1/4 与这里的 4/4 判断采用原因。
+
+完整报告 6/8，全字段 0/8，按收到报告为 0/6。ID 6/6，计数 2/6，能量 2/6。灯初始 E5，首拍前调整到 4，拍末依次 3、1、0、0。3 同时对应首拍、唯一命中拍的末值和熄灯拍数。四份报告均填 3，无法识别取值过程。原观察末行已有终态，查询返回区间和命中，未单列终态。车上一末态起于 X15，各拍起末同为 13、12、17、15，下降且奇数的是 T39、T42。拍间位置编辑与拍内移动必须分开。
+
+P/H/O/R/T 合计 9512/0/3100/1951/12612，R 已含在 O。估算 ¥0.0043824，累计 ¥0.24485304，历史风险 ¥3.6582912 单列。未核账单。
