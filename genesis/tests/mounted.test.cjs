@@ -145,3 +145,33 @@ test("gate example | bounded extremes, no effect of splitting an interval at Wak
   assert.deepEqual(advance({},path),advance(advance({},path.slice(0,4)),path.slice(4)));
   assert.throws(()=>exampleGate({},NaN));
 });
+
+// Structural counterexample only. No visual physics or universal receptor type.
+test("heterogeneous | a directional gate can receive passively without a threshold",()=>{
+  const s=Replay.recover(file).head;
+  const local=()=>W.inputs(s,W.get(s,self));
+  function fixture(receive){
+    let facing="east",open=true;
+    return {
+      turn(direction){
+        if(!["east","west"].includes(direction))throw Error("outside fixture");
+        facing=direction;
+      },
+      shutter(value){assert.equal(typeof value,"boolean");open=value;},
+      sample(){if(open)receive(local()["sense."+facing]);}
+    };
+  }
+  const values=[],part=fixture(v=>values.push(v));
+  part.sample();
+  part.turn("west");
+  assert.deepEqual(values,[false]); // A control does not itself request a result.
+  part.sample();
+  part.shutter(false);
+  part.sample();
+  assert.deepEqual(values,[false,true]);
+  part.shutter(true);
+  part.sample();
+  assert.deepEqual(values,[false,true,true]);
+  assert.throws(()=>part.turn("card.ready"),/outside fixture/);
+  assert.equal(Replay.fingerprint(s),file.state);
+});
