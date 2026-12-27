@@ -92,3 +92,56 @@ test("passive | a repeated boundary or gap must not invent a stimulus",()=>{
     assert.throws(after,/invalid boundary/);
   }
 });
+
+// Illustrative scalar model only. No world binding, queue, attention tool or clock driver.
+// x is raw local intensity. focus is a hypothetical action already settled this tick.
+function exampleGate({adapt=0,attention=0},x,focus=false){
+  assert.ok(Number.isFinite(x)&&x>=0&&x<=12);
+  const threshold=6+adapt-attention;
+  return {threshold,passes:x>=threshold,
+    next:{adapt:(adapt+(x>=7?4:0))/2,attention:focus?3:attention/2}};
+}
+test("gate example | attention affects only subsequent samples and decays in world steps",()=>{
+  const first=exampleGate({},4,true);
+  assert.equal(first.passes,false);
+  assert.equal(exampleGate(first.next,4).passes,true);
+  let state=first.next;
+  for(let i=0;i<12;i++){
+    const before=exampleGate(state,4);
+    assert.deepEqual(exampleGate(state,4),before);
+    state=before.next;
+    assert.ok(exampleGate(state,4).threshold>before.threshold);
+  }
+  assert.ok(6-exampleGate(state,4).threshold<0.001);
+  assert.equal(exampleGate(state,4).passes,false);
+});
+test("gate example | sustained raw input adapts even while screened, then quiet recovers",()=>{
+  let state={};
+  const readings=[];
+  for(let i=0;i<4;i++){
+    const r=exampleGate(state,8);
+    readings.push([r.threshold,r.passes]);state=r.next;
+  }
+  assert.deepEqual(readings,[[6,true],[8,true],[9,false],[9.5,false]]);
+  assert.ok(state.adapt>3.5);
+  assert.equal(exampleGate(state,11).passes,true);
+  const next=exampleGate(state,8,true).next;
+  assert.equal(exampleGate(next,8).passes,true);
+  for(let i=0;i<12;i++)state=exampleGate(state,0).next;
+  assert.ok(exampleGate(state,0).threshold-6<0.001);
+});
+test("gate example | bounded extremes, no effect of splitting an interval at Wake",()=>{
+  function advance(state,samples){
+    for(const [x,focus] of samples){
+      const r=exampleGate(state,x,focus);
+      assert.ok(r.threshold>=3&&r.threshold<=10);
+      assert.equal(exampleGate(state,0).passes,false);
+      assert.equal(exampleGate(state,12).passes,true);
+      state=r.next;
+    }
+    return state;
+  }
+  const path=Array.from({length:96},(_,i)=>[i%3?12:0,i%5===0]);
+  assert.deepEqual(advance({},path),advance(advance({},path.slice(0,4)),path.slice(4)));
+  assert.throws(()=>exampleGate({},NaN));
+});
