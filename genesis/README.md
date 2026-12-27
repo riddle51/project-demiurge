@@ -113,4 +113,4 @@ NODE_PATH=/tmp/genesis-test/node_modules node genesis/tests/browser.cjs
 
 [G13 单次安装与异体接续](experiments/g13/README.md) 已实测，传授 0/2，东向自身读回正确。单模型控制供体，接收者由固定程序自行读取。实际传授、反馈后的选择与报告分别评分。
 
-[G14 卡操作分解](experiments/g14/README.md) 已完成离线校准。由相同程序在真实空卡与已写卡两臂运行，区分基本动作和条件组合。
+[G14 卡操作分解](experiments/g14/README.md) 已实测，三题均未安装成功，缺少物理执行样本。[身体端口与编译分类审计](experiments/port-audit/README.md) 记录两臂可见历史与当前感知的差异，未改变模型输入。
