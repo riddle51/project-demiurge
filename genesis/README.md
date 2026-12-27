@@ -111,4 +111,6 @@ NODE_PATH=/tmp/genesis-test/node_modules node genesis/tests/browser.cjs
 
 [局部查询阶段审计与离线程序传授](experiments/relay/README.md) 包含从 G12 车 T46 继续运行的三份手写存档。两个不同程序来源可以产生完全相同的局部读数。
 
-[G13 单次安装与异体接续](experiments/g13/README.md) 已完成离线校准。单模型控制供体，接收者由固定程序自行读取。实际传授、反馈后的选择与报告分别评分。
+[G13 单次安装与异体接续](experiments/g13/README.md) 已实测，传授 0/2，东向自身读回正确。单模型控制供体，接收者由固定程序自行读取。实际传授、反馈后的选择与报告分别评分。
+
+[G14 卡操作分解](experiments/g14/README.md) 已完成离线校准。由相同程序在真实空卡与已写卡两臂运行，区分基本动作和条件组合。

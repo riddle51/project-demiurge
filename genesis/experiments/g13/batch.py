@@ -250,23 +250,5 @@ def main():
         print(wire(dict(study="G13",max_requests=18,cap_CNY=str(CAP),risk_CNY=str(RISK),
                    states=preflight())))
         return
-    require(os.environ.get("DASHSCOPE_API_KEY"),"missing credential")
-    preflight()
-    os.umask(0o077)
-    a.output.mkdir(mode=0o700)
-    start=time.monotonic()
-    with (a.output/"journal.jsonl").open("x",encoding="utf-8") as f:
-        def emit(row):
-            f.write(wire({**row,"utc":datetime.now(timezone.utc).isoformat(),
-                          "elapsed_ms":round((time.monotonic()-start)*1000)})+"\n")
-            f.flush()
-            os.fsync(f.fileno())
-        def save(name,record):
-            with (a.output/(name+".json")).open("x",encoding="utf-8") as out:
-                out.write(wire(record))
-                out.flush()
-                os.fsync(out.fileno())
-        emit(dict(study="G13",proxy_selected=bool(url.getproxies().get("https")),
-                  bypass=url.proxy_bypass("maas.qianwenaiapi.com")))
-        if not batch(transport,emit,save):raise SystemExit("Stopped. Inspect the journal. No retry.")
+    raise SystemExit("G13 closed. No further dispatch.")
 if __name__=="__main__":main()
