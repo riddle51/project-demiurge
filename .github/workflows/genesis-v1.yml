@@ -53,11 +53,14 @@ jobs:
           cp -R genesis/examples "$RUNNER_TEMP/genesis-shots/"
           node genesis/experiments/stage.cjs --pack "$RUNNER_TEMP/genesis-shots/replays"
           test "$(find "$RUNNER_TEMP/genesis-shots/replays" -name '*.json' | wc -l)" -eq 24
+          mkdir "$RUNNER_TEMP/genesis-shots/g12" "$RUNNER_TEMP/genesis-shots/relay"
+          cp genesis/experiments/g12/{clock-42,pair-46}.json "$RUNNER_TEMP/genesis-shots/g12/"
+          cp genesis/experiments/relay/{relay,low,local}.json "$RUNNER_TEMP/genesis-shots/relay/"
           mkdir "$RUNNER_TEMP/genesis-shots/g11"
           cp genesis/experiments/g11/{clock-38,pair-42}.json "$RUNNER_TEMP/genesis-shots/g11/"
           mkdir "$RUNNER_TEMP/genesis-shots/g10"
           cp genesis/experiments/g10/{clock-34,pair-38}.json "$RUNNER_TEMP/genesis-shots/g10/"
-          printf '%s\n' '打开 Genesis.html，无需安装。' '请查阅 replays/索引.txt，使用文件导入逐一查看 G1–G9 中产生的 24 份主世界、对照与续接存档。' '左上角 + 可加载程序传递、断电恢复或真实小模型的失败轨迹。' 'g11 目录收录灯 T38、车 T42 两份实测续接。' 'g10 目录收录两份实测续接，灯 T34、车 T38。' '空格运行 / 暂停，左右方向键单步，点击 ? 查看快捷键和存档说明。' > "$RUNNER_TEMP/genesis-shots/开始.txt"
+          printf '%s\n' '打开 Genesis.html，无需安装。' '请查阅 replays/索引.txt，使用文件导入逐一查看 G1–G9 中产生的 24 份主世界、对照与续接存档。' '左上角 + 可加载程序传递、断电恢复或真实小模型的失败轨迹。' 'g12 目录收录灯 T42、车 T46 两份实测续接。relay 目录为手写离线传授对照。' 'g11 目录收录灯 T38、车 T42 两份实测续接。' 'g10 目录收录两份实测续接，灯 T34、车 T38。' '空格运行 / 暂停，左右方向键单步，点击 ? 查看快捷键和存档说明。' > "$RUNNER_TEMP/genesis-shots/开始.txt"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: genesis-offline-and-screenshots
