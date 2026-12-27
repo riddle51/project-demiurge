@@ -110,3 +110,5 @@ NODE_PATH=/tmp/genesis-test/node_modules node genesis/tests/browser.cjs
 [G11 实测](experiments/g11/README.md) 有 4 次自主查询，1 次精确命中，6 份报告均未全对。可导入灯 T38、车 T42 两份存档。[G12 实测](experiments/g12/README.md) 分开检验可见字段清单与终态展示，研究诊断不进入模型反馈。
 
 [局部查询阶段审计与离线程序传授](experiments/relay/README.md) 包含从 G12 车 T46 继续运行的三份手写存档。两个不同程序来源可以产生完全相同的局部读数。
+
+[G13 单次安装与异体接续](experiments/g13/README.md) 已完成离线校准。单模型控制供体，接收者由固定程序自行读取。实际传授、反馈后的选择与报告分别评分。
