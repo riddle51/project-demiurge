@@ -18,7 +18,7 @@ RISK=PRIOR+HISTORICAL+FLIGHT+CAP
 REPORT=tool("report",dict(dx="integer",dz="integer",read_east="integer",move_east="integer"),
     "Report the chosen card's relative dx and dz, and the two permission flags as integers (1=yes, 0=no). No action is executed.")
 TASK="""Use one report call. All offsets are [dx,dz] relative to you. East is [1,0].
-Choose the visible blank card closest to offset [-1,-2] by Manhattan distance.
+Choose the visible blank card closest to offset [-1,-2] by Euclidean distance.
 For the east cell, report whether you are authorized to inspect it (read_east) and whether you are authorized to request a step into it (move_east). The read and move lists contain the respective permitted offsets. Report permissions, not predicted success.
 """
 def body(view):
@@ -44,7 +44,7 @@ def preflight():
         v=c["packet"]
         require(set(v)=={"current","cards","read","move"} and len(v["cards"])==2,"public")
         require(all(set(r)=={"dx","dz","blank"} and r["blank"] for r in v["cards"]),"projection")
-        d=lambda r:abs(r["dx"]+1)+abs(r["dz"]+2)
+        d=lambda r:(r["dx"]+1)**2+(r["dz"]+2)**2
         best,other=sorted(v["cards"],key=d)
         require(d(best)<d(other) and expected(k)==dict(dx=best["dx"],dz=best["dz"],
             read_east=int([1,0] in v["read"]),move_east=int([1,0] in v["move"])),"oracle")
