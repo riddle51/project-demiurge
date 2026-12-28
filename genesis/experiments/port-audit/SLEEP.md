@@ -91,3 +91,5 @@ node --test genesis/tests/sleep-gate.test.cjs
 - **压缩比物理睡眠更久时怎么办**。建议物理立即醒，模型等待这一次有效 Compact 完成，其他主体不等。若要求同拍立即推理，需要另定可用旧记忆、迟到结果冲突和费用策略。本轮未授权。
 
 来源见 [项目索引](../../../REFERENCES.md)。Adapted from 本项目 World、Session、G14 调度和 DREAM_G1 的授权与压缩约束。Compared against [OpenStax University Physics II §10.6，RC Circuits](https://phys.libretexts.org/Bookshelves/University_Physics/University_Physics_%28OpenStax%29/University_Physics_II_-_Thermodynamics_Electricity_and_Magnetism_%28OpenStax%29/10%253A_Direct-Current_Circuits/10.06%253A_RC_Circuits) 的一阶充放电解，仅借用指数趋稳关系。睡眠升阈与强制唤醒原则来自 Scarlett。数值、弱刺激反例和共享时钟测试为原创研究示意，无新增第三方代码。
+
+后续评审见 [E/C、睡眠与独立计时](LIFE.md)，含容量裁剪与迟到退款反例。
