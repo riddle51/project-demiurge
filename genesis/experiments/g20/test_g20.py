@@ -18,20 +18,21 @@ def draft(first="m01",second="m02",process=CODE):
 def finish(w):
     w.advance();w.advance()
 
-def synth(raw,row):
+def synth(raw,row,scenario=True):
     body=r.strict(raw)
     assert body["thinking_budget"]==256 and body["max_completion_tokens"]==2048
     a,t=row["actor"],row["tick"]
     local=r.strict(body["messages"][0]["content"].split("\n",1)[1])["now"]
     assert local["actor"]==a
     name,args="wait",{}
-    if a=="A" and t==0:name,args="invent",draft()
-    if a=="A" and t==2:name,args="share",dict(ref=local["recipes"][0]["ref"])
-    if a=="B" and t==3:
+    if not scenario:pass
+    elif a=="A" and t==0:name,args="invent",draft()
+    elif a=="A" and t==2:name,args="share",dict(ref=local["recipes"][0]["ref"])
+    elif a=="B" and t==3:
         name,args="make",dict(ref=local["recipes"][0]["ref"],first="m03",second="m04")
-    if (a,t) in (("A",3),("B",5)):
+    elif (a,t) in (("A",3),("B",5)):
         name,args="put",dict(product=local["products"][0]["id"])
-    if a in "AB" and t==9:
+    elif a in "AB" and t==9:
         name,args="take",dict(product=local["products"][0]["id"])
     row.update(http=200,transport="response")
     fn=dict(name=name,arguments=r.wire(args))
@@ -164,7 +165,7 @@ class Tests(unittest.TestCase):
     def test_pending_wave(self):
         s=r.initial()
         def authors(raw,row):
-            msg=synth(raw,row)
+            msg=synth(raw,row,scenario=False)
             first,second={"A":("m01","m02"),"B":("m03","m04"),"C":("m05","m06")}[row["actor"]]
             fn=msg["choices"][0]["message"]["tool_calls"][0]["function"]
             fn.update(name="invent",arguments=r.wire(draft(first,second)))
