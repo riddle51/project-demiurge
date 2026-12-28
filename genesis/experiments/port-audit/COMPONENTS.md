@@ -122,3 +122,7 @@ node --test genesis/tests/mounted.test.cjs
 ```
 
 Node 22+，使用项目本地源文件，不需要模型、网络或密钥。来源见 [项目索引](../../../REFERENCES.md)。Compared against Anthropic 原版 PTC 的程序内工具回执消费与最终输出边界，未引入其 SDK、Python 偏好或第三方代码。Adapted from 本项目 World.inputs、Session、Replay、G14 局部观测及 DREAM_G1 的压缩约束。功能接口优先、组件异质性、挂载、背景屏蔽与主动注意原则来自 Scarlett，布尔边沿适配器与反例为本次原创离线设计。感官类型、容量、跨 Wake 表示和实际认知效果均未验证。
+
+## 睡眠特例的后续评审
+
+本文“无额外事件唤醒”描述的是清醒调查和现有实现。Scarlett 后续提出仅睡眠中强刺激提前唤醒目标主体，且其他主体继续运行。详见[睡眠阈值与共享世界时间](SLEEP.md)，尚未实施。
