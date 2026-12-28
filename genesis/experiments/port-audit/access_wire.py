@@ -20,11 +20,12 @@ def packet(phase, messages, tools=()):
     return raw
 
 
-def packets(windows, source):
+def packets(windows, source, blind=False):
     scope = g.Scope()
     first, second = windows
     now = dict(id=first["id"], **first["initial"])
-    history = [dict(role="user", content=g.PROMPT.format(task=g.TASKS["store"]) + g.wire(now))]
+    prompt = "Move one step east." if blind else g.PROMPT.format(task=g.TASKS["store"])
+    history = [dict(role="user", content=prompt + g.wire(now))]
     output = [packet("write", history, [g.REPORT, g.INSTALL, g.WAIT, g.REST])]
     history.extend(g.pair(call("install", 0, id=now["id"], source=source),
                           g.outcome(0, dict(installed=True,id=now["id"]))))
@@ -86,5 +87,7 @@ if __name__ == "__main__":
     for program in ("signal","move","save","load"):
         worlds = [packets(c[program],data["programs"][program]) for c in data["cases"]]
         assert worlds[0] == worlds[1] == worlds[2]
+    empty, card, rock = [packets(x,data["programs"]["move"],True) for x in data["blind"]]
+    assert card == rock and empty[:2] == card[:2] and empty[2] != card[2]
     boundary(data["cases"][0]["signal"][0])
     print("wire-ok")

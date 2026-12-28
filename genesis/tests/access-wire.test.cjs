@@ -67,27 +67,43 @@ test("wire | detect implicit leaks in the raw control and compare full committed
     assert.equal(base.account[0][0],["save","signal"].includes(name)?2:1);
   }
 });
-function dark(mode,kind){
-  // One fixed blind movement only. No read of legacy sensory fields in this program.
-  const w=W.init(42);
+// Four explicit policy combinations. Only this fixed displacement program is
+// admitted in the blind case. It has no guest reads or object-selection primitive.
+function contact(read,act,kind){
+  const w=W.init(42),a=W.get(w,me);
   if(kind)add(w,15,19,kind);
-  const a=W.get(w,me);
-  if(!mode)return {status:"unavailable"};
+  const sample=read?{occupied:!!W.at(w,15,19)}:null;
+  if(!act)return {sample,receipt:{status:"unavailable"},cost:0};
   W.command(w,{op:"program",id:me,source:programs.move});
-  W.advance(w);W.verify(w);
-  return {dx:a.x-14,blocked:a.blocked};
+  const windows=[],view=()=>({tick:w.tick,x:a.x,energy:a.energy});
+  for(let k=0;k<2;k++){
+    const initial=view(),trace=[];
+    for(let j=0;j<4;j++){
+      const before=view();W.advance(w);W.verify(w);
+      trace.push({before,after:view()});
+    }
+    windows.push({id:me,initial,trace});
+  }
+  return {sample,receipt:{dx:a.x-14,blocked:a.blocked},cost:320-a.energy,windows};
 }
-test("wire | legal dark contact differs from a strict denial",()=>{
-  for(const kind of [null,"card","rock"])assert.deepEqual(dark(false,kind),{status:"unavailable"});
-  assert.deepEqual(dark(true,null),{dx:1,blocked:false});
-  assert.deepEqual(dark(true,"card"),{dx:0,blocked:true});
-  assert.deepEqual(dark(true,"rock"),dark(true,"card"));
+test("wire | independent permission bits allow contact but no object choice",()=>{
+  for(const kind of [null,"card","rock"]){
+    assert.deepEqual(contact(false,false,kind),{sample:null,receipt:{status:"unavailable"},cost:0});
+    assert.deepEqual(contact(true,false,kind),{sample:{occupied:!!kind},receipt:{status:"unavailable"},cost:0});
+    const blind=contact(false,true,kind),both=contact(true,true,kind);
+    assert.equal(blind.sample,null);assert.deepEqual(both.sample,{occupied:!!kind});
+    assert.deepEqual(blind.receipt,{dx:kind?0:1,blocked:!!kind});
+    assert.deepEqual(blind.receipt,both.receipt);
+    assert.equal(blind.cost,kind?2:3); // includes the subsequent terminal slice
+  }
+  assert.deepEqual(contact(false,true,"rock"),contact(false,true,"card"));
 });
 test("wire | G14 serializer and read-only grants over two windows, no send",()=>{
   const cases=[0,1,3].map(n=>Object.fromEntries(Object.keys(programs).map(name=>[name,run(n,true,name).windows])));
   const raw=[0,1].map(n=>run(n,false,"signal").windows);
+  const blind=[null,"card","rock"].map(k=>contact(false,true,k).windows);
   const path=require("node:path");
   const r=require("node:child_process").spawnSync("python3",["-B",path.join(__dirname,"../experiments/port-audit/access_wire.py")],
-    {input:JSON.stringify({cases,raw,programs}),encoding:"utf8",env:{PATH:process.env.PATH},timeout:30000});
+    {input:JSON.stringify({cases,raw,programs,blind}),encoding:"utf8",env:{PATH:process.env.PATH},timeout:30000});
   assert.equal(r.status,0,r.stderr||String(r.error));assert.equal(r.stdout.trim(),"wire-ok");
 });
