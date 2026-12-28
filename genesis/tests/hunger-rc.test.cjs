@@ -73,3 +73,24 @@ test("hunger | every six-tick allocation of rest and attention has the same dead
     assert.ok(b.dead&&b.t===6);
   }
 });
+
+// Scarlett's separate scale illustration. S and long-term capacity are independent.
+const lossPercent=s=>clamp((50-s)/40);
+const effective=(s,long=100)=>long*(1-lossPercent(s));
+test("hunger | illustrative 50/10 boundaries and independent capacity scale",()=>{
+  for(const [s,p] of [[100,0],[50,0],[40,0.25],[30,0.5],[20,0.75],[10,1],[5,1],[0,1]]){
+    assert.equal(lossPercent(s),p);assert.equal(effective(s),100*(1-p));
+  }
+  assert.equal(effective(30,80),40);assert.equal(effective(50,80),80);
+  assert.ok(effective(10.01)>0);assert.ok(effective(49.99)<100);
+});
+test("hunger | first lethal sample follows 3.322 half-lives from S=100",()=>{
+  close(Math.log2(100/10),3.321928094887362);
+  for(const h of [1,2,5,20]){
+    const end=Math.ceil(h*Math.log2(100/10));
+    const at=t=>100*2**(-t/h);
+    assert.ok(at(end-1)>10);assert.ok(at(end)<=10);
+    assert.equal(effective(at(end)),0);
+    assert.equal(lossPercent(at(h)),0);
+  }
+});
