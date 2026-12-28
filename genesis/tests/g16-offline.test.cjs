@@ -9,5 +9,5 @@ test("G16 | offline CLI, material ledger and mock protocol only",()=>{
   const plan=JSON.parse(offline("batch.py").stdout);
   assert.equal(plan.limit,11);
   assert.equal(Number(plan.cap_CNY),0.0884224);
-  assert.match(offline("test_g16.py").stderr,/Ran 8 tests/);
+  assert.match(offline("test_g16.py").stderr,/Ran 9 tests/);
 });

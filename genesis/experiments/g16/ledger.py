@@ -57,6 +57,7 @@ class World:
         self.power={a:12 for a in "ABC"}
         self.site={a:i for i,a in enumerate("ABC")}
         self.items={}
+        self.kits={}
         self.catalog={}
         self.jobs={}
         self.done={}
@@ -67,13 +68,16 @@ class World:
         for a in "ABC":
             for batch in ("local","copy","fixture","repeat","probe","vague","spare"):
                 kinds=("cloth","cord") if a=="C" and batch in ("local","copy") else ("paper","tape")
-                for i,kind in enumerate(kinds):
-                    self.items[a+batch+str(i)]=(a,self.site[a],kind)
+                self.kits[a,batch]=[]
+                for kind in kinds:
+                    ident="m%02d"%(len(self.items)+1)
+                    self.items[ident]=(a,self.site[a],kind)
+                    self.kits[a,batch].append(ident)
 
     def view(self,a,batch):
         need(a in self.access)
         return [dict(id=k,kind=v[2]) for k,v in self.items.items()
-                if k.startswith(a+batch) and v[:2]==(a,self.site[a])]
+                if k in self.kits[a,batch] and v[:2]==(a,self.site[a])]
 
     def check(self,a,ids):
         need(a in self.access and len(ids)==2 and len(set(ids))==2)
@@ -127,4 +131,4 @@ class World:
         else:
             need(a not in self.tokens and len(contents)==1)
             self.tokens[a]=contents.pop()
-        self.t+=1
+        self.step()

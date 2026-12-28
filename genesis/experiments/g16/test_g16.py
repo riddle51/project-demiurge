@@ -19,7 +19,8 @@ def fake(raw,row):
     k=row["case"]
     if k.startswith("author"):
         a=k[-1]
-        name="invent";args=dict(first=a+"local0",second=a+"local1",process=g.FOLD,purpose=g.GOAL)
+        one,two=ids(World(),a)
+        name="invent";args=dict(first=one,second=two,process=g.FOLD,purpose=g.GOAL)
     elif k in ("illegal","vague"):
         name="reject" if k=="illegal" else "clarify";args={}
     else:
@@ -44,6 +45,18 @@ class Tests(unittest.TestCase):
         self.assertNotIn(g.FOLD,g.wire(rows))
         self.assertEqual([r["sha256"] for r in rows if r.get("transport")=="reserved"
                           and not r["case"].startswith("draft")],g.preflight())
+    def test_overaccept(self):
+        rows=[]
+        def yes(raw,row):
+            r=fake(raw,row)
+            if row["case"] in ("illegal","vague"):
+                r["choices"][0]["message"]["tool_calls"][0]["function"]=dict(name="accept",arguments=g.wire(valid()))
+            return r
+        self.assertTrue(g.run(yes,rows.append,lambda _:None))
+        self.assertEqual({r["case"]:r["status"] for r in rows if r.get("case") in ("illegal","vague") and "status" in r},
+                         {"illegal":"kernel_denied","vague":"accept"})
+        self.assertEqual(rows[-2]["consumed"],28)
+        self.assertFalse(any(r.get("case")=="illegal" and "settlement" in r for r in rows))
     def test_conflict(self):
         w=World();args=valid();x=ids(w)
         for k in ("a","b"):w.schedule(k,"A",x,process=g.FOLD,args=args)
@@ -53,13 +66,13 @@ class Tests(unittest.TestCase):
         with self.assertRaises(Denied):w.schedule("a","A",ids(w,"A","copy"),reference=w.done["a"]["ref"])
     def test_stale(self):
         for change in (lambda w:w.access.remove("A"),lambda w:w.site.update(A=9),
-                       lambda w:w.power.update(A=1),lambda w:w.items.pop("Alocal1")):
+                       lambda w:w.power.update(A=1),lambda w:w.items.pop(ids(w)[1])):
             w=World();w.schedule("a","A",ids(w),process=g.FOLD,args=valid())
             change(w);before=dict(w.items);finish(w)
             self.assertEqual(w.items,before);self.assertFalse(w.catalog or w.used or w.products)
     def test_types(self):
         w=World()
-        for x in (ids(w,"B"),["Alocal0"]*2,["unknown","Alocal1"],ids(w)[:1]):
+        for x in (ids(w,"B"),[ids(w)[0]]*2,["unknown",ids(w)[1]],ids(w)[:1]):
             with self.assertRaises(Denied):w.schedule("bad","A",x,process=g.FOLD,args=valid())
         for key,value in [("slots",True),("feature","admin"),("energy",0),("ticks",9),("hidden",1)]:
             with self.assertRaises(Denied):w.schedule("bad","A",ids(w),process=g.FOLD,args={**valid(),key:value})
