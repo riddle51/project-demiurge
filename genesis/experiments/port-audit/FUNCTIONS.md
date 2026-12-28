@@ -1,6 +1,6 @@
 # 从功能接口构成身体
 
-基线 [0ccb55a](https://github.com/riddle51/project-demiurge/tree/0ccb55a63df764933604b444bc36c76070eec5d7/genesis)，承接[异步睡眠](REST.md)与[挂载感知](COMPONENTS.md)。本轮只做架构研究和隔离测试。Scarlett 已确认饥饿具备与听觉同等的强制唤醒资格。其余数值及接口迁移均为候选。
+基线 [0ccb55a](https://github.com/riddle51/project-demiurge/tree/0ccb55a63df764933604b444bc36c76070eec5d7/genesis)，承接[异步睡眠](REST.md)与[挂载感知](COMPONENTS.md)。后续[饥饿的持续刺激与 RC 抑制](HUNGER.md)替代第 4 节示意的线性缺口。本文只做架构研究和隔离测试。Scarlett 已确认饥饿具备与听觉同等的强制唤醒资格。其余数值及接口迁移均为候选。
 
 **身体可以直接定义为一组实际可用的功能、各功能的局部状态和依赖。** 定义移动只需说明位移范围、通行条件、付款来源和结算效果。无需先造出腿，再授予移动。世界中的位置、占位、距离、有限供给与因果顺序仍然有效。渲染形态可以独立选择，外观不能发放能力。
 
