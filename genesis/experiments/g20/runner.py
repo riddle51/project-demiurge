@@ -59,7 +59,8 @@ def info(s):
                 pending=s["pending"],batch_CNY=s["spent"],cumulative_CNY=str(PRIOR+D(s["spent"])),
                 protected=w["saved"],retrieved=w["retrieved"])
 
-def batch(s,save,send):
+def batch(s,save,send,one=False):
+    start=s['slots']
     require(s["phase"] in ("wake","settle") and s["plan"]==plan(),"not ready")
     w=Basin.restore(s["world"])
     def persist():
@@ -87,15 +88,23 @@ def batch(s,save,send):
             return info(s)
         if len(s["intents"])==3:
             for a,name,args in s["intents"]:
-                w.apply(a,name,args)
+                seen={r["ref"]:r["source"] for r in w.history[a][-1].get("local",{}).get("recipes",[])}
+                w.apply(a,name,args,seen)
             for q in w.queue:s["proposals"][q["ticket"]]=q
             s.update(intents=[],phase="settle")
             persist()
             continue
+        if one and s['slots']>start:return info(s)
         tick=w.t
         a=ACTORS[(tick+len(s["intents"]))%3]
         raw=build(w,a)
-        require(s["slots"]<LIMIT and len(raw)<=24000 and D(s["spent"])<CAP,"gate")
+        if len(raw)>24000:
+            log(s,kind="context_limit",actor=a,tick=tick)
+            w.history[a].append(dict(tick=tick,action="context_limit"))
+            s["intents"].append([a,"miss",{}])
+            persist()
+            continue
+        require(s["slots"]<LIMIT and D(s["spent"])<CAP,"gate")
         s["slots"]+=1
         slot=s["slots"]
         s.update(phase="flash_reserved",pending=slot)
@@ -162,6 +171,7 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("cmd",nargs="?",default="plan",choices=("plan","init","next","record","status","export"))
     ap.add_argument("--live",action="store_true")
+    ap.add_argument("--one",action="store_true")
     ap.add_argument("--ticket")
     ap.add_argument("--word")
     args=ap.parse_args()
@@ -178,7 +188,7 @@ def main():
         if args.cmd=="next":
             require(args.live and os.environ.get("DASHSCOPE_API_KEY","").strip()
                     and url.getproxies().get("https") and not url.proxy_bypass("maas.qianwenaiapi.com"),"live")
-            print(wire(batch(s,save_file,transport)));return
+            print(wire(batch(s,save_file,transport,args.one)));return
         if args.cmd=="record":
             record(s,args.ticket,args.word)
             save_file(s)

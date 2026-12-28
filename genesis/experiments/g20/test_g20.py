@@ -54,6 +54,7 @@ class Tests(unittest.TestCase):
             patch.object(r.url,"getproxies",return_value={"https":"mock"}),patch.object(r.url,"proxy_bypass",return_value=False):
             cli("init")
             with self.assertRaises(FileExistsError):cli("init")
+            self.assertEqual(cli("next","--live","--one")["wake"],1)
             q=cli("next","--live")
             self.assertEqual(q["wake"],3)
             self.assertNotIn("m01",q["prompt"])
@@ -148,6 +149,55 @@ class Tests(unittest.TestCase):
         w.decide(w.queue[0]["ticket"],"accept")
         finish(w)
         self.assertEqual(len(w.products),1)
+
+    def test_independent_permissions(self):
+        w=Basin()
+        w.readers.remove("A")
+        self.assertEqual(w.view_local("A")["materials"],[])
+        w.apply("A","invent",draft())
+        self.assertEqual(len(w.queue),1)
+        w.access.remove("B")
+        self.assertTrue(w.view_local("B")["materials"])
+        w.apply("B","invent",draft("m03","m04"))
+        self.assertEqual(len(w.queue),1)
+
+    def test_pending_wave(self):
+        s=r.initial()
+        def authors(raw,row):
+            msg=synth(raw,row)
+            first,second={"A":("m01","m02"),"B":("m03","m04"),"C":("m05","m06")}[row["actor"]]
+            fn=msg["choices"][0]["message"]["tool_calls"][0]["function"]
+            fn.update(name="invent",arguments=r.wire(draft(first,second)))
+            return msg
+        tickets=set()
+        for n in range(12):
+            out=r.batch(s,noop,authors)
+            self.assertEqual(out["wake"],3*(1+n//3))
+            tickets.add(out["pending"])
+            s=r.strict(r.wire(s))
+            r.record(s,out["pending"],"clarify")
+            s=r.strict(r.wire(s))
+        self.assertEqual(len(tickets),12)
+        self.assertEqual(r.batch(s,noop,authors)["phase"],"done")
+        self.assertEqual(s["world"]["calls"],12)
+        self.assertEqual(s["slots"],36)
+        self.assertFalse(s["world"]["used"])
+
+    def test_same_tick(self):
+        w=Basin()
+        w.apply("A","invent",draft())
+        w.decide(w.queue[0]["ticket"],"accept")
+        finish(w)
+        ref=next(iter(w.catalog))
+        before=dict(w.refs["B"])
+        w.apply("A","share",dict(ref=ref))
+        w.apply("B","invent",draft("m03","m04"),before)
+        self.assertNotIn(ref,w.queue[0]["known"])
+        self.assertIn(ref,w.refs["B"])
+        w.decide(w.queue[0]["ticket"],"accept")
+        finish(w)
+        self.assertTrue(w.done["p02B"]["reused"])
+        self.assertNotIn("reused",w.inbox["B"][-1])
 
     def test_no_retry(self):
         for mode in ("network","model","billing","refusal"):

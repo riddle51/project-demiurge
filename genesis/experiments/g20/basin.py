@@ -41,6 +41,7 @@ class Basin(World):
         for owner in "ABC*":
             for k in (["cloth","cord"] if owner=="C" else ["paper","tape"]):
                 self.items["m%02d"%(len(self.items)+1)]=(owner,0,k)
+        self.readers=list(ACTORS)
         self.inbox={a:[] for a in ACTORS}
         self.history={a:[] for a in ACTORS}
         self.refs={a:{} for a in ACTORS}
@@ -83,9 +84,9 @@ class Basin(World):
         return dict(tick=self.t,actor=a,energy=self.power[a],
             bead="loose" if a in self.tokens else "lost" if a in self.lost else "stored",
             materials=[dict(id=k,kind=v[2],access="shared" if v[0]=="*" else "own")
-                       for k,v in self.items.items() if v[0] in (a,"*") and v[1]==self.site[a]],
+                       for k,v in self.items.items() if a in self.readers and v[0] in (a,"*") and v[1]==self.site[a]],
             products=[dict(id=k,ref=v[2],full=bool(v[3])) for k,v in self.products.items()
-                      if tuple(v[:2])==(a,self.site[a])],
+                      if a in self.readers and tuple(v[:2])==(a,self.site[a])],
             pending=[k for k,v in self.jobs.items() if v.who==a],
             recipes=[dict(ref=k,inputs=self.catalog[k].materials,source=v) for k,v in self.refs[a].items()],
             results=self.inbox[a])
@@ -95,7 +96,8 @@ class Basin(World):
         self.events.append(row)
         self.inbox[a].append(row)
 
-    def apply(self,a,name,args):
+    def apply(self,a,name,args,known=None):
+        if known is None:known=dict(self.refs[a])
         key="p%02d%s"%(self.t,a)
         try:
             if name=="wait" or name=="miss":
@@ -107,7 +109,7 @@ class Basin(World):
                 self.note(a,"collected",item=k)
             elif name=="share":
                 ref=args["ref"]
-                need(ref in self.refs[a])
+                need(a in self.access and ref in known and ref in self.refs[a])
                 for b in ACTORS:
                     if b!=a and self.site[a]==self.site[b]:
                         self.refs[b].setdefault(ref,"from "+a)
@@ -135,7 +137,7 @@ class Basin(World):
                 if name=="make":
                     ref=args["ref"]
                     self.schedule(key,a,ids,reference=ref)
-                    self.origin[key]=dict(mode="make",source=self.refs[a].get(ref,"unseen"))
+                    self.origin[key]=dict(mode="make",source=known.get(ref,"unseen"))
                     self.note(a,"scheduled",product=key,ref=ref)
                 else:
                     code=args["process"]
@@ -148,7 +150,7 @@ class Basin(World):
                     payload=dict(rules=RULES,parameters={r:dict(kind=k,units=1) for r,k in zip(("first","second"),kinds)},
                                  purpose="Hold one small bead with access for retrieval.",process=code)
                     self.queue.append(dict(actor=a,key=key,ids=ids,payload=payload,
-                                           ticket=key+"-"+digest(payload)[:16],known=list(self.refs[a])))
+                                           ticket=key+"-"+digest(payload)[:16],known=list(known)))
                     self.note(a,"submitted",proposal=digest(payload))
         except Denied:
             self.note(a,"unavailable")
@@ -184,7 +186,7 @@ class Basin(World):
                 continue
             o=self.origin[key]
             self.refs[a].setdefault(r["ref"],o["mode"])
-            self.note(a,"committed",product=key,ref=r["ref"],mode=o["mode"],reused=r["reused"],energy=r["energy"])
+            self.note(a,"committed",product=key,ref=r["ref"],mode=o["mode"],energy=r["energy"])
         if self.t==9:
             for a in ACTORS:
                 if a in self.tokens:

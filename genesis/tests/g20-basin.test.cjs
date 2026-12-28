@@ -6,7 +6,7 @@ test("G20 | isolated shared world, resumable CLI, mock transports only", () => {
     {encoding:"utf8", env:{PATH:process.env.PATH}, timeout:30000});
   const r=run("test_g20.py");
   assert.equal(r.status,0,r.stderr||String(r.error));
-  assert.match(r.stderr,/Ran 9 tests/);
+  assert.match(r.stderr,/Ran 12 tests/);
   const plan=run("runner.py");
   assert.equal(plan.status,0,plan.stderr);
   const data=JSON.parse(plan.stdout);
