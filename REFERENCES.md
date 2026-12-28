@@ -13,3 +13,8 @@
 | SWI_NATIVE_G1 | [Native function study](https://github.com/riddle51/project-demiurge/blob/research/native-function-tool-2026-12-04/reports/research/2026-12-04-native-function-tool/README.md) |
 | DREAM_G1 | [Default Dream profile](https://github.com/riddle51/project-demiurge/blob/research/semantic-world-interface-post-swm-2026-12-04/reports/research/2026-12-04-semantic-world-interface-post-swm/dream-default-validation/README.md) |
 | CACHE_G1 | [Archived receipts](https://github.com/riddle51/project-demiurge/blob/research/context-cache-pareto-frontier-2026-12-08/reports/research/2026-12-08-context-cache-pareto-frontier/stage1-cache-attribution/continuation-2026-12-10/ledger-redacted.jsonl) |
+| SS14_VERBS | Space Station 14, [SharedVerbSystem.cs](https://github.com/space-wizards/space-station-14/blob/eafebf9b7d4a7b9b3c8bd05c7102f08556487fd6/Content.Shared/Verbs/SharedVerbSystem.cs#L35-L95), eafebf9. |
+| WOT_TD11 | W3C, [Thing Description 1.1 §5.3.1.2](https://www.w3.org/TR/wot-thing-description11/#interactionaffordance). |
+| PZ_PARALLEL | Farama, [PettingZoo Parallel API](https://pettingzoo.farama.org/api/parallel/). |
+| PTC_ANTHROPIC | Anthropic, [Advanced tool use](https://www.anthropic.com/research/advanced-tool-use). |
+| SWI_POST | Project Demiurge, [Post-SWM SWI study](https://github.com/riddle51/project-demiurge/blob/4ca4181553bec359f72d11923603240cd4c5412a/reports/research/2026-12-04-semantic-world-interface-post-swm/README.md). |
