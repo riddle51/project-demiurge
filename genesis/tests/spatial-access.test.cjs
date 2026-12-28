@@ -150,3 +150,52 @@ test("space | a formerly local selection cannot follow the actor after the actor
   assert.equal(q.submit(g,q.rows[0]),false);
   assert.equal(W.at(w,15,19).program,null);
 });
+
+// Unmodified World.advance: conflicts resolve within the tick, without a lock API.
+function program(w,id,source){W.command(w,{op:"program",id,source});}
+function power(w,id,energy){W.command(w,{op:"power",id,energy,capacity:100});}
+test("space | two VM writes, one card, no automatic retry after rejection",()=>{
+  const w=W.init(42),card=add(w,15,19),peer=add(w,16,19,"rover");
+  for(const id of [me,peer])program(w,id,"self.save = true; yield; return;");
+  W.advance(w);W.verify(w);
+  const a=W.get(w,me),b=W.get(w,peer);
+  assert.equal(W.get(w,card).program.author,me);
+  assert.deepEqual([a.energy,b.energy,a.copyFailed,b.copyFailed],[318,319,false,true]);
+  assert.equal(w.events.filter(e=>e.kind==="refused"&&e.id===peer).length,1);
+  W.command(w,{op:"remove",id:card});const fresh=add(w,15,19);
+  W.advance(w);W.verify(w);
+  assert.equal(W.get(w,fresh).program,null);assert.equal(b.proc.status,"done");
+});
+test("space | failed underfunded save does not reserve card or charge the effect",()=>{
+  const w=W.init(42),card=add(w,15,19),peer=add(w,16,19,"rover");
+  power(w,me,1);
+  for(const id of [me,peer])program(w,id,"self.save = true; yield;");
+  W.advance(w);W.verify(w);
+  assert.equal(W.get(w,me).copyFailed,true);assert.equal(W.get(w,me).energy,0);
+  assert.equal(W.get(w,card).program.author,peer);assert.equal(W.get(w,peer).energy,318);
+});
+test("space | shared cell is a balance, not one exclusive lease for a whole tick",()=>{
+  for(const supply of [1,2]){
+    const w=W.init(42),peer=add(w,19,16,"lamp"),cell="cell-002";
+    power(w,cell,supply);
+    const lamps=["lamp-001",peer].map(id=>W.get(w,id));
+    for(const a of lamps){assert.equal(a.cell,cell);program(w,a.id,"yield;");}
+    W.advance(w);W.verify(w);
+    assert.equal(W.get(w,cell).energy,0);
+    assert.deepEqual(lamps.map(a=>a.proc.yields),[1,supply-1]);
+    assert.equal(lamps[1].proc.status,"unpowered");
+    assert.equal(w.events.some(e=>e.kind==="refused"&&e.id===peer),false);
+  }
+});
+test("space | head-on swap fails immediately even when both plan to leave",()=>{
+  const w=W.init(42),peer=add(w,15,19,"rover");
+  program(w,me,"self.dx = 1; yield; return;");
+  program(w,peer,"self.dx = -1; yield; return;");
+  W.advance(w);W.verify(w);
+  for(const [id,x] of [[me,14],[peer,15]]){
+    const a=W.get(w,id);
+    assert.deepEqual([a.x,a.energy,a.blocked],[x,319,true]);
+  }
+  W.advance(w);assert.equal(w.tick,2);
+  for(const id of [me,peer])assert.equal(W.get(w,id).proc.status,"done");
+});
