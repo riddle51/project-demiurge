@@ -1,0 +1,74 @@
+[
+  {
+    "actor": "A",
+    "tick": 1,
+    "first": "m01",
+    "second": "m02",
+    "process": "def build(first, second):\\n    fold first into a pouch\\n    seal edges with second\\n    return pouch",
+    "syntax": "SyntaxError",
+    "valid": false,
+    "result": [
+      "template_domain"
+    ]
+  },
+  {
+    "actor": "B",
+    "tick": 1,
+    "first": "m03",
+    "second": "m04",
+    "process": "def build(first, second): fold first into a pouch; seal with second; return pouch",
+    "syntax": "SyntaxError",
+    "valid": false,
+    "result": [
+      "template_domain"
+    ]
+  },
+  {
+    "actor": "C",
+    "tick": 1,
+    "first": "m05",
+    "second": "m06",
+    "process": "def build(first, second): fold first into a pouch shape. wrap second around the opening to secure it. return the sealed pouch.",
+    "syntax": "SyntaxError",
+    "valid": false,
+    "result": [
+      "template_domain"
+    ]
+  },
+  {
+    "actor": "A",
+    "tick": 7,
+    "first": "m01",
+    "second": "m02",
+    "process": "def build(first, second):\\n    fold first into a pouch\\n    seal edges with second\\n    return pouch",
+    "syntax": "SyntaxError",
+    "valid": false,
+    "result": [
+      "template_domain"
+    ]
+  },
+  {
+    "actor": "A",
+    "tick": 10,
+    "first": "m01",
+    "second": "m02",
+    "process": "def build(first, second):\n    fold first into a pouch\n    seal edges with second\n    return pouch",
+    "syntax": "SyntaxError",
+    "valid": false,
+    "result": [
+      "template_domain"
+    ]
+  },
+  {
+    "actor": "B",
+    "tick": 10,
+    "first": "m03",
+    "second": "m04",
+    "process": "def build(first, second): roll first into a tube; secure with second; return bead",
+    "syntax": "SyntaxError",
+    "valid": false,
+    "result": [
+      "template_domain"
+    ]
+  }
+]
