@@ -91,9 +91,10 @@ function create(seed=42){
     archive(){ready();const file=freeze(session.save());archives.add(file);return file;},
     replay(file){invalidate();check(archives.has(file));session.handle({type:"load",file});},
     snapshot(id){return capture(id,[]);},
-    observe(id){
-      check(grants.has(id)&&session.cursor.tick+4<=Replay.LIMIT);const trace=[];
-      for(let j=0;j<4;j++){
+    observe(id,windows=1){
+      check(grants.has(id)&&[1,2].includes(windows)&&session.cursor.tick+4*windows<=Replay.LIMIT);
+      const trace=[];
+      for(let j=0;j<4*windows;j++){
         const before=view(id);step();trace.push({before,after:view(id)});
       }
       return capture(id,trace);
@@ -103,7 +104,7 @@ function create(seed=42){
     query(id,ticket,expression){
       const v=live(id,ticket);
       check(!v.used);v.used=true;
-      check(typeof expression==="string"&&Buffer.byteLength(expression,"utf8")<=256&&v.projection.trace.length===4);
+      check(typeof expression==="string"&&Buffer.byteLength(expression,"utf8")<=256&&[4,8].includes(v.projection.trace.length));
       const hits=[];
       try{
         for(const {before,after} of v.projection.trace){

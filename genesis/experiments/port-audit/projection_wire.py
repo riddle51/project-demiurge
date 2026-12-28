@@ -64,6 +64,16 @@ if __name__=="__main__":
     data=g.strict(sys.stdin.read())
     x,y,z=map(envelopes,data["worlds"])
     assert x==y==z and b'cards' in x[1] and b'cards' not in x[-1]
+    long=[]
+    for v in data["long"]:
+        trace=[dict(before=current(r["before"]),after=current(r["after"])) for r in v["trace"]]
+        visible=dict(id="rover-003",initial=trace[0]["before"],trace=trace)
+        scope=g.Scope()
+        messages=scope.observe([],call("observe",1,windows=2),visible)
+        long.append(packet("read",[*messages,dict(role="user",content=g.wire(sample(v)))],
+                           [g.REPORT,g.query_tool(visible),g.REST]))
+        assert scope.query("after.energy < before.energy")["result"]["hits"]==list(range(1,9))
+    assert long[0]==long[1]==long[2]
     a,b,c=map(contact,data["blind"])
     assert a[0]==b[0] and b==c and a[1]!=b[1]
     for key in ["revision","id","sense","card"]:

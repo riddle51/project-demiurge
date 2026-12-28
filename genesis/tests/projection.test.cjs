@@ -87,10 +87,22 @@ test("projection | move without scan, only contact changes authorized output",()
   assert.deepEqual(blind(1),blind(3));
   assert.equal(blind(0).result.dx,1);assert.equal(blind(1).result.blocked,true);
 });
+function eight(n){
+  const {h}=build(n),file=h.archive();
+  assert.throws(()=>h.observe(me,3),/unavailable/);
+  assert.equal(h.archive().state,file.state);
+  const w=h.observe(me,2),out=JSON.parse(h.encode(me,w));
+  assert.equal(out.trace.length,8);
+  assert.deepEqual(h.query(me,w,"after.energy < before.energy"),[1,2,3,4,5,6,7,8]);
+  return out;
+}
+test("projection | eight ticks consume one window without dropping a prefix",()=>{
+  assert.deepEqual(eight(0),eight(3));
+});
 test("projection | offline serializer accepts real authorized projections",()=>{
   const path=require("node:path");
   const r=require("node:child_process").spawnSync("python3",["-B",path.join(__dirname,"../experiments/port-audit/projection_wire.py")],
-    {input:JSON.stringify({worlds:[0,1,3].map(sample),blind:[0,1,3].map(blind)}),
+    {input:JSON.stringify({worlds:[0,1,3].map(sample),long:[0,1,3].map(eight),blind:[0,1,3].map(blind)}),
      encoding:"utf8",env:{PATH:process.env.PATH},timeout:30000});
   assert.equal(r.status,0,r.stderr||String(r.error));assert.equal(r.stdout.trim(),"projection-ok");
 });
