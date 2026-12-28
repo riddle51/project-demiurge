@@ -18,3 +18,5 @@
 | PZ_PARALLEL | Farama, [PettingZoo Parallel API](https://pettingzoo.farama.org/api/parallel/). |
 | PTC_ANTHROPIC | Anthropic, [Advanced tool use](https://www.anthropic.com/research/advanced-tool-use). |
 | SWI_POST | Project Demiurge, [Post-SWM SWI study](https://github.com/riddle51/project-demiurge/blob/4ca4181553bec359f72d11923603240cd4c5412a/reports/research/2026-12-04-semantic-world-interface-post-swm/README.md). |
+| MLIR_FULL | LLVM, [MLIR Dialect Conversion](https://mlir.llvm.org/docs/DialectConversion/) and [LLVM 19.1.7 conversion driver](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/mlir/lib/Transforms/Utils/DialectConversion.cpp#L2214). |
+| SMCALFLOW_REV | Semantic Machines et al., [Task-Oriented Dialogue as Dataflow Synthesis](https://aclanthology.org/2020.tacl-1.36/), TACL 2020. |
