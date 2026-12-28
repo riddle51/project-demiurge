@@ -23,8 +23,9 @@ def sample(view):
 
 def envelopes(case):
     # G12/G14 fixture supports only its original controlled rover alias.
-    history=[dict(role="user",content=g.wire(sample(case["start"])))]
-    frames=[packet("read",history,[g.WAIT,g.REST])]
+    start=sample(case["start"])
+    history=[dict(role="user",content=g.wire({"current":start["current"]}))]
+    frames=[packet("read",[*history,dict(role="user",content=g.wire({"cards":start["cards"]}))],[g.WAIT,g.REST])]
     scope=g.Scope()
     for serial,name in enumerate(["view","next"],1):
         v=case[name]
@@ -43,7 +44,11 @@ def envelopes(case):
                           g.outcome(8,result["result"])))
     scope.sleep()
     dream=packet("dream",[dict(role="system",content=g.DREAM),dict(role="user",content=g.wire(history))])
-    assert b'"cards"' not in dream and not scope.available()
+    for frame in frames:
+        messages=g.strict(frame.decode())["messages"]
+        assert "cards" in g.strict(messages[-1]["content"])
+        assert all("cards" not in g.wire(msg) for msg in messages[:-1])
+    assert "cards" not in g.wire(g.strict(dream.decode())["messages"]) and not scope.available()
     return frames+[dream]
 
 

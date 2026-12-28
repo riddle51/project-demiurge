@@ -1,7 +1,7 @@
 "use strict";
 // Trusted offline harness only. Keep host methods, Session and tickets outside the guest.
 require("../../vm.js");require("../../world.js");require("../../session.js");
-const {Session,World:W,VM}=globalThis.Logos;
+const {Session,World:W,VM,Replay}=globalThis.Logos;
 const idle="while (true) { yield; }",east="self.dx = 1; yield;";
 function check(ok){if(!ok)throw Error("unavailable");}
 function freeze(value){
@@ -61,7 +61,7 @@ function create(seed=42){
     check(source===idle||source===east);
   }
   function ready(){
-    check(session.live&&session.cursor.tick<12000);
+    check(session.live);
     for(const a of session.cursor.entities){
       if(a.kind!=="rover")continue;
       checkedSource(a.proc.source);
@@ -70,7 +70,7 @@ function create(seed=42){
     }
   }
   function step(){
-    ready();
+    check(session.cursor.tick<Replay.LIMIT);ready();
     for(const g of grants.values())g.window=null;
     session.step();
   }
@@ -92,17 +92,18 @@ function create(seed=42){
     replay(file){invalidate();check(archives.has(file));session.handle({type:"load",file});},
     snapshot(id){return capture(id,[]);},
     observe(id){
-      check(grants.has(id));const trace=[];
+      check(grants.has(id)&&session.cursor.tick+4<=Replay.LIMIT);const trace=[];
       for(let j=0;j<4;j++){
         const before=view(id);step();trace.push({before,after:view(id)});
       }
       return capture(id,trace);
     },
     read(id,ticket){return live(id,ticket).projection;},
+    encode(id,ticket){return JSON.stringify(live(id,ticket).projection);},
     query(id,ticket,expression){
       const v=live(id,ticket);
       check(!v.used);v.used=true;
-      check(typeof expression==="string"&&expression.length<=256&&v.projection.trace.length===4);
+      check(typeof expression==="string"&&Buffer.byteLength(expression,"utf8")<=256&&v.projection.trace.length===4);
       const hits=[];
       try{
         for(const {before,after} of v.projection.trace){
@@ -117,7 +118,7 @@ function create(seed=42){
     },
     blindEast(id){
       const a=get(id),g=grants.get(id);
-      check(g?.policy.move.has(key(a.x+1,a.z))&&a.energy>=1);
+      check(session.cursor.tick<Replay.LIMIT&&g?.policy.move.has(key(a.x+1,a.z))&&a.energy>=1);
       ready();const x=a.x;
       session.edit({op:"program",id,source:east});
       step();

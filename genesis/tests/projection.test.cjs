@@ -17,15 +17,15 @@ function sample(n){
   const {h,peer}=build(n);
   const file=h.archive();
   const run=()=>{
-    const start=h.read(me,h.snapshot(me));
-    const w=h.observe(me),view=h.read(me,w);
+    const start=JSON.parse(h.encode(me,h.snapshot(me)));
+    const w=h.observe(me),view=JSON.parse(h.encode(me,w));
     const p=h.read(peer,h.snapshot(peer));
     assert.equal(p.current.energy,316);
     assert.equal(p.cards[0].dx,1);
     assert.deepEqual(view.cards,[{dx:-1,dz:0,blank:true}]);
     assert.deepEqual(h.query(me,w,"after.energy < before.energy"),[1,2,3,4]);
     assert.throws(()=>h.query(me,w,"true"),/unavailable/);
-    return {start,view,next:h.read(me,h.observe(me))};
+    return {start,view,next:JSON.parse(h.encode(me,h.observe(me)))};
   };
   const first=run(),end=h.archive();
   assert.equal(end.log.filter(x=>x.command.kind==="card").length,n+1);
@@ -57,6 +57,7 @@ test("projection | revoke, Compact, policy renewal, branch round trip and archiv
     ()=>h.snapshot(me),()=>{h.fork();h.switchTo(1);},()=>h.replay(h.archive())]){
     h.authorize(me,west);const old=h.observe(me);change();assert.throws(()=>h.read(me,old),/unavailable/);h.authorize(me,west);
     assert.throws(()=>h.read(me,old),/unavailable/);
+    assert.throws(()=>h.encode(me,old),/unavailable/);
     assert.throws(()=>h.query(me,old,"true"),/unavailable/);
   }
   assert.throws(()=>h.replay(structuredClone(h.archive())),/unavailable/);
