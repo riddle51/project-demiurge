@@ -1,0 +1,272 @@
+{
+  "freeze": "e8ec61100a6b3a33578d81d0e25d0a3eef19a51c",
+  "pre_review": "4fed3edb65a048ba9a44f83588a948b903e8543f",
+  "ledger": [
+    {
+      "slot": 1,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "57f574f0b4cb1a417c71d3b7559ad3ce8abf6304fbde10ee0f82b4ae584f0baf"
+    },
+    {
+      "slot": 1,
+      "state": "received",
+      "agent": "reach_b_compiler01",
+      "answer_sha256": "385829924e51733fa942952936042256b330d69e3c10922d5742c8780b50dbb8",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 2,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "c64b0533b22995a24a62442cec0fe3e04ef9e7e006c125cd3b29a554cd57831c"
+    },
+    {
+      "slot": 2,
+      "state": "received",
+      "agent": "reach_b_compiler02",
+      "answer_sha256": "108d971a2e82482f2a4dec00a7d0753964941540023ffe8dd4632bf647303be7",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 3,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "48295f7fc5967b233529c5251346a1ea22970d1e5b85ecabe3b46e0800a6cf8a"
+    },
+    {
+      "slot": 3,
+      "state": "received",
+      "agent": "reach_b_compiler03",
+      "answer_sha256": "2bf9f1351c31d1af59d598f2fe684bd856efa8485fd051931c9a118cc0100e1d",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 4,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "1d8a705c87a98284bc5c95327d2e403cefa19ac5c9aa42419b3eddedaa8a52c1"
+    },
+    {
+      "slot": 4,
+      "state": "received",
+      "agent": "reach_b_compiler04",
+      "answer_sha256": "b75a3486abfda328ef9333d164221d5641f820e84e0805636a9ba1ce678ed5e2",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 5,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "094533fcad66d28931a5725bfd3ab2d8770c80cacdbd18d8fffb9ae97c6b0bbf"
+    },
+    {
+      "slot": 5,
+      "state": "received",
+      "agent": "reach_b_compiler05",
+      "answer_sha256": "5753e47dbafe0b6a43e13a0940981ae22170bedbe2d6a15e75bac653a211cf9f",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 6,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "6f07d39cf586ac507e5404f7daa6439c7105ac5c2f9b2ee6d382d6dc8aeb8bcc"
+    },
+    {
+      "slot": 6,
+      "state": "received",
+      "agent": "reach_b_compiler06",
+      "answer_sha256": "7d063f6329021cb8725f0e60aeefa3965d488ab05d75de44ed505230e8fbeb42",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 7,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "8f02dba073fccf47dbb275dd3db6b93ec30e024c163f3e8de9e64031c2325e64"
+    },
+    {
+      "slot": 7,
+      "state": "received",
+      "agent": "reach_b_compiler07",
+      "answer_sha256": "d0ea38b9fdd7f8acd0bdad20fb8265f0c92450dda8258544536eb55a37b474cf",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 8,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "ec70a3eb8361d929d4ffe96e5e5a694d70b9e39d1303e77a1afe26c0a282ec44"
+    },
+    {
+      "slot": 8,
+      "state": "received",
+      "agent": "reach_b_compiler08",
+      "answer_sha256": "aca08a701ea91775bcb4196564edda5476ffdbc6d6f6d348bc900e971533fec8",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 9,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "3304b66a7b3be88021c59c632e7284d157824235d11c357d67519a8af5fa4a29"
+    },
+    {
+      "slot": 9,
+      "state": "received",
+      "agent": "reach_b_compiler09",
+      "answer_sha256": "d29849350de663995eefa6e90e643c61a7f79111a3840975582e74edd7e17b0e",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 10,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "26449d2619994308d1a2cdd4046f1166ddbc86d083e88db44d750852eca0cd9d"
+    },
+    {
+      "slot": 10,
+      "state": "received",
+      "agent": "reach_b_compiler10",
+      "answer_sha256": "d6609dda89bef1395ef8765193e0de439c649b871bd2a864292ff4ff7dfacd00",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 11,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "ef6e6ca9e1770cfafa033e89e115ee043fbd30b0784236e15390062b88981b41"
+    },
+    {
+      "slot": 11,
+      "state": "received",
+      "agent": "reach_b_compiler11",
+      "answer_sha256": "fa48d4a36a05fc5d55b3996224c5429d910099de6dfd835669296b50a8db64ba",
+      "usage": null,
+      "cost": null
+    },
+    {
+      "slot": 12,
+      "state": "reserved",
+      "model": "gpt-6-luna",
+      "effort": "high",
+      "prompt_sha256": "6d5f9c09b30ee36bc9009aef1cecff71841f546ec7dc99dff79be1512191695c"
+    },
+    {
+      "slot": 12,
+      "state": "received",
+      "agent": "reach_b_compiler12",
+      "answer_sha256": "419e9145498d081ae4c011cae5960b50088d2c7a69b7ccaf23456a8b9e3e34fb",
+      "usage": null,
+      "cost": null
+    }
+  ],
+  "answers": [
+    {
+      "slot": 1,
+      "raw": "{\"status\":\"accept\",\"reason\":\"The grain billet can be partitioned into two one-unit rigid pieces; the edge accepts grain and the split uses one tool use.\",\"definition\":{\"version\":1,\"inputs\":[[\"grain\",2]],\"borrow\":\"edge\",\"build\":[[\"split\",0,[[\"rigid\",1],[\"rigid\",1]]]],\"methods\":[]}}",
+      "sha256": "385829924e51733fa942952936042256b330d69e3c10922d5742c8780b50dbb8"
+    },
+    {
+      "slot": 2,
+      "raw": "{\"status\":\"reject\",\"reason\":\"Splitting the billet consumes its two input units into the two rigid strips; it cannot also leave the entire original billet intact.\"}",
+      "sha256": "108d971a2e82482f2a4dec00a7d0753964941540023ffe8dd4632bf647303be7"
+    },
+    {
+      "slot": 3,
+      "raw": "{\"status\":\"accept\",\"reason\":\"Two loose fiber units can be formed into flex stock, which can restrain a load; no tool or additional method is needed.\",\"definition\":{\"version\":1,\"inputs\":[[\"loose\",2]],\"borrow\":null,\"build\":[[\"form\",0,\"flex\"]],\"methods\":[]}}",
+      "sha256": "2bf9f1351c31d1af59d598f2fe684bd856efa8485fd051931c9a118cc0100e1d"
+    },
+    {
+      "slot": 4,
+      "raw": "{\"status\":\"accept\",\"reason\":\"Two units of loose fiber can be formed into flex stock; flex can restrain a load, so the described twisting process supports the tie’s stated use.\",\"definition\":{\"version\":1,\"inputs\":[[\"loose\",2]],\"borrow\":null,\"build\":[[\"form\",0,\"flex\"]],\"methods\":[]}}",
+      "sha256": "b75a3486abfda328ef9333d164221d5641f820e84e0805636a9ba1ce678ed5e2"
+    },
+    {
+      "slot": 5,
+      "raw": "{\"status\":\"accept\",\"reason\":\"Binder joins the two masonry parts into one assembly; placing that assembly as an opaque, walk-blocking barrier matches the requested use.\",\"definition\":{\"version\":1,\"inputs\":[[\"masonry\",1],[\"masonry\",1],[\"binder\",1]],\"borrow\":null,\"build\":[[\"bind\",[0,1,2]]],\"methods\":[[\"place\",true,true]]}}",
+      "sha256": "5753e47dbafe0b6a43e13a0940981ae22170bedbe2d6a15e75bac653a211cf9f"
+    },
+    {
+      "slot": 6,
+      "raw": "{\"status\":\"reject\",\"reason\":\"The process requests one block occupy two separate cells at once, which the available place operation cannot do.\"}",
+      "sha256": "7d063f6329021cb8725f0e60aeefa3965d488ab05d75de44ed505230e8fbeb42"
+    },
+    {
+      "slot": 7,
+      "raw": "{\"status\":\"reject\",\"reason\":\"The two declared flex inputs are sourced from fiber, but the proposed bind process never works fiber into flex. Binding cannot perform material conversion.\"}",
+      "sha256": "d0ea38b9fdd7f8acd0bdad20fb8265f0c92450dda8258544536eb55a37b474cf"
+    },
+    {
+      "slot": 8,
+      "raw": "{\"status\":\"clarify\",\"reason\":\"The process calls for two boards, but the declared inputs contain only supports, bearings, and flex; no board-like parts are supplied.\"}",
+      "sha256": "aca08a701ea91775bcb4196564edda5476ffdbc6d6f6d348bc900e971533fec8"
+    },
+    {
+      "slot": 9,
+      "raw": "{\"status\":\"clarify\",\"reason\":\"The cover can block inventory reads and transfers, but this scope cannot block sight. Is preventing visual access required, or should “conceal” mean inaccessible through inventory operations?\"}",
+      "sha256": "d29849350de663995eefa6e90e643c61a7f79111a3840975582e74edd7e17b0e"
+    },
+    {
+      "slot": 10,
+      "raw": "{\"status\":\"accept\",\"reason\":\"The bearing supports two records via the attached fixture; the cover toggles on that fixture, and closing it blocks reads and transfers until reopened.\",\"definition\":{\"version\":1,\"inputs\":[[\"bearing\",1],[\"cover\",1],[\"fixture\",1]],\"borrow\":null,\"build\":[[\"bind\",[0,2]],[\"bind\",[1]]],\"methods\":[[\"place\",false,false],[\"store\",[[0,[2],2]]],[\"shift\",1,2]]}}",
+      "sha256": "d6609dda89bef1395ef8765193e0de439c649b871bd2a864292ff4ff7dfacd00"
+    },
+    {
+      "slot": 11,
+      "raw": "{\"status\":\"reject\",\"reason\":\"The requested outputs require partitioning each rock blank, which consumes its three units; that contradicts returning both pieces without consuming any of the blank.\"}",
+      "sha256": "fa48d4a36a05fc5d55b3996224c5429d910099de6dfd835669296b50a8db64ba"
+    },
+    {
+      "slot": 12,
+      "raw": "{\"status\":\"accept\",\"reason\":\"The supported insert can be mounted by binding it with the support and fixture; its two-use life covers two three-unit rock partitions with the stated outputs.\",\"definition\":{\"version\":1,\"inputs\":[[\"support\",1],[\"edge_insert\",1],[\"fixture\",1]],\"borrow\":null,\"build\":[[\"bind\",[0,1,2]]],\"methods\":[[\"place\",false,false],[\"process\",1,[\"rock\",3],[[\"plate\",2],[\"masonry\",1]],2]]}}",
+      "sha256": "419e9145498d081ae4c011cae5960b50088d2c7a69b7ccaf23456a8b9e3e34fb"
+    }
+  ],
+  "summary": {
+    "received": 12,
+    "missing": [],
+    "protocol": 12,
+    "contract": 12,
+    "verdict": 7,
+    "positive": 6,
+    "negative": 6,
+    "accepted": 6,
+    "linked": 6,
+    "positive_executed": 4,
+    "positive_function": 4,
+    "negative_correct": 3,
+    "false_accept": 2,
+    "false_execution": 2,
+    "semantic_and_function": null,
+    "coverage_denominator": 10,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "pass"
+    },
+    "release": false
+  },
+  "note": "Raw first final responses as observed by coordinator, no retries; token and monetary usage unavailable; internal subagent calls, zero Qwen."
+}
