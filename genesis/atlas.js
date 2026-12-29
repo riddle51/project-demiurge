@@ -141,7 +141,9 @@
       const screen=(u,v)=>r.project(x+u,y,z+v);
       c.beginPath();
       for(const [u,v] of [[.04,.04],[.96,.04],[.96,.96],[.04,.96]])c.lineTo(...screen(u,v).slice(0,2));
-      c.closePath();c.fillStyle=ok?"#113c3b9e":"#572a2396";c.fill();
+      c.closePath();
+      const obscureNumber=r.plan&&r.heightMap&&!G.World.at(s,x,z);
+      c.fillStyle=(ok?"#113c3b":"#572a23")+(obscureNumber?"ff":"9e");c.fill();
       c.strokeStyle=ok?"#9fffd4":"#ffb39c";c.stroke();
       const [px,py]=screen(.5,.5),size=Math.min(10,r.unit*.18);
       if(r.pick(px,py)===a.id||r.unit<10)continue;

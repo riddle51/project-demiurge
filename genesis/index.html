@@ -282,9 +282,10 @@ details .thumb .sprite{width:24px;height:24px}
 #comparison{background:#172f31;padding:8px 16px;border-bottom:1px solid var(--edge);max-height:25%;flex:none}
 #comparison .row,#comparison .row strong{font-size:12px;min-height:23px}
 #comparison .row span{overflow-wrap:anywhere}
-.pinHead{font-size:12px}
-#unpin{padding:0;min-width:27px;height:27px;margin-left:auto}
-#compareSource{width:100%;height:30px;color:var(--mint);font-size:12px;border-color:#375555;margin-top:6px}
+.pinHead{position:sticky;top:-8px;gap:6px;font-size:12px;background:#172f31}
+.pinHead>span{margin-right:auto}
+#unpin{padding:0;min-width:27px;height:27px}
+#compareSource{height:27px;padding:0 6px;gap:4px;color:var(--mint);font-size:12px;border-color:#426e65}
 .code.before{background:#332128;border-left-color:var(--danger)}
 .code.after{background:#132f2b;border-left-color:var(--mint)}
 .census{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:9px 4px;margin-bottom:12px}
@@ -332,6 +333,7 @@ nav select{margin-left:6px;font:14px var(--mono);height:35px;min-width:58px;back
 #collapse svg{transform:rotate(0)}
 .collapsed #collapse svg{transform:rotate(180deg)}
 .collapsed #logBody,.focus #logBody,.focus #consoleHead,.focus #tree,.focus #showInspector,.focus #showTree,.focus #quickSelection,.focus #atlas{display:none}
+.focus:not(.editing) .tools{display:none}
 .focus #coords{bottom:var(--inset);left:var(--inset)}
 #logBody{display:flex;flex-direction:column;height:clamp(132px,21dvh,265px);background:#0b151a;border-top:1px solid var(--rim)}
 #filters{gap:7px;padding:7px 22px 2px;flex:none}
@@ -716,7 +718,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
         </svg>
       </div>
     </div>
-    <div id="coords">X —　Y —　Z —</div>
+    <div id="coords" hidden></div>
     <button id="quickSelection" aria-label="查看选中对象"></button>
     <div class="tools" role="group" aria-label="编辑工具">
       <button data-mode="select" data-icon="cursor" title="选择 [Esc]" aria-label="选择" aria-pressed="true"><span>选择</span></button>
@@ -1870,7 +1872,9 @@ self.onmessage = ({data})=>{
       const screen=(u,v)=>r.project(x+u,y,z+v);
       c.beginPath();
       for(const [u,v] of [[.04,.04],[.96,.04],[.96,.96],[.04,.96]])c.lineTo(...screen(u,v).slice(0,2));
-      c.closePath();c.fillStyle=ok?"#113c3b9e":"#572a2396";c.fill();
+      c.closePath();
+      const obscureNumber=r.plan&&r.heightMap&&!G.World.at(s,x,z);
+      c.fillStyle=(ok?"#113c3b":"#572a23")+(obscureNumber?"ff":"9e");c.fill();
       c.strokeStyle=ok?"#9fffd4":"#ffb39c";c.stroke();
       const [px,py]=screen(.5,.5),size=Math.min(10,r.unit*.18);
       if(r.pick(px,py)===a.id||r.unit<10)continue;
@@ -2647,13 +2651,15 @@ self.onmessage = ({data})=>{
   }
   function comparison(pin,next,present){
     if(!pin)return "";
-    const diff=O.compare(pin,next);
+    const diff=O.compare(pin,next).filter(([key])=>key!=="源码");
+    const source=next?.id===pin.id&&pin.source!==next.source;
     const content=!present?'<div class="note">此拍没有该 ID，暂时无法对照。</div>':
       pin.id!==next?.id?'<div class="note">选择 '+jump(pin.id)+' 查看同 ID 差异</div>':
-      diff.length?diff.map(([label,before,after])=>row(esc(label),esc(before)+" → "+esc(after))).join(""):'<p class="note">对照字段相同</p>';
-    return '<div class="pinHead">'+icon("pin")+'对照 B'+pin.branch+" · T"+pin.tick+" · "+pin.id+
-      '<button id="unpin" aria-label="清除对照">'+icon("close")+'</button></div>'+content+
-      (next?.id===pin.id&&pin.source!==next.source?button("compareSource","查看源码变化","code"):"");
+      diff.length?diff.map(([label,before,after])=>row(esc(label),esc(before)+" → "+esc(after))).join(""):
+      '<p class="note">'+(source?"源码有变化，其余对照字段相同":"对照字段相同")+'</p>';
+    return '<div class="pinHead">'+icon("pin")+'<span>对照 B'+pin.branch+" · T"+pin.tick+" · "+pin.id+'</span>'+
+      (source?'<button id="compareSource" title="查看源码变化" aria-label="查看源码变化">'+icon("code")+'变化</button>':"")+
+      '<button id="unpin" aria-label="清除对照">'+icon("close")+'</button></div>'+content;
   }
   function compareSource(pin,next){
     const {start,before,after}=O.sourceSpan(pin.source,next.source);
@@ -2804,7 +2810,7 @@ self.onmessage = ({data})=>{
     });
   }
   function clearHover(){
-    hover=null;keyboardCell=null;pointerCell=null;el("hint").hidden=true;set("coords","X —　Y —　Z —");
+    hover=null;keyboardCell=null;pointerCell=null;el("coords").hidden=el("hint").hidden=true;
   }
   function resetMap(overview=false){
     follow=false;clearHover();
@@ -2976,7 +2982,7 @@ self.onmessage = ({data})=>{
   function updatePlay(){
     html("play",icon(running?"pause":"play"));
     attr(el("play"),"aria-label",running?"暂停":"运行");
-    html("status","<i></i>"+(!view?.live?(running?"回放中":"历史"):running?"运行中":"已暂停"));
+    html("status","<i></i>"+(!view?.live?(running?"回放中":"历史只读"):running?"运行中":"已暂停"));
     el("status").classList.toggle("on",running);
     body.classList.toggle("past",!!view&&!view.live);
   }
@@ -3387,7 +3393,7 @@ self.onmessage = ({data})=>{
     hover=hit;
     if(!info)clearHover();
     else{
-      set("coords",info.coords);
+      set("coords",info.coords);el("coords").hidden=false;
       const message=info.title+(mode!=="select"&&mode!=="remove"&&typeof hit==="string"?" · 已占用":"");
       set("hint",message);hint.hidden=false;
       hint.style.left=clamp(x+12,3,canvas.clientWidth-hint.offsetWidth-4)+"px";

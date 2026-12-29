@@ -275,9 +275,10 @@ details .thumb .sprite{width:24px;height:24px}
 #comparison{background:#172f31;padding:8px 16px;border-bottom:1px solid var(--edge);max-height:25%;flex:none}
 #comparison .row,#comparison .row strong{font-size:12px;min-height:23px}
 #comparison .row span{overflow-wrap:anywhere}
-.pinHead{font-size:12px}
-#unpin{padding:0;min-width:27px;height:27px;margin-left:auto}
-#compareSource{width:100%;height:30px;color:var(--mint);font-size:12px;border-color:#375555;margin-top:6px}
+.pinHead{position:sticky;top:-8px;gap:6px;font-size:12px;background:#172f31}
+.pinHead>span{margin-right:auto}
+#unpin{padding:0;min-width:27px;height:27px}
+#compareSource{height:27px;padding:0 6px;gap:4px;color:var(--mint);font-size:12px;border-color:#426e65}
 .code.before{background:#332128;border-left-color:var(--danger)}
 .code.after{background:#132f2b;border-left-color:var(--mint)}
 .census{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:9px 4px;margin-bottom:12px}
@@ -325,6 +326,7 @@ nav select{margin-left:6px;font:14px var(--mono);height:35px;min-width:58px;back
 #collapse svg{transform:rotate(0)}
 .collapsed #collapse svg{transform:rotate(180deg)}
 .collapsed #logBody,.focus #logBody,.focus #consoleHead,.focus #tree,.focus #showInspector,.focus #showTree,.focus #quickSelection,.focus #atlas{display:none}
+.focus:not(.editing) .tools{display:none}
 .focus #coords{bottom:var(--inset);left:var(--inset)}
 #logBody{display:flex;flex-direction:column;height:clamp(132px,21dvh,265px);background:#0b151a;border-top:1px solid var(--rim)}
 #filters{gap:7px;padding:7px 22px 2px;flex:none}

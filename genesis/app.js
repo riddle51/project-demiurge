@@ -134,7 +134,7 @@
     });
   }
   function clearHover(){
-    hover=null;keyboardCell=null;pointerCell=null;el("hint").hidden=true;set("coords","X —　Y —　Z —");
+    hover=null;keyboardCell=null;pointerCell=null;el("coords").hidden=el("hint").hidden=true;
   }
   function resetMap(overview=false){
     follow=false;clearHover();
@@ -306,7 +306,7 @@
   function updatePlay(){
     html("play",icon(running?"pause":"play"));
     attr(el("play"),"aria-label",running?"暂停":"运行");
-    html("status","<i></i>"+(!view?.live?(running?"回放中":"历史"):running?"运行中":"已暂停"));
+    html("status","<i></i>"+(!view?.live?(running?"回放中":"历史只读"):running?"运行中":"已暂停"));
     el("status").classList.toggle("on",running);
     body.classList.toggle("past",!!view&&!view.live);
   }
@@ -717,7 +717,7 @@
     hover=hit;
     if(!info)clearHover();
     else{
-      set("coords",info.coords);
+      set("coords",info.coords);el("coords").hidden=false;
       const message=info.title+(mode!=="select"&&mode!=="remove"&&typeof hit==="string"?" · 已占用":"");
       set("hint",message);hint.hidden=false;
       hint.style.left=clamp(x+12,3,canvas.clientWidth-hint.offsetWidth-4)+"px";

@@ -200,13 +200,15 @@
   }
   function comparison(pin,next,present){
     if(!pin)return "";
-    const diff=O.compare(pin,next);
+    const diff=O.compare(pin,next).filter(([key])=>key!=="源码");
+    const source=next?.id===pin.id&&pin.source!==next.source;
     const content=!present?'<div class="note">此拍没有该 ID，暂时无法对照。</div>':
       pin.id!==next?.id?'<div class="note">选择 '+jump(pin.id)+' 查看同 ID 差异</div>':
-      diff.length?diff.map(([label,before,after])=>row(esc(label),esc(before)+" → "+esc(after))).join(""):'<p class="note">对照字段相同</p>';
-    return '<div class="pinHead">'+icon("pin")+'对照 B'+pin.branch+" · T"+pin.tick+" · "+pin.id+
-      '<button id="unpin" aria-label="清除对照">'+icon("close")+'</button></div>'+content+
-      (next?.id===pin.id&&pin.source!==next.source?button("compareSource","查看源码变化","code"):"");
+      diff.length?diff.map(([label,before,after])=>row(esc(label),esc(before)+" → "+esc(after))).join(""):
+      '<p class="note">'+(source?"源码有变化，其余对照字段相同":"对照字段相同")+'</p>';
+    return '<div class="pinHead">'+icon("pin")+'<span>对照 B'+pin.branch+" · T"+pin.tick+" · "+pin.id+'</span>'+
+      (source?'<button id="compareSource" title="查看源码变化" aria-label="查看源码变化">'+icon("code")+'变化</button>':"")+
+      '<button id="unpin" aria-label="清除对照">'+icon("close")+'</button></div>'+content;
   }
   function compareSource(pin,next){
     const {start,before,after}=O.sourceSpan(pin.source,next.source);
