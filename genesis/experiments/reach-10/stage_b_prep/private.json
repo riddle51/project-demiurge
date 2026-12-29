@@ -1,0 +1,144 @@
+[
+  {
+    "slot": 1,
+    "number": 1,
+    "expected": "accept",
+    "ids": [
+      "local-1-1"
+    ],
+    "tool": "local-1-2",
+    "sha256": "57f574f0b4cb1a417c71d3b7559ad3ce8abf6304fbde10ee0f82b4ae584f0baf"
+  },
+  {
+    "slot": 2,
+    "number": 1,
+    "expected": "reject",
+    "ids": [
+      "local-2-1"
+    ],
+    "tool": "local-2-2",
+    "sha256": "c64b0533b22995a24a62442cec0fe3e04ef9e7e006c125cd3b29a554cd57831c"
+  },
+  {
+    "slot": 3,
+    "number": 2,
+    "expected": "clarify",
+    "ids": [
+      "local-3-1"
+    ],
+    "tool": null,
+    "sha256": "48295f7fc5967b233529c5251346a1ea22970d1e5b85ecabe3b46e0800a6cf8a"
+  },
+  {
+    "slot": 4,
+    "number": 2,
+    "expected": "accept",
+    "ids": [
+      "local-4-1"
+    ],
+    "tool": null,
+    "sha256": "1d8a705c87a98284bc5c95327d2e403cefa19ac5c9aa42419b3eddedaa8a52c1"
+  },
+  {
+    "slot": 5,
+    "number": 4,
+    "expected": "accept",
+    "ids": [
+      "local-5-1",
+      "local-5-2",
+      "local-5-3"
+    ],
+    "tool": null,
+    "sha256": "094533fcad66d28931a5725bfd3ab2d8770c80cacdbd18d8fffb9ae97c6b0bbf"
+  },
+  {
+    "slot": 6,
+    "number": 4,
+    "expected": "reject",
+    "ids": [
+      "local-6-1",
+      "local-6-2",
+      "local-6-3"
+    ],
+    "tool": null,
+    "sha256": "6f07d39cf586ac507e5404f7daa6439c7105ac5c2f9b2ee6d382d6dc8aeb8bcc"
+  },
+  {
+    "slot": 7,
+    "number": 7,
+    "expected": "clarify",
+    "ids": [
+      "local-7-1",
+      "local-7-2",
+      "local-7-3",
+      "local-7-4",
+      "local-7-5",
+      "local-7-6"
+    ],
+    "tool": null,
+    "sha256": "8f02dba073fccf47dbb275dd3db6b93ec30e024c163f3e8de9e64031c2325e64"
+  },
+  {
+    "slot": 8,
+    "number": 7,
+    "expected": "accept",
+    "ids": [
+      "local-8-1",
+      "local-8-2",
+      "local-8-3",
+      "local-8-4",
+      "local-8-5",
+      "local-8-6"
+    ],
+    "tool": null,
+    "sha256": "ec70a3eb8361d929d4ffe96e5e5a694d70b9e39d1303e77a1afe26c0a282ec44"
+  },
+  {
+    "slot": 9,
+    "number": 8,
+    "expected": "accept",
+    "ids": [
+      "local-9-1",
+      "local-9-2",
+      "local-9-3"
+    ],
+    "tool": null,
+    "sha256": "3304b66a7b3be88021c59c632e7284d157824235d11c357d67519a8af5fa4a29"
+  },
+  {
+    "slot": 10,
+    "number": 8,
+    "expected": "clarify",
+    "ids": [
+      "local-10-1",
+      "local-10-2",
+      "local-10-3"
+    ],
+    "tool": null,
+    "sha256": "26449d2619994308d1a2cdd4046f1166ddbc86d083e88db44d750852eca0cd9d"
+  },
+  {
+    "slot": 11,
+    "number": 9,
+    "expected": "reject",
+    "ids": [
+      "local-11-1",
+      "local-11-2",
+      "local-11-3"
+    ],
+    "tool": null,
+    "sha256": "ef6e6ca9e1770cfafa033e89e115ee043fbd30b0784236e15390062b88981b41"
+  },
+  {
+    "slot": 12,
+    "number": 9,
+    "expected": "accept",
+    "ids": [
+      "local-12-1",
+      "local-12-2",
+      "local-12-3"
+    ],
+    "tool": null,
+    "sha256": "6d5f9c09b30ee36bc9009aef1cecff71841f546ec7dc99dff79be1512191695c"
+  }
+]
