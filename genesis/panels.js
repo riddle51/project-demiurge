@@ -1,0 +1,195 @@
+// Observer markup only. Escape all values from saves and source text.
+(function(G){
+  "use strict";
+  const {Art,Atlas,World:W,VM,Observation:O}=G;
+  const {mats,stages}=O;
+  const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const idNum=id=>id.split("-")[1];
+  const paths={
+    sun:"M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z",
+    moon:"M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z",
+    plan:"M3 3h8v8H3zM14 3h7v8h-7zM3 14h8v7H3zM14 14h7v7h-7z",
+    height:"M2 19 9 6l4 7 3-5 6 11zM6.5 11.5 9 13l2.4-2.2",
+    map:"M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16",
+    scope:"M5 5h4m6 0h4v4m0 6v4h-4m-6 0H5v-4M5 9V5M12 8v8M8 12h8",
+    pin:"m8 4 10 0-2 3v4l3 3v1H5v-1l3-3V7zM12 15v7",
+    pulse:"M2 12h5l3-8 4 16 3-8h5",
+    edit:"M4 20h4L21 7l-4-4L4 16ZM13 7l4 4",
+    chip:"M5 5h14v14H5zM9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m14 0h3M2 15h3m14 0h3",
+    target:"M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4m-4 0 8-8m-4 0h4v4",
+    bolt:"M13 2 4 14h7l-1 8 10-13h-8z",
+    next:"M5 12h14m-6-6 6 6-6 6",
+    link:"M9 15 15 9m-6 2 4-4a4 4 0 1 1 6 6l-3 3m-1-3-4 4a4 4 0 1 1-6-6l3-3",
+    eye:"M2 12c4-9 16-9 20 0-4 9-16 9-20 0Zm13 0a3 3 0 1 0-6 0 3 3 0 1 0 6 0Z",
+    dot:"M12 7a5 5 0 1 0 .01 0",
+    plus:"M12 5v14M5 12h14",minus:"M5 12h14",close:"M6 6l12 12M18 6 6 18",
+    play:"M6 4v16l13-8Z",pause:"M7 5h3v14H7zM14 5h3v14h-3z",
+    back:"M5 5v14M19 5v14L8 12Z",step:"M19 5v14M5 5v14l11-7Z",
+    first:"M5 5v14m14-14-8 7 8 7",last:"M19 5v14M5 5l8 7-8 7",
+    check:"M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M7 12l3 3 7-7",
+    down:"m6 9 6 6 6-6",home:"M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+    expand:"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+    grid:"M4 4h16v16H4zM4 9h16M4 15h16M9 4v16m6-16v16",
+    branch:"M6 5v13M17 7v1a6 6 0 0 1-6 6H6M4 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M4 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+    save:"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",folder:"M3 18V5h7l2 3h9v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+    search:"M17 10a7 7 0 1 0-14 0 7 7 0 1 0 14 0m-2 5 6 6",
+    help:"M21 12a9 9 0 1 0-18 0 9 9 0 1 0 18 0M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3m0 3h.01",
+    cube:"M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5m-9 5v10",
+    layers:"M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5",
+    panel:"M3 4h18v16H3ZM14 4v16",cursor:"M4 3l16 10-7 1-4 7Z",
+    move:"M3 12h18M12 3v18M9 6l3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3",
+    trash:"M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+    lamp:"M9 17h6m-5 4h4M9 14c0-2-3-3-3-6a6 6 0 0 1 12 0c0 3-3 4-3 6Z",
+    cell:"M8 5V3h8v2M6 5h12v16H6zM13 8l-3 5h4l-3 5",
+    card:"M4 4h12l4 4v12H4ZM8 4v5h8V4M8 20v-7h8v7",
+    rover:"M5 7h14v11H5zM12 3v4m-3 4v2m6-2v2M2 10v6m20-6v6M8 18v3m8-3v3",
+    pine:"M12 2 5 11h3l-5 7h18l-5-7h3ZM12 18v4",
+    maple:"M12 22V11m-4 1 4 4 4-4M7 17a5 5 0 0 1-1-10 6 6 0 0 1 12 0 5 5 0 0 1-1 10Z",
+    rock:"M2 16l5-9 8-3 7 9-2 6H5zM7 7l6 5-2 7m2-7 7-2",
+    crystal:"M12 2 5 9l7 13 7-13zM5 9h14m-7-7v20",
+    code:"m7 6-5 6 5 6m10-12 5 6-5 6M14 4l-4 16"
+  };
+  function icon(k){
+    return '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="'+
+      (["play","pause"].includes(k)?"currentColor":"none")+'" aria-hidden="true"><path d="'+(paths[k]||paths.cube)+'"/></svg>';
+  }
+  const colors={card:"#5ce0cf",lamp:"#ffca75",cell:"#98df9f",rover:"#8ad6ff",crystal:"#b4a4f8",pine:"#69b69e",maple:"#f59964",rock:"#9aa9b5"};
+  const symbol=k=>'<span style="color:'+(colors[k]||"#9db2c3")+'">'+icon(k)+'</span>';
+  const section=t=>'<div class="section">'+t+'</div>';
+  const row=(label,value,cls="")=>'<div class="row"><span>'+label+'</span><strong class="'+cls+'">'+value+'</strong></div>';
+  const button=(id,label,k="")=>'<button class="plain" id="'+id+'">'+(k?icon(k):"")+label+'</button>';
+  const jump=id=>'<button class="link" data-jump="'+id+'">'+id+'</button>';
+  const status=a=>a.proc?stages[a.proc.status]:a.kind==="cell"?(a.energy?"可供电":"空"):a.kind==="card"?(a.program?"已写入":"空白"):"静态";
+  const sprite=a=>'<img class="sprite" alt="" draggable="false" src="'+Art.portrait(a).url+'">';
+  const brief=a=>a.kind==="lamp"?(a.light?"点亮":"熄灭"):a.proc&&["unpowered","fault","done"].includes(a.proc.status)?status(a):
+    a.capacity?a.energy+" / "+a.capacity:status(a);
+  const tag=a=>W.NAMES[a.kind]+" "+idNum(a.id);
+  function tint(source){
+    return source.split(/(\/\/.*|\b(?:yield|let|return|while|if|else|true|false)\b|\b(?:self|cell|card|sense)\.\w+|\b\d+\b)/g)
+      .map((token,i)=>{
+        if(i%2===0)return esc(token);
+        const style=token.startsWith("//")?"comment":token.includes(".")?"port":/^(?:true|false|\d+)$/.test(token)?"value":"keyword";
+        return '<span class="'+style+'">'+esc(token)+'</span>';
+      }).join("");
+  }
+  function codeView(proc){
+    return '<div class="code" tabindex="0" role="region" aria-label="程序源码">'+proc.source.split("\n").map((line,i)=>
+      '<div class="'+(proc.line===i+1?"line":"")+'"><b aria-hidden="true">'+(i+1)+'</b>'+tint(line)+'</div>').join("")+'</div>';
+  }
+  const meter=(a,label="能量")=>'<div class="supply">'+row(symbol("cell")+label,a.energy+" / "+a.capacity,a.energy?"good":"error")+
+    '<div role="meter" aria-label="'+label+'" aria-valuemin="0" aria-valuemax="'+a.capacity+'" aria-valuenow="'+a.energy+
+    '" class="meter"><i style="width:'+100*a.energy/a.capacity+'%"></i></div></div>';
+  function coordinates(a){
+    return '<div class="xyz"><span><b>X</b>'+a.x+'</span><span><b>Y</b>'+a.y+'</span><span><b>Z</b>'+a.z+'</span></div>';
+  }
+  function describe(s,a){
+    if(!a)return '<p class="note">在地图中选择一格，或按 / 查找实体。</p>';
+    if(!a.id){
+      const obj=W.at(s,a.x,a.z);
+      let strata="";
+      for(let y=a.y;y>=0;y--){
+        const m=s.voxels[W.index(a.x,y,a.z)];
+        strata+='<div class="stratum"><span style="background:'+Atlas.swatch[m]+'"></span>Y '+y+' · '+mats[m]+'</div>';
+      }
+      return coordinates(a)+section("地表剖面")+row("占用",obj?jump(obj.id):"空闲")+strata+
+        '<p class="note">坐标 Y 指向表层。地形工具只改空闲列的最上层。</p>';
+    }
+    let body=coordinates(a);
+    if(a.kind==="lamp"){
+      const b=W.power(s,a);
+      body+=section("供电回路")+row("光源",a.light?"点亮":"熄灭",a.light?"gold":"")+
+        row("相邻电池",b?jump(b.id):"未连接");
+      if(b)body+=meter(b,"可用电量")+button("power","调整供电","bolt");
+      else body+='<p class="note">在同高度的四邻格放置电池。连接变化会影响灯光。</p>';
+    } else if(a.kind==="card"){
+      const p=a.program;
+      body+=section("程序卡")+row("存储",p?"已写入":"空白",p?"good":"");
+      if(p)body+=row("写入时刻",ticks(p.tick))+row("写入者",W.get(s,p.author)?jump(p.author):p.author+"（已移除）")+
+        section("卡内源码")+codeView(p);
+      else body+='<p class="note">相邻程序可用 self.save = true; 写入自身源码。写入后不能覆盖。</p>';
+      body+=section("唯一连接到本卡的进程");
+      const nearby=s.entities.filter(e=>e.proc&&W.adjacentCard(s,e)===a);
+      for(const e of nearby)body+=row(W.NAMES[e.kind],jump(e.id));
+      if(!nearby.length)body+='<p class="note">当前没有唯一连接。</p>';
+      body+='<p class="note">接收者需要执行 self.load = true; 才会安装。只传源码，读写成功各额外消耗 1 E。</p>';
+    } else if(a.capacity) {
+      body+=section(a.proc?"漫游体状态":"电池状态")+meter(a)+button("power","调整能量","bolt");
+      if(a.kind==="cell"){
+        const lamps=s.entities.filter(e=>e.cell===a.id);
+        body+=row("连接负载",lamps.length);
+        for(const l of lamps)body+=row("供电对象",jump(l.id));
+      } else {
+        body+=row("累计步数",a.travel)+row("阻挡标志",a.blocked?"受阻":"未置位",a.blocked?"warn":"")+
+          '<button class="toline" data-open="ports">'+icon("eye")+'四邻感知与输出端口'+icon("next")+'</button>';
+      }
+    } else body+=section("空间结构")+row("类型",a.kind)+row("高度",W.HEIGHT[a.kind]+" 格")+row("占用","1 列")+
+      '<p class="note">静态实体没有执行进程。外观可能跨格，实际只占用一列。</p>';
+    if(a.proc){
+      const card=W.adjacentCard(s,a);
+      if(card)body+=row(card.program?"已写程序卡":"空白程序卡",jump(card.id));
+      if(a.copyFailed)body+=row("最近读写","失败，详见记录","error");
+      body+='<div class="programHead"><button data-open="process">'+icon("code")+'LOGOS / 0'+icon("next")+'</button>'+
+        '<span class="'+(a.proc.error?"error":a.proc.status==="unpowered"?"warn":"good")+'">'+status(a)+" · L"+a.proc.line+'</span></div>'+
+        codeView(a.proc);
+      if(a.proc.error)body+='<p class="error">'+esc(a.proc.error)+'</p>';
+    }
+    return body;
+  }
+  function entries(obj){
+    return Object.entries(obj).map(([k,v])=>row(esc(k),esc(v),v===true?"good":"")).join("")||'<p class="note">空</p>';
+  }
+  function processInfo(a){
+    const p=a.proc;
+    return section("进程 · LOGOS / 0")+row("调度",status(a))+row("PC · 指令位置",p.pc)+
+      row(p.status==="ready"?"入口行":"记录行", "L"+p.line)+row("最近时间片",p.lastCost+" / "+VM.FUEL)+
+      row("累计指令",p.steps)+row("yield 次数",p.yields)+
+      (p.error?'<p class="error">'+esc(p.error)+'</p>':"")+codeView(p)+
+      button("restart","重置进程")+
+      section("局部变量")+entries(p.locals)+section("未提交输出")+entries(p.pending)+
+      '<button class="toline" data-open="ports">'+icon("eye")+'下一拍可读输入'+icon("next")+'</button>';
+  }
+  function ports(s,a){
+    const {read,write}=O.local(s,a);
+    let html='<div class="portTitle">'+icon("eye")+'下一拍可读输入</div>';
+    if(a.kind==="rover"){
+      html+='<div class="sense" aria-label="方向可达性">'+Atlas.dirs.map(([dir],i)=>{
+        const ok=read["sense."+dir];
+        return '<span class="'+dir+(ok?" yes":" no")+'">'+["北","东","南","西"][i]+'<b>'+(ok?"可达":"不通")+'</b></span>';
+      }).join("")+'<span class="here">'+sprite(a)+'</span></div>'+
+        '<p class="note">北为 −Z，东为 +X。可达性来自 sense，不能据此推断障碍物类型或保证提交成功。</p>';
+    }else{
+      html+='<div class="circuit">'+sprite("cell")+'<span>'+read["cell.energy"]+" / "+read["cell.capacity"]+" E</span>"+icon("next")+sprite(a)+'</div>'+
+        '<p class="note">灯只能读到供电数值和自身亮灭，没有方向端口。示意图不代表电池身份。</p>';
+    }
+    html+='<div class="ports">'+entries(read)+'</div>'+
+      '<p class="note">card.blank 与 card.ready 同为 false 时，无法区分缺卡和多卡。</p>'+
+      section("可写输出 · 仍需内核结算")+'<div class="outputs">'+write.map(k=>'<code>'+k+'</code>').join("")+'</div>'+
+      '<p class="note">'+(a.kind==="rover"?"位移每拍限单轴一格。":"调灯写入布尔值。")+
+      '读写卡需要同高四邻唯一连接，不能与其他动作同拍提交。</p>'+
+      '<p class="scopeNote">地图是全局观察。此处只列 LOGOS 端口。独立的 Creature 生命周期、记忆与权限区域在本会话不可用。</p>';
+    return html;
+  }
+  function ticks(t){
+    return '<button type="button" class="tick" data-tick="'+t+'" title="跳转 T'+t+'">T'+t+'</button>';
+  }
+  function line(t,id,kind,message,warn=false,seq){
+    return '<div class="lineitem">'+ticks(t)+(id?jump(id):'<span>world</span>')+
+      '<em class="'+(warn?"warn":"")+'">'+esc(kind)+'</em>'+
+      (seq===undefined?'<span class="body">'+esc(message)+'</span>':'<button type="button" data-event="'+seq+
+       '" class="body" title="查看事件关联">'+esc(message)+icon("next")+'</button>')+'</div>';
+  }
+  function events(list){
+    return list.map(e=>line(e.tick,e.id,O.eventNames[e.kind]||e.kind,e.message,
+      O.groups.attention.includes(e.kind)||e.kind==="edit",e.seq)).join("")||'<p class="note">当前事件窗口内没有匹配记录。</p>';
+  }
+  function comparison(pin,next){
+    if(!pin)return "";
+    const diff=O.compare(pin,next);
+    const content=pin.id!==next?.id?'<div class="note">选择 '+jump(pin.id)+' 查看同 ID 差异</div>':
+      diff.length?diff.map(([label,before,after])=>row(esc(label),esc(before)+" → "+esc(after))).join(""):'<p class="note">对照字段相同</p>';
+    return '<div class="pinHead">'+icon("pin")+'对照 B'+pin.branch+" · T"+pin.tick+" · "+pin.id+
+      '<button id="unpin" aria-label="清除对照">'+icon("close")+'</button></div>'+content;
+  }
+  G.Panels=Object.freeze({esc,idNum,icon,symbol,sprite,tag,brief,status,describe,processInfo,ports,
+    ticks,line,events,comparison,section,row,jump});
+})(globalThis.Logos);

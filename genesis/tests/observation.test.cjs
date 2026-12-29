@@ -1,0 +1,110 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+for(const name of ["vm","world","session","renderer","observation"])require("../"+name+".js");
+const {World:W,VM,Session,Replay:R,Observation:O,Renderer}=globalThis.Logos;
+const [lamp,cell,rover]=["lamp-001","cell-002","rover-003"];
+
+test("observer | local panels expose exactly next-slice input and writable port names",()=>{
+  const ss=new Session();ss.step(4);
+  const v=ss.view(),s=v.state,fp=R.fingerprint(s);
+  for(const a of s.entities){
+    if(!a.proc){assert.equal(O.local(s,a),null);continue;}
+    const {read,write}=O.local(s,a),fields=VM.fields(a.kind);
+    assert.deepEqual(Object.keys(read).sort(),fields.read.sort());
+    assert.deepEqual(read,W.inputs(s,a));
+    assert.deepEqual(write,fields.write);
+    assert.doesNotMatch(JSON.stringify(read),/world|lamp-|cell-|rover-|card-|source|author/);
+    assert.equal(read["card.blank"],false);
+    assert.equal(read["card.ready"],false);
+  }
+  const light=W.get(s,lamp);
+  assert.equal(O.local(s,light).read["self.x"],undefined);
+  assert.equal(O.variables(s,light)["self.x"],light.x);
+  assert.equal(O.variables(s,light)["world.spent"],s.spent);
+  assert.equal(R.fingerprint(s),fp);
+  assert.equal(ss.save().state,fp);
+});
+test("observer | ambiguous card and blocked direction stay distinct from world identity",()=>{
+  const ss=new Session(),s=ss.cursor,a=W.get(s,rover);
+  const read=()=>O.local(s,a).read;
+  assert.equal(read()["sense.east"],true);
+  const first=ss.edit({op:"add",kind:"card",x:15,z:19});
+  assert.equal(read()["sense.east"],false);
+  assert.equal(read()["card.blank"],true);
+  ss.edit({op:"add",kind:"card",x:13,z:19});
+  assert.equal(read()["card.blank"],false);assert.equal(read()["card.ready"],false);
+  assert.equal(read()["sense.west"],false);
+  assert.ok(W.get(s,first));assert.equal(W.adjacentCard(s,a),null);
+});
+test("observer | card links are explicit and distinct from same-tick or prior actions",()=>{
+  const ss=new Session();
+  ss.handle({type:"load",file:require("../examples/transfer.json")});
+  ss.handle({type:"seek",tick:2});
+  const {events}=ss.cursor;
+  const filtered=O.filterEvents(events,{group:"card",id:"card-057",query:"CARD-"});
+  assert.deepEqual(filtered.map(e=>[e.tick,e.kind]),[[2,"load"],[1,"save"]]);
+  const relation=O.related(events,filtered[0]);
+  assert.deepEqual(relation.transfers,[filtered[1]]);
+  assert.equal(relation.preceding.id,"rover-058");
+  assert.ok(relation.sameTick.some(e=>e.kind==="move"));
+  assert.equal(O.related(events.slice(events.indexOf(filtered[0])),filtered[0]).transfers.length,0);
+  assert.equal(O.filterEvents(events,{group:"move",query:"T2"}).length,1);
+  assert.equal(ss.save().state,"afbf11cc");
+});
+test("observer | pinned data compares like IDs without advancing or contaminating branches",()=>{
+  const ss=new Session();ss.step(4);
+  const parent=ss.save();
+  function snap(){const view=ss.view();return O.snapshot(view,W.get(view.state,lamp));}
+  const pin=snap();ss.fork();
+  ss.edit({op:"power",id:cell,energy:1,capacity:100});
+  ss.edit({op:"program",id:lamp,source:W.ALT.lamp});
+  ss.step();
+  const changed=snap(),diff=O.compare(pin,changed);
+  assert.ok(diff.find(row=>row[0]==="源码"));
+  assert.ok(diff.find(row=>row[0]==="局部 i"));
+  assert.deepEqual(diff.find(row=>row[0]==="能量"),["能量","96 / 100","0 / 100"]);
+  assert.equal(pin.branch,1);assert.equal(changed.branch,2);
+  assert.deepEqual(O.compare(pin,O.snapshot(ss.view(),W.get(ss.cursor,rover))),[]);
+  ss.handle({type:"switch",id:1});
+  assert.deepEqual(O.compare(pin,snap()),[]);assert.deepEqual(ss.save(),parent);
+});
+test("observer | conditions are typed read-only evaluations bound to the chosen actor",()=>{
+  const ss=new Session();ss.step(5);
+  const fp=ss.save();
+  assert.equal(O.testCondition(ss.cursor,lamp,"cell.energy === 95"),true);
+  assert.equal(O.testCondition(ss.cursor,rover,"self.energy === 95"),false);
+  assert.throws(()=>O.testCondition(ss.cursor,lamp,"cell.energy"),/布尔/);
+  assert.throws(()=>O.testCondition(ss.cursor,lamp,"self.light = false"),/只接受/);
+  assert.throws(()=>O.testCondition(ss.cursor,"absent","true"),/跟踪对象/);
+  assert.deepEqual(ss.save(),fp);
+});
+test("atlas | inverse mapping picks every column, independent of canopy, height and zoom",()=>{
+  const ss=new Session();ss.step(4);
+  const s=ss.cursor,r=new Renderer({getContext:()=>({})});
+  r.plan=true;r.state=s;r.w=r.h=1200;
+  Object.assign(r,{cx:600,my:600,cy:1,sy:0,cp:0,sp:1});
+  const fp=R.fingerprint(s);
+  for(const unit of [12,21.57,35]){
+    r.unit=unit;
+    for(let z=0;z<W.D;z++)for(let x=0;x<W.W;x++){
+      const [u,v]=r.project(x+.5,16,z+.5);
+      assert.deepEqual(r.pick(u,v),W.at(s,x,z)?.id??{x,z});
+      assert.deepEqual(r.project(x+.5,0,z+.5),[u,v,0]);
+    }
+    assert.equal(r.pick(0,0),null);
+  }
+  assert.equal(R.fingerprint(s),fp);
+});
+test("renderer | relighting reuses geometry and remains identical to an uncached redraw",()=>{
+  const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+    createRadialGradient:()=>({addColorStop(){}})},{get:(o,key)=>o[key]??(()=>{})});
+  const make=()=>{const r=new Renderer({getContext:()=>ctx});r.start();r.resize(420,300);return r;};
+  const ss=new Session(),r=make();ss.step(4);r.draw(ss.cursor,lamp);
+  const before=r.key,day=r.col.slice();
+  ss.step(116);const fp=R.fingerprint(ss.cursor);r.draw(ss.cursor,lamp);
+  const fresh=make();fresh.draw(ss.cursor,lamp);
+  assert.equal(r.key,before);assert.notDeepEqual(r.col,day);
+  assert.deepEqual(r.col,fresh.col);assert.deepEqual(r.ids,fresh.ids);
+  assert.equal(R.fingerprint(ss.cursor),fp);
+});

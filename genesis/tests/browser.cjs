@@ -27,7 +27,7 @@ async function verify(browser,url,local){
     const pt=await page.evaluate(([x,y,z])=>{
       const c=document.querySelector("canvas");
       const r=new Logos.Renderer(document.createElement("canvas"));
-      r.resize(c.width,c.height);
+      r.resize(c.width,c.height);r.start();
       const s=new Logos.Session();s.step(4);r.draw(s.cursor,null);
       const [u,v]=r.project(x,y,z);
       return {x:u*c.clientWidth/c.width,y:v*c.clientHeight/c.height};
