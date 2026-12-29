@@ -17,7 +17,10 @@ async function verify(browser,url,local){
   const paint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const modalClosed=()=>loc("#modal").waitFor({state:"hidden"});
   const shots=process.env.GENESIS_SHOTS;
-  const snap=async name=>{if(shots){await paint();await page.screenshot({path:path.join(shots,mode+"-"+name+".png")});}};
+  const snap=async name=>{
+    await paint();
+    if(shots)await page.screenshot({path:path.join(shots,mode+"-"+name+".png")});
+  };
   const assertClean=async tag=>{
     if(!process.env.GENESIS_AXE)return;
     if(!await page.evaluate(()=>!!window.axe))await page.addScriptTag({path:process.env.GENESIS_AXE});
@@ -141,7 +144,7 @@ async function verify(browser,url,local){
     await preset("transfer");await waitTick(0);
     await paint();assert.match(await content("#overlayLegend"),/唯一邻卡 2/);
     await click("#until");await page.selectOption("#conditionType","load");await page.selectOption("#eventSubject","rover-058");
-    await assertClean("event watch");await click("#confirm");await modalClosed();await waitTick(2);await stopped();
+    await assertClean("event watch");await click("#confirm");await modalClosed();await waitTick(2);await stopped();await paint();
     assert.match(await content("#tags"),/安装/);
     assert.match(await content("#latest"),/card-057/);
     await click("#latest");assert.match(await content("#modalTitle"),/安装/);await click("#close");
