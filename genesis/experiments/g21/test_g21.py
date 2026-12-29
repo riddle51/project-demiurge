@@ -82,7 +82,6 @@ class Cases(unittest.TestCase):
         with self.assertRaises(Denied):w.detach("a",base,"left")
         self.assertEqual(len(w.instances),1)
         self.assertEqual(w.call("a",base,"take","a.0"),"committed")
-        w.supply("b",PAPER)
         w.give("a",base,"b")
         self.assertNotIn(("a","a.x"),w.write)
         w.detach("b",base,"left")
