@@ -38,7 +38,7 @@
   let view,s,selected="lamp-001",hover=null,mode="select",kind="pine",material=1;
   let pane="events",tab="state",running=false,busy=false,follow=false,pendingSeek=null;
   let lastPaint="",toastTimer,transport,applyForm,clock,redraw=false,editTarget=null;
-  let pin=null,condition=null,relatedOnly=false,keyboardCell=null;
+  let pin=null,condition=null,watchHit=null,relatedOnly=false,keyboardCell=null,showLinks=false;
   let miniClosed=true,miniOverride=null;
   let treeOpen=false,inspectorOpen=!compact.matches;
   const current=()=>typeof selected==="string"&&s?W.get(s,selected):null;
@@ -56,8 +56,29 @@
     const [x,y]=r.project(a.x+.5,a.y+W.HEIGHT[a.kind],a.z+.5);
     const left=x*canvas.clientWidth/r.w,top=y*canvas.clientHeight/r.h-17;
     if(left<55||left>canvas.clientWidth-55||top<34||top>canvas.clientHeight){box.hidden=true;return;}
-    html("tags",'<span class="tag '+a.kind+'">'+U.symbol(a.kind)+tag(a)+'</span>');
+    const cue=O.cue(s,a.id);
+    const state=cue?'<b class="'+(O.groups.attention.includes(cue.kind)?"warn":"good")+'">'+
+      esc(cue.kind==="light"?cue.message.replace("信标灯",""):O.eventNames[cue.kind])+'</b>':"";
+    html("tags",'<span class="tag '+a.kind+'">'+U.symbol(a.kind)+tag(a)+state+'</span>');
     box.style.left=Math.round(left)+"px";box.style.top=Math.round(top)+"px";
+  }
+  function overlays(){
+    const legend=[];
+    if(r.plan&&r.heightMap)legend.push('<span class="elevation">表层 Y　低<i></i>高</span>');
+    if(showLinks){
+      const links=O.connections(s),cells=links.filter(link=>link.kind==="cell").length;
+      Atlas.drawLinks(r,links);
+      legend.push('<span class="supplyKey">电池连接 '+cells+'</span><span class="cardKey">唯一邻卡 '+(links.length-cells)+'</span>');
+    }
+    if(tab==="ports"&&current()?.kind==="rover"&&inspectorOpen&&!body.classList.contains("focus")){
+      Atlas.senseOverlay(r,s,current());
+      legend.push("<span>✓ 可达　− 不通</span>");
+    }
+    el("overlayLegend").hidden=!legend.length;
+    html("overlayLegend",legend.join(""));
+  }
+  function linkLayer(visible){
+    showLinks=visible;pressed(el("links"),visible);draw();
   }
   function draw(){
     if(redraw||!s)return;
@@ -70,11 +91,7 @@
       r.resize(Math.max(1,Math.floor(rect.width*scale)),Math.max(1,Math.floor(rect.height*scale)));
       if(follow&&current())r.focus(current());
       r.draw(s,selected,hover);
-      const sensing=tab==="ports"&&current()?.kind==="rover"&&inspectorOpen&&!body.classList.contains("focus");
-      if(sensing)Atlas.senseOverlay(r,s,current());
-      const label=el("overlayLegend");
-      label.hidden=!sensing&&!(r.plan&&r.heightMap);
-      if(!label.hidden)set("overlayLegend",sensing?"全局叠图 · ✓ 可达　− 不通":"地表 Y · 低 → 高");
+      overlays();
       if(!miniClosed&&!body.classList.contains("focus"))Atlas.miniature(r,s,selected,el("mini").querySelector("svg"));
       paintTags();
       el("compass").style.transform="rotate("+Math.atan2(r.sy,r.cy*r.sp)+"rad)";
@@ -154,10 +171,10 @@
   }
   function clearCondition(){
     condition=null;pressed(el("until"),false);
-    el("until").title="按 LOGOS 表达式暂停";
+    el("until").title="按表达式或事件暂停";
   }
   function resetUI(){
-    selected="lamp-001";r.start();r.heightMap=false;changeMap(false);
+    selected="lamp-001";r.start();r.heightMap=false;changeMap(false);linkLayer(false);
     tab="state";pane="events";pin=null;relatedOnly=false;
     el("query").value="";el("expression").value="world.time";
     el("eventSearch").value="";el("eventType").value="all";
@@ -214,7 +231,8 @@
         document.body.append(link);link.click();link.remove();
         setTimeout(()=>URL.revokeObjectURL(url),5000);return true;
       }
-      const past=view&&!view.live;
+      const past=view&&!view.live,previousSerial=s?.serial;
+      watchHit=null;
       if(!view||view.id!==next.id||["new","load","switch"].includes(m.type)){
         r.key=r.atlasKey=r.miniKey=null;lastPaint="";follow=false;clearHover();clearCondition();
         if(m.type==="new"||m.type==="load")resetUI();
@@ -225,7 +243,13 @@
       if(next.notice)toast(next.notice);
       if(condition&&running&&m.type==="step"){
         try{
-          if(O.testCondition(s,condition.id,condition.expression)){
+          if(condition.kind){
+            watchHit=O.matchEvent(s,condition,previousSerial);
+            if(watchHit){
+              pause();
+              toast("T"+s.tick+" · "+(watchHit.id||"world")+" · "+watchHit.message);
+            }
+          }else if(O.testCondition(s,condition.id,condition.expression)){
             toast("T"+s.tick+" 条件满足 · "+condition.expression);pause();
           }
         }catch(err){pause();toast(err.message,true);}
@@ -274,18 +298,29 @@
     const a=current();
     const expr=pane==="inspect"&&!body.classList.contains("collapsed")?el("expression").value:
       a?.kind==="lamp"?"cell.energy === 0":a?.kind==="rover"?"self.blocked":"world.time >= "+Math.min(s.tick+10,view.limit);
-    show("条件暂停",'<label>只读布尔表达式 · '+(a?.id||"world")+
+    const kinds=["attention","save","load","refused","blocked","empty","light","fault","process","move","edit"];
+    const caption=k=>k==="attention"?"异常、耗尽、拒绝或受阻":O.eventNames[k];
+    show("条件暂停",'<label>暂停依据<select id="conditionType"><option value="">LOGOS 表达式</option>'+
+      kinds.map(k=>'<option value="'+k+'">事件 · '+caption(k)+'</option>').join("")+'</select></label>'+
+      '<div id="byValue"><label>只读布尔表达式 · '+(a?.id||"world")+
       '<input id="condition" maxlength="200" required spellcheck="false" autocomplete="off" value="'+esc(expr)+'"></label>'+
-      '<p class="note">从下一拍开始逐拍检查。条件绑定当前对象，改变选中项不影响它。手动暂停、查阅历史或到达分支末端时取消。</p>'+
-      '<p class="note">'+Object.keys(O.variables(s,a)).map(k=>'<code>'+esc(k)+'</code>').join("　")+'</p>',"开始运行",()=>{
-        const expression=el("condition").value;
-        O.testCondition(s,a?.id,expression);
-        condition={expression,id:a?.id};
-        pressed(el("until"),true);el("until").title="取消 · "+expression;
+      '<p class="note">'+Object.keys(O.variables(s,a)).map(k=>'<code>'+esc(k)+'</code>').join("　")+'</p></div>'+
+      '<div id="byEvent" hidden><label>事件范围<select id="eventSubject"><option value="">整个世界</option>'+
+      (a?'<option value="'+a.id+'">仅 '+a.id+'</option>':"")+'</select></label>'+
+      '<p class="note">按事件中的对象或卡 ID 匹配。耗尽记录归属耗能的电池或漫游体。单拍超出可见窗口而未找到匹配时，会暂停提示。</p></div>'+
+      '<p class="note">从下一拍起逐拍检查。更换选中项不改变条件。手动暂停、查阅历史或回放到末端时取消。</p>',"开始运行",()=>{
+        const kind=el("conditionType").value,expression=el("condition").value;
+        if(!kind)O.testCondition(s,a?.id,expression);
+        condition=kind?{kind,id:el("eventSubject").value}:{expression,id:a?.id};
+        pressed(el("until"),true);el("until").title="取消 · "+(kind?caption(kind):expression);
         modal.close();play();
         if(!running){clearCondition();toast("未开始运行，请检查分支状态",true);}
         return true;
       });
+    el("conditionType").onchange=e=>{
+      el("condition").disabled=el("byValue").hidden=!!e.target.value;
+      el("byEvent").hidden=!e.target.value;set("error","");
+    };
     el("condition").select();
   }
   function goToTick(){
@@ -441,7 +476,9 @@
       const active=b.dataset.pane===pane&&!collapsed;
       b.classList.toggle("active",active);pressed(b,active);
     }
-    const latest=s.events.at(-1);
+    const latest=watchHit||s.events.at(-1);
+    el("latest").title=watchHit?"查看暂停事件":"查看最近事件";
+    el("latest").classList.toggle("matched",!!watchHit);
     if(latest)html("latest",'<span>T'+latest.tick+'</span> '+(latest.id||"world")+' · '+esc(latest.message));
     if(collapsed)return;
     el("filters").hidden=pane!=="events";
@@ -554,6 +591,7 @@
     show("Genesis · 操作指南",'<h3>从 T4 到灯光熄灭</h3><p>选择信标灯，在时间轴旁点击“条件暂停”，用 <code>cell.energy === 0</code> 运行。默认世界在 T100 断电。点时间跳至 T40，分叉后修改程序，按 P 固定状态，再切回原分支对照。</p>'+
       '<h3>用程序卡追踪因果</h3><p>点左上角 +，选择程序传递实验。按 → 观察 T1 写卡、T2 安装和 T3 起步。点事件正文查看关联。在 T1 分叉移除程序卡，对照接收者的累计步数。重要分支请先逐个导出。</p>'+
       '<h3>地图与选择</h3><p>立体地图拖动旋转，右键或 Shift 拖动平移。俯视地图直接拖动平移。滚轮或双指缩放。单击选择，双击聚焦。点击小地图定位。Y 层只显示地表高度，8 × 8 粗网格仅供定位。</p>'+
+      '<p>按 L 显示全局连接。实线是灯选定的电池，虚线是该进程唯一相邻的程序卡。连线只代表当前连接，供电余量和实际读写请看状态与记录。</p>'+
       '<h3>键盘</h3><dl class="keys">'+[
         ["空格 · ← →","运行 / 暂停 · 退一拍 / 前进一拍"],["T · P","跳转时刻 · 固定或清除对照"],["/ · F · I","查找实体 · 聚焦 · 检查器"],["M · G · Y","地图切换 · 网格 · 俯视高度"],["H · R · N","全图 · 初始视角 · 小地图"],["W A S D · + −","平移 · 缩放"],["V · Esc","专注视图 · 取消操作或关闭"],["1 2 3 4 5","选择 · 移动 · 放置 · 地形 · 移除"],
         ["地图焦点","方向键逐格定位，Enter 选择或应用工具。按 Esc 退出逐格操作。"],["按钮焦点","空格和 Enter 激活按钮。输入框内不触发全局快捷键。"]
@@ -716,6 +754,7 @@
   on("zoomIn",()=>zoom(1.25));on("zoomOut",()=>zoom(.8));
   on("zoomReset",()=>resetMap(false));
   on("grid",()=>{r.grid=!r.grid;pressed(el("grid"),r.grid);draw();});
+  on("links",()=>linkLayer(!showLinks));
   on("home",()=>resetMap(true));
   on("expand",isolate);
   on("play",play);on("back",()=>seek(s.tick-1));on("step",()=>{pause();void ask({type:"step"});});
@@ -756,7 +795,10 @@
     if(body.classList.contains("collapsed"))paneTo(pane);
     else{body.classList.add("collapsed");paintLog();draw();}
   });
-  on("latest",()=>{paneTo("events");el("eventSearch").value="";el("eventType").value="all";relatedOnly=false;paintLog();});
+  on("latest",()=>{
+    if(watchHit){eventDetail(watchHit.seq);return;}
+    paneTo("events");el("eventSearch").value="";el("eventType").value="all";relatedOnly=false;paintLog();
+  });
   el("eventType").onchange=el("eventSearch").oninput=()=>{el("console").scrollTop=0;paintLog();};
   on("related",()=>{relatedOnly=!relatedOnly;el("console").scrollTop=0;paintLog();});
   on("evaluate",evaluate);
@@ -786,7 +828,7 @@
         if(!await ask({type:"seek",tick:0}))return false;
         const card=s.entities.find(a=>a.kind==="card");
         const reader=s.entities.find(a=>a.kind==="rover"&&a.id!=="rover-003");
-        select(reader.id,false);r.focus(card);r.yaw=0.19;r.pitch=0.83;r.zoom=3.7;draw();
+        select(reader.id,false);r.focus(card);r.yaw=0.19;r.pitch=0.83;r.zoom=3.7;linkLayer(true);
         if(!compact.matches)paneTo("events");
         toast("逐拍观察 T1 写卡、T2 读卡、T3 接收者起步");
         return true;
@@ -893,7 +935,7 @@
       e.preventDefault();leaveFollow();clearHover();const [x,z]=pan[key];r.pan(x*r.unit,z*r.unit);draw();return;
     }
     const keys={" ":"play",arrowleft:"back",arrowright:"step",g:"grid",h:"home",v:"expand","?":"help",i:"showInspector",
-      n:"toggleMap",r:"zoomReset",p:"pin",t:"goto","+":"zoomIn","=":"zoomIn","-":"zoomOut"};
+      n:"toggleMap",l:"links",r:"zoomReset",p:"pin",t:"goto","+":"zoomIn","=":"zoomIn","-":"zoomOut"};
     if(Object.hasOwn(keys,key)){
       e.preventDefault();
       if(!e.repeat||["arrowright","arrowleft","+","-","="].includes(key))el(keys[key]).click();

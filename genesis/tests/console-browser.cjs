@@ -79,6 +79,12 @@ async function verify(browser,url,local){
     assert.equal(await loc("#plan").getAttribute("aria-pressed"),"true");
     await key("y");await snap("heights");
     assert.equal(await loc("#heightMap").getAttribute("aria-pressed"),"true");
+    assert.match(await content("#overlayLegend"),/表层 Y/);
+    await key("l");await paint();
+    assert.match(await content("#overlayLegend"),/电池连接 1/);
+    assert.match(await content("#overlayLegend"),/唯一邻卡 0/);
+    assert.match(await content("#overlayLegend"),/可达/);
+    await key("l");
     // A north-up full map spans exactly 36 columns including two margins per side.
     const box=await loc("#canvas").boundingBox(),unit=Math.min(box.width,box.height)/36;
     await loc("#canvas").click({position:{x:box.width/2+1.5*unit,y:box.height/2+.5*unit}});
@@ -114,9 +120,17 @@ async function verify(browser,url,local){
     assert.deepEqual(await exported(),reference.save(),"editor preview changed the world");
 
     await preset("transfer");await waitTick(0);
-    await click("#step");await waitTick(1);await click("#step");await waitTick(2);
+    await paint();assert.match(await content("#overlayLegend"),/唯一邻卡 2/);
+    await click("#until");await page.selectOption("#conditionType","load");await page.selectOption("#eventSubject","rover-058");
+    await assertClean("event watch");await click("#confirm");await modalClosed();await waitTick(2);await stopped();
+    assert.match(await content("#tags"),/安装/);
+    assert.match(await content("#latest"),/card-057/);
+    await click("#latest");assert.match(await content("#modalTitle"),/安装/);await click("#close");
+    await paint();assert.match(await content("#overlayLegend"),/唯一邻卡 1/);
     await click('[data-pane="events"]');await page.selectOption("#eventType","card");
     assert.equal(await loc("#console .lineitem").count(),2);
+    await page.fill("#eventSearch","T1");assert.equal(await loc("#console .lineitem").count(),1);
+    await page.fill("#eventSearch","");
     await click("#related");assert.equal(await loc("#console .lineitem").count(),1);
     await page.fill("#eventSearch","CARD-057");await click("#console [data-event]");
     assert.match(await content("#modalBody"),/同一程序卡 · card-057/);
@@ -129,10 +143,14 @@ async function verify(browser,url,local){
     assert.deepEqual(await exported(),require("../examples/transfer.json"));
 
     await preset("pulse");await waitTick(39);await jump(80);
+    await click("#links");await paint();
+    assert.match(await content("#overlayLegend"),/电池连接 0/);
     await click('[data-tab="ports"]');
     assert.doesNotMatch(await content("#details"),/self\.x|sense\.north|cell-002/);
     assert.match(await content("#details"),/cell.energy\s*0/);
     await jump(92);await click('[data-tab="process"]');
+    await paint();assert.match(await content("#overlayLegend"),/电池连接 1/);
+    await click("#links");
     assert.match(await content("#details"),/\bi\s*40/);
     await click("#step");await waitTick(93);assert.match(await content("#details"),/\bi\s*41/);
     assert.deepEqual(await exported(),require("../examples/pulse.json"));
@@ -163,6 +181,19 @@ async function verify(browser,url,local){
     await click("#showTree");await click('#objects [data-jump="rover-003"]');
     assert.ok(await loc("#inspector").isVisible());await click('[data-tab="ports"]');
     await assertClean("compact ports");await snap("compact-ports");
+    const map=await loc("#canvas").boundingBox(),sheet=await loc("#inspector").boundingBox();
+    assert.ok(map.height>=220&&map.y+map.height<=sheet.y+.5,"phone inspector covers the map");
+    await click("#panelSize");await paint();
+    assert.ok((await loc("#inspector").boundingBox()).height>sheet.height);
+    await key("Escape");await paint();
+    assert.ok(await loc("#canvas").isVisible()&&await loc("#inspector").isVisible());
+    await page.setViewportSize({width:667,height:375});await paint();
+    assert.ok((await loc("#details").boundingBox()).height>90);
+    assert.ok((await loc("#canvas").boundingBox()).width>=330);
+    await click('[data-pane="events"]');await paint();
+    assert.ok(!await loc("#inspector").isVisible()&&await loc("#filters").isVisible());
+    await click("#showInspector");await paint();
+    assert.ok(await loc("#inspector").isVisible()&&!await loc("#filters").isVisible());
     await key("Escape");assert.ok(!await loc("#inspector").isVisible());
     assert.deepEqual(await exported(),require("../examples/pulse.json"));
     if(!local)assert.ok(messages.some(m=>m.type==="fork")&&messages.some(m=>m.type==="edit"));

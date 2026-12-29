@@ -67,7 +67,7 @@ header{height:60px;gap:19px;padding:0 20px;border-bottom:1px solid var(--rim);ba
 #dayIcon{color:var(--gold)}
 #dayIcon svg{width:19px;height:19px}
 #seed{color:var(--dim);font:12px var(--mono);border-left:1px solid var(--edge);padding-left:14px;letter-spacing:.6px;margin-left:5px}
-#layout{position:relative;display:grid;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr)}
+#layout{position:relative;display:grid;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr);container:workspace / size}
 body.inspect:not(.focus) #layout{grid-template-columns:minmax(0,1fr) var(--side)}
 #scene{position:relative;isolation:isolate;min-width:0;min-height:0;overflow:hidden;background:var(--night);container-type:size}
 #canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -162,12 +162,24 @@ details .thumb .sprite{width:24px;height:24px}
 .brushInfo{justify-content:space-between;padding:5px 0 0;gap:7px;font-size:12px}
 .brushInfo select{color:var(--txt);flex:1}
 #history,#overlayLegend{top:var(--inset);color:var(--gold);padding:8px 14px;pointer-events:none;font-size:12px}
-#overlayLegend{top:calc(var(--inset) + 50px);color:var(--mint)}
+#overlayLegend{top:calc(var(--inset) + 50px);color:var(--mint);display:flex;justify-content:center;gap:4px 15px;flex-wrap:wrap}
+#overlayLegend span{display:flex;align-items:center;gap:6px}
+.supplyKey{color:#ffdb76}
+.cardKey{color:#69ffed}
+.supplyKey:before,.cardKey:before{content:"";width:16px;border-top:2px solid currentColor}
+.cardKey:before{border-top-style:dotted}
+.elevation{color:var(--txt)}
+.elevation i{display:block;width:42px;height:10px;background:linear-gradient(90deg,#2f5e6a,#54ae71,#dae1a1)}
 #hint{position:absolute;pointer-events:none;white-space:nowrap;padding:5px 10px;color:white;font-size:12px;max-width:94%;border-radius:6px}
 #tags{position:absolute;transform:translate(-50%,-100%);pointer-events:none}
 .tag{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;font-weight:600;letter-spacing:.3px;border:1px solid #fff5cb94;color:#fff6df;background:#182423ee;padding:5px 10px;border-radius:7px;box-shadow:0 3px 10px #132c2f47}
 .tag:after{content:"";position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);border:5px solid transparent;border-top:6px solid #fff0ba;border-bottom:0;filter:drop-shadow(0 1px 1px #0006)}
 .tag svg{width:14px;height:14px}
+.tag b{font-size:11px;border-left:1px solid #b4d9c86b;padding-left:6px}
+@media(prefers-reduced-motion:no-preference){
+  .tag b{animation:committed .26s ease-out}
+  @keyframes committed{from{opacity:.3;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+}
 #toast{z-index:12;bottom:132px;color:var(--mint);padding:11px 18px;pointer-events:none;overflow-wrap:anywhere}
 
 /* Inspection stays beside the scene. Only this column scrolls during debugging. */
@@ -300,6 +312,7 @@ nav select{margin-left:6px;font:14px var(--mono);height:35px;min-width:58px;back
 #consoleHead button svg{width:16px}
 #latest{margin:0 auto 0 12px;min-width:0;overflow:hidden;flex:0 1 auto!important;font-size:12px;justify-content:flex-start}
 #latest span{font:12px var(--mono);color:var(--mint)}
+#latest.matched,#latest.matched span{color:var(--gold)}
 #engine{margin-left:auto;color:var(--muted);font:11px var(--mono);letter-spacing:.5px}
 #collapse svg{transform:rotate(0)}
 .collapsed #collapse svg{transform:rotate(180deg)}
@@ -334,7 +347,7 @@ dialog.editor{width:min(94vw,716px)}
 dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between;height:54px;padding-inline:20px 12px;font-size:15px}
 #modalBody{padding:16px 20px 0;max-height:64dvh;overflow-wrap:anywhere;color:#d0dddd;font-size:13px;line-height:1.8}
 #modalBody label{display:block;margin:3px 0 12px}
-#modalBody input,#preset{display:block;width:100%;height:38px;margin-top:6px}
+#modalBody input,#modalBody select{display:block;width:100%;height:38px;margin-top:6px}
 #modalBody h3{font-size:14px;color:var(--mint);margin:12px 0 5px}
 #modalBody h3:first-child{margin-top:0}
 #modalBody button:not(.primary){font-size:12px;margin:5px 4px 8px 0;border-color:var(--edge)}
@@ -357,10 +370,13 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   .map-head>span{font-size:10px}
   #toggleMap{padding:0 2px}
   #atlas:not(.closed)+#coords{bottom:calc(var(--inset) + 172px)}
-  #history{top:calc(var(--inset) + 52px)}
-  #overlayLegend{top:calc(var(--inset) + 94px)}
   .camera button{padding:0 7px}
   .camera button span{display:none}
+}
+@container (width<1000px){
+  #history{top:calc(var(--inset) + 52px)}
+  #history:not([hidden])~#hint{z-index:1}
+  .past #overlayLegend{top:calc(var(--inset) + 94px)}
 }
 @container (width<670px){
   #atlas:not(.closed){bottom:calc(var(--inset) + 62px)}
@@ -552,7 +568,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   #panelSize[aria-expanded=false] svg{transform:rotate(180deg)}
   #identity{padding-right:122px}
   .inspect #history{top:auto;bottom:6px}
-  .inspect #overlayLegend{top:56px}
+  .inspect.past #overlayLegend,.inspect #overlayLegend{top:56px}
 }
 @media(max-height:535px){
   :root{--inset:8px}
@@ -597,6 +613,11 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
 }
 @container (height<300px){
   #compass{display:none}
+}
+@container workspace (height<630px){
+  #tree:not(.open) .item{height:42px}
+  #tree:not(.open) .heading{height:38px}
+  #tree:not(.open) #browse{height:31px}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 @media(forced-colors:active){

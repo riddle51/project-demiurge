@@ -74,7 +74,7 @@ header{height:60px;gap:19px;padding:0 20px;border-bottom:1px solid var(--rim);ba
 #dayIcon{color:var(--gold)}
 #dayIcon svg{width:19px;height:19px}
 #seed{color:var(--dim);font:12px var(--mono);border-left:1px solid var(--edge);padding-left:14px;letter-spacing:.6px;margin-left:5px}
-#layout{position:relative;display:grid;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr)}
+#layout{position:relative;display:grid;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr);container:workspace / size}
 body.inspect:not(.focus) #layout{grid-template-columns:minmax(0,1fr) var(--side)}
 #scene{position:relative;isolation:isolate;min-width:0;min-height:0;overflow:hidden;background:var(--night);container-type:size}
 #canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -169,12 +169,24 @@ details .thumb .sprite{width:24px;height:24px}
 .brushInfo{justify-content:space-between;padding:5px 0 0;gap:7px;font-size:12px}
 .brushInfo select{color:var(--txt);flex:1}
 #history,#overlayLegend{top:var(--inset);color:var(--gold);padding:8px 14px;pointer-events:none;font-size:12px}
-#overlayLegend{top:calc(var(--inset) + 50px);color:var(--mint)}
+#overlayLegend{top:calc(var(--inset) + 50px);color:var(--mint);display:flex;justify-content:center;gap:4px 15px;flex-wrap:wrap}
+#overlayLegend span{display:flex;align-items:center;gap:6px}
+.supplyKey{color:#ffdb76}
+.cardKey{color:#69ffed}
+.supplyKey:before,.cardKey:before{content:"";width:16px;border-top:2px solid currentColor}
+.cardKey:before{border-top-style:dotted}
+.elevation{color:var(--txt)}
+.elevation i{display:block;width:42px;height:10px;background:linear-gradient(90deg,#2f5e6a,#54ae71,#dae1a1)}
 #hint{position:absolute;pointer-events:none;white-space:nowrap;padding:5px 10px;color:white;font-size:12px;max-width:94%;border-radius:6px}
 #tags{position:absolute;transform:translate(-50%,-100%);pointer-events:none}
 .tag{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;font-weight:600;letter-spacing:.3px;border:1px solid #fff5cb94;color:#fff6df;background:#182423ee;padding:5px 10px;border-radius:7px;box-shadow:0 3px 10px #132c2f47}
 .tag:after{content:"";position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);border:5px solid transparent;border-top:6px solid #fff0ba;border-bottom:0;filter:drop-shadow(0 1px 1px #0006)}
 .tag svg{width:14px;height:14px}
+.tag b{font-size:11px;border-left:1px solid #b4d9c86b;padding-left:6px}
+@media(prefers-reduced-motion:no-preference){
+  .tag b{animation:committed .26s ease-out}
+  @keyframes committed{from{opacity:.3;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+}
 #toast{z-index:12;bottom:132px;color:var(--mint);padding:11px 18px;pointer-events:none;overflow-wrap:anywhere}
 
 /* Inspection stays beside the scene. Only this column scrolls during debugging. */
@@ -307,6 +319,7 @@ nav select{margin-left:6px;font:14px var(--mono);height:35px;min-width:58px;back
 #consoleHead button svg{width:16px}
 #latest{margin:0 auto 0 12px;min-width:0;overflow:hidden;flex:0 1 auto!important;font-size:12px;justify-content:flex-start}
 #latest span{font:12px var(--mono);color:var(--mint)}
+#latest.matched,#latest.matched span{color:var(--gold)}
 #engine{margin-left:auto;color:var(--muted);font:11px var(--mono);letter-spacing:.5px}
 #collapse svg{transform:rotate(0)}
 .collapsed #collapse svg{transform:rotate(180deg)}
@@ -341,7 +354,7 @@ dialog.editor{width:min(94vw,716px)}
 dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between;height:54px;padding-inline:20px 12px;font-size:15px}
 #modalBody{padding:16px 20px 0;max-height:64dvh;overflow-wrap:anywhere;color:#d0dddd;font-size:13px;line-height:1.8}
 #modalBody label{display:block;margin:3px 0 12px}
-#modalBody input,#preset{display:block;width:100%;height:38px;margin-top:6px}
+#modalBody input,#modalBody select{display:block;width:100%;height:38px;margin-top:6px}
 #modalBody h3{font-size:14px;color:var(--mint);margin:12px 0 5px}
 #modalBody h3:first-child{margin-top:0}
 #modalBody button:not(.primary){font-size:12px;margin:5px 4px 8px 0;border-color:var(--edge)}
@@ -364,10 +377,13 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   .map-head>span{font-size:10px}
   #toggleMap{padding:0 2px}
   #atlas:not(.closed)+#coords{bottom:calc(var(--inset) + 172px)}
-  #history{top:calc(var(--inset) + 52px)}
-  #overlayLegend{top:calc(var(--inset) + 94px)}
   .camera button{padding:0 7px}
   .camera button span{display:none}
+}
+@container (width<1000px){
+  #history{top:calc(var(--inset) + 52px)}
+  #history:not([hidden])~#hint{z-index:1}
+  .past #overlayLegend{top:calc(var(--inset) + 94px)}
 }
 @container (width<670px){
   #atlas:not(.closed){bottom:calc(var(--inset) + 62px)}
@@ -559,7 +575,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   #panelSize[aria-expanded=false] svg{transform:rotate(180deg)}
   #identity{padding-right:122px}
   .inspect #history{top:auto;bottom:6px}
-  .inspect #overlayLegend{top:56px}
+  .inspect.past #overlayLegend,.inspect #overlayLegend{top:56px}
 }
 @media(max-height:535px){
   :root{--inset:8px}
@@ -604,6 +620,11 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
 }
 @container (height<300px){
   #compass{display:none}
+}
+@container workspace (height<630px){
+  #tree:not(.open) .item{height:42px}
+  #tree:not(.open) .heading{height:38px}
+  #tree:not(.open) #browse{height:31px}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 @media(forced-colors:active){
@@ -650,6 +671,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
         <button id="plan" data-icon="plan" title="俯视地图 [M]" aria-label="俯视地图" aria-pressed="false"><span>俯视</span></button>
         <button id="heightMap" data-icon="height" title="表层高度 [Y]" aria-label="表层高度" aria-pressed="false" hidden></button>
         <button id="grid" data-icon="grid" title="网格 [G]" aria-label="网格" aria-pressed="false"></button>
+        <button id="links" data-icon="link" title="电池与程序卡连接 [L]" aria-label="电池与程序卡连接" aria-pressed="false"></button>
         <button id="home" data-icon="home" title="全图 [H]" aria-label="全图"></button>
         <button id="expand" data-icon="expand" title="专注视图 [V]" aria-label="专注视图" aria-pressed="false"></button>
       </div>
@@ -748,7 +770,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
       <button id="tip" data-icon="last" title="回到最新时刻" aria-label="回到最新时刻"></button>
     </div>
     <div class="replay">
-      <button id="until" data-icon="target" title="按 LOGOS 表达式暂停" aria-label="条件暂停" aria-pressed="false"><span>条件暂停</span></button>
+      <button id="until" data-icon="target" title="按表达式或事件暂停" aria-label="条件暂停" aria-pressed="false"><span>条件暂停</span></button>
       <button id="fork" data-icon="branch" title="将查阅点复制为可编辑分支" aria-label="分叉"><span>分叉</span></button>
       <button id="verify" data-icon="check" title="从种子和干预重算此分支并核对终态" aria-label="校验回放"><span>校验回放</span></button>
     </div>
@@ -1808,7 +1830,23 @@ self.onmessage = ({data})=>{
   function senseOverlay(r,s,a){
     if(a?.kind!=="rover")return;
     const input=G.World.inputs(s,a),c=r.ctx;
-    c.save();c.lineJoin="round";c.lineWidth=2.5;
+    c.save();c.lineJoin="round";c.lineWidth=Math.max(1,Math.min(2.5,r.unit*.1));
+    // The north or far cell may lie behind the selected body. Cut out only
+    // its visible pixels, using the same depth winners as pointer selection.
+    if(!r.plan){
+      const [u,v]=r.project(a.x+.5,a.y,a.z+.5),id=s.entities.indexOf(a)+1;
+      const left=Math.max(0,Math.floor(u-r.unit)),right=Math.min(r.w,Math.ceil(u+r.unit));
+      const bottom=Math.min(r.h,Math.ceil(v+r.unit));
+      c.beginPath();c.rect(0,0,r.w,r.h);
+      for(let y=Math.max(0,Math.floor(v-3*r.unit));y<bottom;y++){
+        let start=-1;
+        for(let x=left;x<=right;x++){
+          if(x<right&&r.ids[y*r.w+x]===id){if(start<0)start=x;}
+          else if(start>=0){c.rect(start,y,x-start,1);start=-1;}
+        }
+      }
+      c.clip("evenodd");
+    }
     for(const [dir,dx,dz] of dirs){
       const x=a.x+dx,z=a.z+dz;
       if(!inside(x,z))continue;
@@ -1819,6 +1857,7 @@ self.onmessage = ({data})=>{
       c.closePath();c.fillStyle=ok?"#113c3b9e":"#572a2396";c.fill();
       c.strokeStyle=ok?"#9fffd4":"#ffb39c";c.stroke();
       const [px,py]=screen(.5,.5),size=Math.min(10,r.unit*.18);
+      if(r.pick(px,py)===a.id||r.unit<10)continue;
       c.beginPath();c.moveTo(px-size,py);
       if(ok){c.lineTo(px-size*.28,py+size*.7);c.lineTo(px+size,py-size*.65);}
       else c.lineTo(px+size,py);
@@ -1826,7 +1865,27 @@ self.onmessage = ({data})=>{
     }
     c.restore();
   }
-  G.Atlas=Object.freeze({draw,miniature,senseOverlay,swatch,dirs});
+  function drawLinks(r,links){
+    const c=r.ctx,scale=Math.min(1.4,Math.max(.55,r.unit/45));
+    c.save();c.lineCap="round";
+    for(const {actor,peer,kind} of links){
+      const point=a=>r.project(a.x+.5,a.y+.25,a.z+.5);
+      const [x,y]=point(actor),[u,v]=point(peer);
+      const color=kind==="cell"?"#ffdb76":"#69ffed";
+      const start=r.plan ? .28 : .1,end=1-start;
+      const a=x+(u-x)*start,b=y+(v-y)*start,d=x+(u-x)*end,e=y+(v-y)*end;
+      c.beginPath();c.moveTo(a,b);c.lineTo(d,e);
+      c.lineWidth=6*scale;c.strokeStyle="#0a222ce0";c.stroke();
+      if(kind==="card")c.setLineDash([2*scale,6*scale]);
+      c.lineWidth=3*scale;c.strokeStyle=color;c.stroke();c.setLineDash([]);
+      c.lineWidth=1.8*scale;c.strokeStyle="#0a222c";c.fillStyle=color;
+      for(const [px,py] of [[a,b],[d,e]]){
+        c.beginPath();c.arc(px,py,3.7*scale,0,Math.PI*2);c.fill();c.stroke();
+      }
+    }
+    c.restore();
+  }
+  G.Atlas=Object.freeze({draw,miniature,senseOverlay,drawLinks,swatch,dirs});
 })(globalThis.Logos);
 
 // Orthographic voxel renderer. The same per-pixel depth winners drive object and terrain picking.
@@ -2252,6 +2311,19 @@ self.onmessage = ({data})=>{
     // No nearby objects, source, IDs, or observer metadata in this projection.
     return {read:W.inputs(s,a),write:VM.fields(a.kind).write};
   }
+  // A selected supply can be empty. A unique adjacent card can be blank.
+  // Both links describe topology, independently of actions in the event log.
+  function connections(s){
+    const links=[];
+    for(const actor of s.entities){
+      if(!actor.proc)continue;
+      const cell=actor.kind==="lamp"?W.power(s,actor):null;
+      const card=W.adjacentCard(s,actor);
+      if(cell)links.push({actor,peer:cell,kind:"cell"});
+      if(card)links.push({actor,peer:card,kind:"card"});
+    }
+    return links;
+  }
   function variables(s,a){
     return {"world.time":s.tick,"world.seed":s.seed,"world.spent":s.spent,
       ...(a?{"self.x":a.x,"self.y":a.y,"self.z":a.z}:{}),
@@ -2265,13 +2337,27 @@ self.onmessage = ({data})=>{
     if(typeof answer!=="boolean")throw Error("条件需要返回布尔值，例如 world.time >= 100");
     return answer;
   }
+  function matchEvent(s,{kind,id},previousSerial){
+    const hit=s.events.find(e=>e.seq>previousSerial&&e.tick===s.tick&&
+      (e.kind===kind||kind==="attention"&&groups.attention.includes(e.kind))&&
+      (!id||e.id===id||e.card===id));
+    if(hit)return hit;
+    if(s.events[0]?.seq>previousSerial+1)throw Error("本拍超出最近事件窗口，已暂停，无法排除遗漏");
+    if(id&&!W.get(s,id))throw Error("跟踪对象已移除，已取消条件暂停");
+    return null;
+  }
+  function cue(s,id){
+    return s.events.findLast(e=>e.tick===s.tick&&(e.id===id||e.card===id)&&
+      !["origin","move","edit"].includes(e.kind));
+  }
   function filterEvents(events,{group="all",id=null,query=""}={}){
-    const q=query.trim().toLowerCase();
+    const q=query.trim().toLowerCase(),byTick=/^t[0-9]+$/.test(q);
     return events.filter(e=>{
       if(id&&e.id!==id&&e.card!==id)return false;
       if(group!=="all"&&!groups[group].includes(e.kind)&&
          !(group==="power"&&e.op==="power")&&!(group==="move"&&e.op==="move"))return false;
-      return !q||["T"+e.tick,e.kind,eventNames[e.kind],e.id,e.card,e.message].join(" ").toLowerCase().includes(q);
+      if(byTick)return e.tick===Number(q.slice(1));
+      return !q||[e.kind,eventNames[e.kind],e.id,e.card,e.message].join(" ").toLowerCase().includes(q);
     }).reverse();
   }
   // Only explicit links in events count. Never attribute an effect merely to a prior
@@ -2308,7 +2394,7 @@ self.onmessage = ({data})=>{
     if(pin.source!==next.source)rows.push(["源码",pin.source?"已固定":"空",next.source?"不同":"空"]);
     return rows;
   }
-  G.Observation=Object.freeze({local,variables,testCondition,filterEvents,related,snapshot,compare,
+  G.Observation=Object.freeze({local,connections,variables,testCondition,matchEvent,cue,filterEvents,related,snapshot,compare,
     eventNames,edits,stages,mats,groups});
 })(globalThis.Logos);
 
@@ -2550,7 +2636,7 @@ self.onmessage = ({data})=>{
   let view,s,selected="lamp-001",hover=null,mode="select",kind="pine",material=1;
   let pane="events",tab="state",running=false,busy=false,follow=false,pendingSeek=null;
   let lastPaint="",toastTimer,transport,applyForm,clock,redraw=false,editTarget=null;
-  let pin=null,condition=null,relatedOnly=false,keyboardCell=null;
+  let pin=null,condition=null,watchHit=null,relatedOnly=false,keyboardCell=null,showLinks=false;
   let miniClosed=true,miniOverride=null;
   let treeOpen=false,inspectorOpen=!compact.matches;
   const current=()=>typeof selected==="string"&&s?W.get(s,selected):null;
@@ -2568,8 +2654,29 @@ self.onmessage = ({data})=>{
     const [x,y]=r.project(a.x+.5,a.y+W.HEIGHT[a.kind],a.z+.5);
     const left=x*canvas.clientWidth/r.w,top=y*canvas.clientHeight/r.h-17;
     if(left<55||left>canvas.clientWidth-55||top<34||top>canvas.clientHeight){box.hidden=true;return;}
-    html("tags",'<span class="tag '+a.kind+'">'+U.symbol(a.kind)+tag(a)+'</span>');
+    const cue=O.cue(s,a.id);
+    const state=cue?'<b class="'+(O.groups.attention.includes(cue.kind)?"warn":"good")+'">'+
+      esc(cue.kind==="light"?cue.message.replace("信标灯",""):O.eventNames[cue.kind])+'</b>':"";
+    html("tags",'<span class="tag '+a.kind+'">'+U.symbol(a.kind)+tag(a)+state+'</span>');
     box.style.left=Math.round(left)+"px";box.style.top=Math.round(top)+"px";
+  }
+  function overlays(){
+    const legend=[];
+    if(r.plan&&r.heightMap)legend.push('<span class="elevation">表层 Y　低<i></i>高</span>');
+    if(showLinks){
+      const links=O.connections(s),cells=links.filter(link=>link.kind==="cell").length;
+      Atlas.drawLinks(r,links);
+      legend.push('<span class="supplyKey">电池连接 '+cells+'</span><span class="cardKey">唯一邻卡 '+(links.length-cells)+'</span>');
+    }
+    if(tab==="ports"&&current()?.kind==="rover"&&inspectorOpen&&!body.classList.contains("focus")){
+      Atlas.senseOverlay(r,s,current());
+      legend.push("<span>✓ 可达　− 不通</span>");
+    }
+    el("overlayLegend").hidden=!legend.length;
+    html("overlayLegend",legend.join(""));
+  }
+  function linkLayer(visible){
+    showLinks=visible;pressed(el("links"),visible);draw();
   }
   function draw(){
     if(redraw||!s)return;
@@ -2582,11 +2689,7 @@ self.onmessage = ({data})=>{
       r.resize(Math.max(1,Math.floor(rect.width*scale)),Math.max(1,Math.floor(rect.height*scale)));
       if(follow&&current())r.focus(current());
       r.draw(s,selected,hover);
-      const sensing=tab==="ports"&&current()?.kind==="rover"&&inspectorOpen&&!body.classList.contains("focus");
-      if(sensing)Atlas.senseOverlay(r,s,current());
-      const label=el("overlayLegend");
-      label.hidden=!sensing&&!(r.plan&&r.heightMap);
-      if(!label.hidden)set("overlayLegend",sensing?"全局叠图 · ✓ 可达　− 不通":"地表 Y · 低 → 高");
+      overlays();
       if(!miniClosed&&!body.classList.contains("focus"))Atlas.miniature(r,s,selected,el("mini").querySelector("svg"));
       paintTags();
       el("compass").style.transform="rotate("+Math.atan2(r.sy,r.cy*r.sp)+"rad)";
@@ -2666,10 +2769,10 @@ self.onmessage = ({data})=>{
   }
   function clearCondition(){
     condition=null;pressed(el("until"),false);
-    el("until").title="按 LOGOS 表达式暂停";
+    el("until").title="按表达式或事件暂停";
   }
   function resetUI(){
-    selected="lamp-001";r.start();r.heightMap=false;changeMap(false);
+    selected="lamp-001";r.start();r.heightMap=false;changeMap(false);linkLayer(false);
     tab="state";pane="events";pin=null;relatedOnly=false;
     el("query").value="";el("expression").value="world.time";
     el("eventSearch").value="";el("eventType").value="all";
@@ -2726,7 +2829,8 @@ self.onmessage = ({data})=>{
         document.body.append(link);link.click();link.remove();
         setTimeout(()=>URL.revokeObjectURL(url),5000);return true;
       }
-      const past=view&&!view.live;
+      const past=view&&!view.live,previousSerial=s?.serial;
+      watchHit=null;
       if(!view||view.id!==next.id||["new","load","switch"].includes(m.type)){
         r.key=r.atlasKey=r.miniKey=null;lastPaint="";follow=false;clearHover();clearCondition();
         if(m.type==="new"||m.type==="load")resetUI();
@@ -2737,7 +2841,13 @@ self.onmessage = ({data})=>{
       if(next.notice)toast(next.notice);
       if(condition&&running&&m.type==="step"){
         try{
-          if(O.testCondition(s,condition.id,condition.expression)){
+          if(condition.kind){
+            watchHit=O.matchEvent(s,condition,previousSerial);
+            if(watchHit){
+              pause();
+              toast("T"+s.tick+" · "+(watchHit.id||"world")+" · "+watchHit.message);
+            }
+          }else if(O.testCondition(s,condition.id,condition.expression)){
             toast("T"+s.tick+" 条件满足 · "+condition.expression);pause();
           }
         }catch(err){pause();toast(err.message,true);}
@@ -2786,18 +2896,29 @@ self.onmessage = ({data})=>{
     const a=current();
     const expr=pane==="inspect"&&!body.classList.contains("collapsed")?el("expression").value:
       a?.kind==="lamp"?"cell.energy === 0":a?.kind==="rover"?"self.blocked":"world.time >= "+Math.min(s.tick+10,view.limit);
-    show("条件暂停",'<label>只读布尔表达式 · '+(a?.id||"world")+
+    const kinds=["attention","save","load","refused","blocked","empty","light","fault","process","move","edit"];
+    const caption=k=>k==="attention"?"异常、耗尽、拒绝或受阻":O.eventNames[k];
+    show("条件暂停",'<label>暂停依据<select id="conditionType"><option value="">LOGOS 表达式</option>'+
+      kinds.map(k=>'<option value="'+k+'">事件 · '+caption(k)+'</option>').join("")+'</select></label>'+
+      '<div id="byValue"><label>只读布尔表达式 · '+(a?.id||"world")+
       '<input id="condition" maxlength="200" required spellcheck="false" autocomplete="off" value="'+esc(expr)+'"></label>'+
-      '<p class="note">从下一拍开始逐拍检查。条件绑定当前对象，改变选中项不影响它。手动暂停、查阅历史或到达分支末端时取消。</p>'+
-      '<p class="note">'+Object.keys(O.variables(s,a)).map(k=>'<code>'+esc(k)+'</code>').join("　")+'</p>',"开始运行",()=>{
-        const expression=el("condition").value;
-        O.testCondition(s,a?.id,expression);
-        condition={expression,id:a?.id};
-        pressed(el("until"),true);el("until").title="取消 · "+expression;
+      '<p class="note">'+Object.keys(O.variables(s,a)).map(k=>'<code>'+esc(k)+'</code>').join("　")+'</p></div>'+
+      '<div id="byEvent" hidden><label>事件范围<select id="eventSubject"><option value="">整个世界</option>'+
+      (a?'<option value="'+a.id+'">仅 '+a.id+'</option>':"")+'</select></label>'+
+      '<p class="note">按事件中的对象或卡 ID 匹配。耗尽记录归属耗能的电池或漫游体。单拍超出可见窗口而未找到匹配时，会暂停提示。</p></div>'+
+      '<p class="note">从下一拍起逐拍检查。更换选中项不改变条件。手动暂停、查阅历史或回放到末端时取消。</p>',"开始运行",()=>{
+        const kind=el("conditionType").value,expression=el("condition").value;
+        if(!kind)O.testCondition(s,a?.id,expression);
+        condition=kind?{kind,id:el("eventSubject").value}:{expression,id:a?.id};
+        pressed(el("until"),true);el("until").title="取消 · "+(kind?caption(kind):expression);
         modal.close();play();
         if(!running){clearCondition();toast("未开始运行，请检查分支状态",true);}
         return true;
       });
+    el("conditionType").onchange=e=>{
+      el("condition").disabled=el("byValue").hidden=!!e.target.value;
+      el("byEvent").hidden=!e.target.value;set("error","");
+    };
     el("condition").select();
   }
   function goToTick(){
@@ -2953,7 +3074,9 @@ self.onmessage = ({data})=>{
       const active=b.dataset.pane===pane&&!collapsed;
       b.classList.toggle("active",active);pressed(b,active);
     }
-    const latest=s.events.at(-1);
+    const latest=watchHit||s.events.at(-1);
+    el("latest").title=watchHit?"查看暂停事件":"查看最近事件";
+    el("latest").classList.toggle("matched",!!watchHit);
     if(latest)html("latest",'<span>T'+latest.tick+'</span> '+(latest.id||"world")+' · '+esc(latest.message));
     if(collapsed)return;
     el("filters").hidden=pane!=="events";
@@ -3066,6 +3189,7 @@ self.onmessage = ({data})=>{
     show("Genesis · 操作指南",'<h3>从 T4 到灯光熄灭</h3><p>选择信标灯，在时间轴旁点击“条件暂停”，用 <code>cell.energy === 0</code> 运行。默认世界在 T100 断电。点时间跳至 T40，分叉后修改程序，按 P 固定状态，再切回原分支对照。</p>'+
       '<h3>用程序卡追踪因果</h3><p>点左上角 +，选择程序传递实验。按 → 观察 T1 写卡、T2 安装和 T3 起步。点事件正文查看关联。在 T1 分叉移除程序卡，对照接收者的累计步数。重要分支请先逐个导出。</p>'+
       '<h3>地图与选择</h3><p>立体地图拖动旋转，右键或 Shift 拖动平移。俯视地图直接拖动平移。滚轮或双指缩放。单击选择，双击聚焦。点击小地图定位。Y 层只显示地表高度，8 × 8 粗网格仅供定位。</p>'+
+      '<p>按 L 显示全局连接。实线是灯选定的电池，虚线是该进程唯一相邻的程序卡。连线只代表当前连接，供电余量和实际读写请看状态与记录。</p>'+
       '<h3>键盘</h3><dl class="keys">'+[
         ["空格 · ← →","运行 / 暂停 · 退一拍 / 前进一拍"],["T · P","跳转时刻 · 固定或清除对照"],["/ · F · I","查找实体 · 聚焦 · 检查器"],["M · G · Y","地图切换 · 网格 · 俯视高度"],["H · R · N","全图 · 初始视角 · 小地图"],["W A S D · + −","平移 · 缩放"],["V · Esc","专注视图 · 取消操作或关闭"],["1 2 3 4 5","选择 · 移动 · 放置 · 地形 · 移除"],
         ["地图焦点","方向键逐格定位，Enter 选择或应用工具。按 Esc 退出逐格操作。"],["按钮焦点","空格和 Enter 激活按钮。输入框内不触发全局快捷键。"]
@@ -3228,6 +3352,7 @@ self.onmessage = ({data})=>{
   on("zoomIn",()=>zoom(1.25));on("zoomOut",()=>zoom(.8));
   on("zoomReset",()=>resetMap(false));
   on("grid",()=>{r.grid=!r.grid;pressed(el("grid"),r.grid);draw();});
+  on("links",()=>linkLayer(!showLinks));
   on("home",()=>resetMap(true));
   on("expand",isolate);
   on("play",play);on("back",()=>seek(s.tick-1));on("step",()=>{pause();void ask({type:"step"});});
@@ -3268,7 +3393,10 @@ self.onmessage = ({data})=>{
     if(body.classList.contains("collapsed"))paneTo(pane);
     else{body.classList.add("collapsed");paintLog();draw();}
   });
-  on("latest",()=>{paneTo("events");el("eventSearch").value="";el("eventType").value="all";relatedOnly=false;paintLog();});
+  on("latest",()=>{
+    if(watchHit){eventDetail(watchHit.seq);return;}
+    paneTo("events");el("eventSearch").value="";el("eventType").value="all";relatedOnly=false;paintLog();
+  });
   el("eventType").onchange=el("eventSearch").oninput=()=>{el("console").scrollTop=0;paintLog();};
   on("related",()=>{relatedOnly=!relatedOnly;el("console").scrollTop=0;paintLog();});
   on("evaluate",evaluate);
@@ -3298,7 +3426,7 @@ self.onmessage = ({data})=>{
         if(!await ask({type:"seek",tick:0}))return false;
         const card=s.entities.find(a=>a.kind==="card");
         const reader=s.entities.find(a=>a.kind==="rover"&&a.id!=="rover-003");
-        select(reader.id,false);r.focus(card);r.yaw=0.19;r.pitch=0.83;r.zoom=3.7;draw();
+        select(reader.id,false);r.focus(card);r.yaw=0.19;r.pitch=0.83;r.zoom=3.7;linkLayer(true);
         if(!compact.matches)paneTo("events");
         toast("逐拍观察 T1 写卡、T2 读卡、T3 接收者起步");
         return true;
@@ -3405,7 +3533,7 @@ self.onmessage = ({data})=>{
       e.preventDefault();leaveFollow();clearHover();const [x,z]=pan[key];r.pan(x*r.unit,z*r.unit);draw();return;
     }
     const keys={" ":"play",arrowleft:"back",arrowright:"step",g:"grid",h:"home",v:"expand","?":"help",i:"showInspector",
-      n:"toggleMap",r:"zoomReset",p:"pin",t:"goto","+":"zoomIn","=":"zoomIn","-":"zoomOut"};
+      n:"toggleMap",l:"links",r:"zoomReset",p:"pin",t:"goto","+":"zoomIn","=":"zoomIn","-":"zoomOut"};
     if(Object.hasOwn(keys,key)){
       e.preventDefault();
       if(!e.repeat||["arrowright","arrowleft","+","-","="].includes(key))el(keys[key]).click();

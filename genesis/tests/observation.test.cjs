@@ -36,6 +36,26 @@ test("observer | ambiguous card and blocked direction stay distinct from world i
   assert.equal(read()["card.blank"],false);assert.equal(read()["card.ready"],false);
   assert.equal(read()["sense.west"],false);
   assert.ok(W.get(s,first));assert.equal(W.adjacentCard(s,a),null);
+  assert.ok(!O.connections(s).some(link=>link.actor===a));
+});
+test("observer | supply and unique-slot overlays show connections, not energy or activity",()=>{
+  const ss=new Session(),s=ss.cursor;
+  const links=()=>O.connections(s).map(({actor,peer,kind})=>[actor.id,kind,peer.id]);
+  const newer=ss.edit({op:"add",kind:"cell",x:16,z:16});
+  ss.edit({op:"power",id:cell,energy:0,capacity:100});
+  assert.deepEqual(links(),[[lamp,"cell",cell]]);
+  ss.edit({op:"remove",id:cell});
+  assert.deepEqual(links(),[[lamp,"cell",newer]]);
+  ss.edit({op:"move",id:newer,x:16,z:17});
+  assert.deepEqual(links(),[]);
+  const card=ss.edit({op:"add",kind:"card",x:15,z:19});
+  const second=ss.edit({op:"add",kind:"rover",x:16,z:19});
+  const fp=R.fingerprint(s);
+  assert.deepEqual(links(),[[rover,"card",card],[second,"card",card]]);
+  assert.equal(W.get(s,card).program,null);
+  assert.equal(R.fingerprint(s),fp);
+  ss.edit({op:"add",kind:"card",x:13,z:19});
+  assert.deepEqual(links(),[[second,"card",card]]);
 });
 test("observer | card links are explicit and distinct from same-tick or prior actions",()=>{
   const ss=new Session();
@@ -78,6 +98,37 @@ test("observer | conditions are typed read-only evaluations bound to the chosen 
   assert.throws(()=>O.testCondition(ss.cursor,lamp,"self.light = false"),/只接受/);
   assert.throws(()=>O.testCondition(ss.cursor,"absent","true"),/跟踪对象/);
   assert.deepEqual(ss.save(),fp);
+});
+test("observer | event stops match only new records, including the card's explicit identity",()=>{
+  const ss=new Session();
+  ss.handle({type:"load",file:require("../examples/transfer.json")});
+  ss.handle({type:"seek",tick:0});
+  const begin=ss.cursor.serial;
+  ss.step();
+  const write=O.matchEvent(ss.cursor,{kind:"save",id:"card-057"},begin);
+  assert.equal(write.id,rover);
+  assert.equal(O.cue(ss.cursor,rover),write);
+  assert.equal(O.matchEvent(ss.cursor,{kind:"save",id:"rover-058"},begin),null);
+  assert.equal(O.matchEvent(ss.cursor,{kind:"save"},ss.cursor.serial),null);
+  const before=ss.cursor.serial;
+  ss.step();
+  assert.equal(O.matchEvent(ss.cursor,{kind:"load",id:"rover-058"},before).card,"card-057");
+  assert.equal(O.cue(ss.cursor,rover),undefined);
+  assert.equal(O.matchEvent(ss.cursor,{kind:"save"},before),null);
+  const fast=new Session();
+  fast.step(85);
+  assert.deepEqual(O.filterEvents(fast.cursor.events,{query:"T0002"}).map(e=>e.tick),[2]);
+});
+test("observer | overfull event windows stop the watch instead of silently skipping a match",()=>{
+  const ss=new Session(),s=ss.cursor;
+  for(let z=0;z<W.D&&s.entities.length<155;z++)for(let x=0;x<W.W&&s.entities.length<155;x++){
+    if(!W.at(s,x,z)&&W.surface(s,x,z)!==5)ss.edit({op:"add",kind:"rover",x,z});
+  }
+  const before=s.serial;
+  ss.step();
+  assert.ok(s.serial-before>90);
+  assert.throws(()=>O.matchEvent(s,{kind:"load"},before),/超出最近事件窗口/);
+  assert.ok(O.matchEvent(s,{kind:"attention"},before));
 });
 test("atlas | inverse mapping picks every column, independent of canopy, height and zoom",()=>{
   const ss=new Session();ss.step(4);

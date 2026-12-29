@@ -20,6 +20,19 @@
     // No nearby objects, source, IDs, or observer metadata in this projection.
     return {read:W.inputs(s,a),write:VM.fields(a.kind).write};
   }
+  // A selected supply can be empty. A unique adjacent card can be blank.
+  // Both links describe topology, independently of actions in the event log.
+  function connections(s){
+    const links=[];
+    for(const actor of s.entities){
+      if(!actor.proc)continue;
+      const cell=actor.kind==="lamp"?W.power(s,actor):null;
+      const card=W.adjacentCard(s,actor);
+      if(cell)links.push({actor,peer:cell,kind:"cell"});
+      if(card)links.push({actor,peer:card,kind:"card"});
+    }
+    return links;
+  }
   function variables(s,a){
     return {"world.time":s.tick,"world.seed":s.seed,"world.spent":s.spent,
       ...(a?{"self.x":a.x,"self.y":a.y,"self.z":a.z}:{}),
@@ -33,13 +46,27 @@
     if(typeof answer!=="boolean")throw Error("条件需要返回布尔值，例如 world.time >= 100");
     return answer;
   }
+  function matchEvent(s,{kind,id},previousSerial){
+    const hit=s.events.find(e=>e.seq>previousSerial&&e.tick===s.tick&&
+      (e.kind===kind||kind==="attention"&&groups.attention.includes(e.kind))&&
+      (!id||e.id===id||e.card===id));
+    if(hit)return hit;
+    if(s.events[0]?.seq>previousSerial+1)throw Error("本拍超出最近事件窗口，已暂停，无法排除遗漏");
+    if(id&&!W.get(s,id))throw Error("跟踪对象已移除，已取消条件暂停");
+    return null;
+  }
+  function cue(s,id){
+    return s.events.findLast(e=>e.tick===s.tick&&(e.id===id||e.card===id)&&
+      !["origin","move","edit"].includes(e.kind));
+  }
   function filterEvents(events,{group="all",id=null,query=""}={}){
-    const q=query.trim().toLowerCase();
+    const q=query.trim().toLowerCase(),byTick=/^t[0-9]+$/.test(q);
     return events.filter(e=>{
       if(id&&e.id!==id&&e.card!==id)return false;
       if(group!=="all"&&!groups[group].includes(e.kind)&&
          !(group==="power"&&e.op==="power")&&!(group==="move"&&e.op==="move"))return false;
-      return !q||["T"+e.tick,e.kind,eventNames[e.kind],e.id,e.card,e.message].join(" ").toLowerCase().includes(q);
+      if(byTick)return e.tick===Number(q.slice(1));
+      return !q||[e.kind,eventNames[e.kind],e.id,e.card,e.message].join(" ").toLowerCase().includes(q);
     }).reverse();
   }
   // Only explicit links in events count. Never attribute an effect merely to a prior
@@ -76,6 +103,6 @@
     if(pin.source!==next.source)rows.push(["源码",pin.source?"已固定":"空",next.source?"不同":"空"]);
     return rows;
   }
-  G.Observation=Object.freeze({local,variables,testCondition,filterEvents,related,snapshot,compare,
+  G.Observation=Object.freeze({local,connections,variables,testCondition,matchEvent,cue,filterEvents,related,snapshot,compare,
     eventNames,edits,stages,mats,groups});
 })(globalThis.Logos);

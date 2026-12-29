@@ -117,7 +117,23 @@
   function senseOverlay(r,s,a){
     if(a?.kind!=="rover")return;
     const input=G.World.inputs(s,a),c=r.ctx;
-    c.save();c.lineJoin="round";c.lineWidth=2.5;
+    c.save();c.lineJoin="round";c.lineWidth=Math.max(1,Math.min(2.5,r.unit*.1));
+    // The north or far cell may lie behind the selected body. Cut out only
+    // its visible pixels, using the same depth winners as pointer selection.
+    if(!r.plan){
+      const [u,v]=r.project(a.x+.5,a.y,a.z+.5),id=s.entities.indexOf(a)+1;
+      const left=Math.max(0,Math.floor(u-r.unit)),right=Math.min(r.w,Math.ceil(u+r.unit));
+      const bottom=Math.min(r.h,Math.ceil(v+r.unit));
+      c.beginPath();c.rect(0,0,r.w,r.h);
+      for(let y=Math.max(0,Math.floor(v-3*r.unit));y<bottom;y++){
+        let start=-1;
+        for(let x=left;x<=right;x++){
+          if(x<right&&r.ids[y*r.w+x]===id){if(start<0)start=x;}
+          else if(start>=0){c.rect(start,y,x-start,1);start=-1;}
+        }
+      }
+      c.clip("evenodd");
+    }
     for(const [dir,dx,dz] of dirs){
       const x=a.x+dx,z=a.z+dz;
       if(!inside(x,z))continue;
@@ -128,6 +144,7 @@
       c.closePath();c.fillStyle=ok?"#113c3b9e":"#572a2396";c.fill();
       c.strokeStyle=ok?"#9fffd4":"#ffb39c";c.stroke();
       const [px,py]=screen(.5,.5),size=Math.min(10,r.unit*.18);
+      if(r.pick(px,py)===a.id||r.unit<10)continue;
       c.beginPath();c.moveTo(px-size,py);
       if(ok){c.lineTo(px-size*.28,py+size*.7);c.lineTo(px+size,py-size*.65);}
       else c.lineTo(px+size,py);
@@ -135,5 +152,25 @@
     }
     c.restore();
   }
-  G.Atlas=Object.freeze({draw,miniature,senseOverlay,swatch,dirs});
+  function drawLinks(r,links){
+    const c=r.ctx,scale=Math.min(1.4,Math.max(.55,r.unit/45));
+    c.save();c.lineCap="round";
+    for(const {actor,peer,kind} of links){
+      const point=a=>r.project(a.x+.5,a.y+.25,a.z+.5);
+      const [x,y]=point(actor),[u,v]=point(peer);
+      const color=kind==="cell"?"#ffdb76":"#69ffed";
+      const start=r.plan ? .28 : .1,end=1-start;
+      const a=x+(u-x)*start,b=y+(v-y)*start,d=x+(u-x)*end,e=y+(v-y)*end;
+      c.beginPath();c.moveTo(a,b);c.lineTo(d,e);
+      c.lineWidth=6*scale;c.strokeStyle="#0a222ce0";c.stroke();
+      if(kind==="card")c.setLineDash([2*scale,6*scale]);
+      c.lineWidth=3*scale;c.strokeStyle=color;c.stroke();c.setLineDash([]);
+      c.lineWidth=1.8*scale;c.strokeStyle="#0a222c";c.fillStyle=color;
+      for(const [px,py] of [[a,b],[d,e]]){
+        c.beginPath();c.arc(px,py,3.7*scale,0,Math.PI*2);c.fill();c.stroke();
+      }
+    }
+    c.restore();
+  }
+  G.Atlas=Object.freeze({draw,miniature,senseOverlay,drawLinks,swatch,dirs});
 })(globalThis.Logos);
