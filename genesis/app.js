@@ -10,7 +10,8 @@
   const {esc,icon,tag,sprite,section,row,jump}=U;
   all("[data-icon]").forEach(b=>b.insertAdjacentHTML("afterbegin",icon(b.dataset.icon)));
   const canvas=el("canvas"),r=new Renderer(canvas),modal=el("modal"),body=document.body;
-  const compact=matchMedia("(max-width: 850px)");
+  const compact=matchMedia("(max-width: 850px), (max-height: 535px)");
+  const stacked=matchMedia("(max-width: 619px) and (min-height: 536px)");
   const on=(id,fn)=>el(id).onclick=fn;
   const set=(id,value)=>{if(el(id).textContent!==String(value))el(id).textContent=value;};
   const attr=(button,key,value)=>{if(button.getAttribute(key)!==String(value))button.setAttribute(key,value);};
@@ -38,8 +39,7 @@
   let pane="events",tab="state",running=false,busy=false,follow=false,pendingSeek=null;
   let lastPaint="",toastTimer,transport,applyForm,clock,redraw=false,editTarget=null;
   let pin=null,condition=null,relatedOnly=false,keyboardCell=null;
-  const smallMap=matchMedia("(max-width: 779px), (max-height: 619px)");
-  let miniClosed=smallMap.matches;
+  let miniClosed=true,miniOverride=null;
   let treeOpen=false,inspectorOpen=!compact.matches;
   const current=()=>typeof selected==="string"&&s?W.get(s,selected):null;
   const target=()=>current()||(selected&&typeof selected==="object"?{...selected,y:W.top(s,selected.x,selected.z)}:null);
@@ -96,20 +96,36 @@
     el("heightMap").hidden=!plan;pressed(el("heightMap"),r.heightMap);
     body.classList.toggle("plan",plan);draw();
   }
+  function syncMini(){
+    miniClosed=miniOverride??(canvas.clientWidth<670||canvas.clientHeight<465);
+    el("atlas").classList.toggle("closed",miniClosed);
+    attr(el("toggleMap"),"aria-expanded",!miniClosed);
+  }
+  function expandSheet(expanded){
+    body.classList.toggle("reading",expanded);
+    const button=el("panelSize");
+    button.title=expanded?"返回地图与详情":"展开检查器";
+    attr(button,"aria-label",button.title);attr(button,"aria-expanded",expanded);
+  }
   function syncPanels(){
     el("tree").classList.toggle("open",treeOpen);
     body.classList.toggle("inspect",inspectorOpen);
     const isolated=body.classList.contains("focus");
+    if(!inspectorOpen||!stacked.matches||isolated)expandSheet(false);
+    if(compact.matches&&(treeOpen||inspectorOpen)&&!body.classList.contains("collapsed")){
+      body.classList.add("collapsed");paintLog();
+    }
     for(const id of ["showTree","findObject","browse"])attr(el(id),"aria-expanded",treeOpen&&!isolated);
     attr(el("showInspector"),"aria-expanded",inspectorOpen&&!isolated);
-    el("atlas").classList.toggle("closed",miniClosed);attr(el("toggleMap"),"aria-expanded",!miniClosed);
+    syncMini();
     draw();
   }
   function panel(id){
-    if(id)body.classList.remove("focus");
+    const isolated=id&&body.classList.contains("focus");
+    if(isolated)body.classList.remove("focus");
     if(id==="tree")treeOpen=!treeOpen;
     else treeOpen=false;
-    if(id==="inspector")inspectorOpen=!inspectorOpen;
+    if(id==="inspector")inspectorOpen=isolated||!inspectorOpen;
     else if(compact.matches)inspectorOpen=false;
     pressed(el("expand"),body.classList.contains("focus"));
     if(!treeOpen&&el("query").value){el("query").value="";paintTree();}
@@ -141,7 +157,7 @@
     el("until").title="按 LOGOS 表达式暂停";
   }
   function resetUI(){
-    selected="lamp-001";r.start();changeMap(false);r.heightMap=false;
+    selected="lamp-001";r.start();r.heightMap=false;changeMap(false);
     tab="state";pane="events";pin=null;relatedOnly=false;
     el("query").value="";el("expression").value="world.time";
     el("eventSearch").value="";el("eventType").value="all";
@@ -447,6 +463,7 @@
     html("console",content);
   }
   function paneTo(key){
+    if(compact.matches)panel("");
     pane=key;body.classList.remove("collapsed","focus");pressed(el("expand"),false);
     el("console").scrollTop=0;paintLog();syncPanels();
   }
@@ -693,7 +710,7 @@
     el("mini").setPointerCapture(e.pointerId);centerMini(e);
   };
   el("mini").onpointermove=e=>{if(el("mini").hasPointerCapture(e.pointerId))centerMini(e);};
-  on("toggleMap",()=>{miniClosed=!miniClosed;syncPanels();});
+  on("toggleMap",()=>{miniOverride=!miniClosed;syncMini();draw();});
   on("plan",()=>changeMap(true));on("perspective",()=>changeMap(false));
   on("heightMap",()=>{r.heightMap=!r.heightMap;changeMap(true);});
   on("zoomIn",()=>zoom(1.25));on("zoomOut",()=>zoom(.8));
@@ -728,13 +745,17 @@
   on("findObject",openSearch);
   on("browse",()=>{panel("tree");paintTree();if(treeOpen)el("query").focus();});
   on("showInspector",()=>panel("inspector"));
+  on("panelSize",()=>expandSheet(!body.classList.contains("reading")));
   on("quickSelection",()=>panel("inspector"));on("pin",togglePin);
   el("tree").querySelector(".close-panel").onclick=()=>{panel("");canvas.focus();};
   el("inspector").querySelector(".close-panel").onclick=()=>{panel("inspector");el("showInspector").focus();};
   all("[data-tab]").forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
   all("[data-pane]").forEach(b=>b.onclick=()=>paneTo(b.dataset.pane));
   all("[data-mode]").forEach(b=>b.onclick=()=>setMode(mode===b.dataset.mode?"select":b.dataset.mode));
-  on("collapse",()=>{body.classList.toggle("collapsed");paintLog();draw();});
+  on("collapse",()=>{
+    if(body.classList.contains("collapsed"))paneTo(pane);
+    else{body.classList.add("collapsed");paintLog();draw();}
+  });
   on("latest",()=>{paneTo("events");el("eventSearch").value="";el("eventType").value="all";relatedOnly=false;paintLog();});
   el("eventType").onchange=el("eventSearch").oninput=()=>{el("console").scrollTop=0;paintLog();};
   on("related",()=>{relatedOnly=!relatedOnly;el("console").scrollTop=0;paintLog();});
@@ -744,8 +765,8 @@
     const key=e.target.closest("[data-watch]")?.dataset.watch;
     if(key){el("expression").value=key;evaluate();}
   };
-  smallMap.addEventListener("change",()=>{miniClosed=smallMap.matches;syncPanels();});
-  compact.addEventListener("change",()=>{treeOpen=false;inspectorOpen=!compact.matches;syncPanels();});
+  compact.addEventListener("change",()=>{treeOpen=false;inspectorOpen=!compact.matches;miniOverride=null;syncPanels();});
+  stacked.addEventListener("change",()=>{miniOverride=null;syncPanels();});
   syncPanels();
   on("fresh",()=>{show("生成新世界",'<label>启动方式<select id="preset"><option value="new">新种子 · 空白历史</option><option value="g2">Qwen3.7 · 三步东行（真实回执）</option><option value="g2Control">Qwen3.7 · 第二格受阻（离线对照）</option><option value="transfer">实验 · 程序传递（T0 到 T6）</option><option value="pulse">实验 · 断电与恢复（T39 到 T172）</option><option value="model">模型错例 · 常亮失败（T4）</option></select></label><label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
     '<p id="presetNote">新种子从 T0 开始。</p><p class="warn">当前会话的全部分支会被替换，重要分支请先逐个导出。</p>',"生成世界",
@@ -827,6 +848,7 @@
         r.focus(a);r.zoom=Math.max(2,r.zoom);draw();
       }
       if(compact.matches)el("inspector").querySelector(".close-panel").focus({preventScroll:true});
+      else if(search)el("locate").focus({preventScroll:true});
       return;
     }
     const evt=e.target.closest("[data-event]");
@@ -840,6 +862,7 @@
     if(key==="escape"){
       if(keyboardCell){clearHover();canvas.blur();draw();return;}
       if(mode!=="select"){setMode("select");return;}
+      if(body.classList.contains("reading")){expandSheet(false);el("panelSize").focus();return;}
       if(treeOpen||compact.matches&&inspectorOpen){panel("");canvas.focus();return;}
       if(body.classList.contains("focus"))isolate();
       else if(!body.classList.contains("collapsed"))el("collapse").click();
@@ -877,7 +900,7 @@
     }
   });
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
-  new ResizeObserver(draw).observe(canvas);
+  new ResizeObserver(()=>{syncMini();draw();}).observe(canvas);
   async function boot(){
     transport=connect();
     if(!await ask({type:"view"})){

@@ -81,6 +81,7 @@ body.inspect:not(.focus) #layout{grid-template-columns:minmax(0,1fr) var(--side)
   background:var(--glass);border:1px solid #c8ede237;box-shadow:var(--shadow);border-radius:11px
 }
 #tree{position:absolute;z-index:4;left:var(--inset);top:var(--inset);width:186px;display:flex;flex-direction:column;max-height:calc(100% - 244px);overflow:hidden}
+#layout:has(#atlas.closed) #tree:not(.open){max-height:calc(100% - 2*var(--inset) - 76px)}
 .heading{height:44px;flex:none;padding:0 13px;gap:8px;font-weight:600;font-size:13px;color:#e8efec}
 .heading>span:first-child svg{color:var(--dim)}
 .heading button{padding:0;min-width:30px;height:30px;color:var(--dim)}
@@ -174,6 +175,7 @@ details .thumb .sprite{width:24px;height:24px}
 .inspect:not(.focus) #inspector{display:flex}
 #inspector .heading{height:48px;padding:0 14px 0 19px;color:var(--dim);font-size:13px;border-bottom:1px solid var(--rim)}
 #pin{margin-left:auto}
+#panelSize{display:none}
 #inspector .close-panel{margin-left:0}
 #identity{padding:18px 18px 15px}
 .identity{gap:13px}
@@ -390,10 +392,9 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   nav{padding:0 5px;gap:1px}
   #engine{letter-spacing:0}
 }
-@media(max-width:850px){
+@media(max-width:850px),(max-height:535px){
   :root{--inset:12px}
-  body.inspect:not(.focus) #layout{grid-template-columns:minmax(0,1fr)}
-  #inspector{position:absolute;inset:0 0 0 auto;width:min(350px,88vw);z-index:5;box-shadow:-10px 0 32px #06111345}
+  #inspector{position:relative}
   #inspector .heading{height:41px}
   #identity{padding:10px 15px}
   .avatar{width:48px;height:48px}
@@ -432,7 +433,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   #quickSelection .sprite{width:26px;height:26px}
   #quickSelection small{font-size:11px;color:var(--mint)}
   #quickSelection svg{width:13px}
-  .editing #quickSelection,#atlas:not(.closed)~#quickSelection{display:none}
+  .editing #quickSelection,.inspect #quickSelection,#atlas:not(.closed)~#quickSelection{display:none}
   #coords{display:none}
   #compass{top:81px;right:var(--inset)}
   #zoom{width:40px;padding:1px}
@@ -518,25 +519,84 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   #logBody{height:108px}
   #modalBody{max-height:52dvh}
 }
-@media(max-height:535px) and (min-width:721px){
+/* Keep the selected cell in view above the phone inspector. Switch to a
+   single reading surface for long scripts, and to side-by-side in landscape. */
+@media(max-width:619px),(max-height:535px){
+  #inspector .heading{position:absolute;right:7px;top:9px;height:36px;border:0;padding:0;gap:4px}
+  #inspector .heading>span{display:none}
+  #inspector .heading button{min-width:34px;height:36px}
+  #identity{padding:7px 86px 5px 12px}
+  .identity{gap:9px}
+  .identity h2{font-size:15px;white-space:nowrap;margin:0}
+  .identity .mono{font-size:11px}
+  .avatar{height:40px;width:40px;border-radius:7px}
+  .avatar .sprite{width:32px;height:32px}
+  #detailTabs button{height:36px}
+  #actions{padding:6px 10px}
+  #actions button{height:34px}
+  #details{padding:10px 15px}
+  .sense{grid-template:repeat(3,43px)/repeat(3,64px);gap:3px;margin:8px 0}
+  .sense .sprite{height:34px;width:34px}
+}
+@media(max-width:619px){
+  body.inspect:not(.focus) #layout{grid-template-columns:minmax(0,1fr)}
+  #inspector{border-left:0;border-top:1px solid #465c61}
+  .inspect:not(.focus) #scene :is(.tools,#zoom,#atlas,#tags,#coords,#compass){display:none}
+  .inspect:not(.focus) .camera{margin:0 0 0 auto}
+}
+@media(max-width:619px) and (min-height:536px){
+  body.inspect:not(.focus) #layout{grid-template-rows:minmax(0,1fr) min(61%,495px)}
+  body.reading.inspect #layout{grid-template-rows:0 minmax(0,1fr)}
+  body.reading #scene{visibility:hidden}
+  #panelSize{display:flex}
+  #panelSize[aria-expanded=false] svg{transform:rotate(180deg)}
+  #identity{padding-right:122px}
+  .inspect #history{top:auto;bottom:6px}
+  .inspect #overlayLegend{top:56px}
+}
+@media(max-height:535px){
   :root{--inset:8px}
   header{height:42px}
-  .transport{height:49px}
   #consoleHead,#consoleHead button{height:33px}
   .brand svg{height:30px}
-  .daylight,#compass,#coords{display:none}
+  .daylight,#compass,#coords,#quickSelection,#tags{display:none}
   .files{margin-left:auto}
   .tools{padding:3px;gap:0}
   .tools button{height:33px;min-width:37px}
-  #details{padding-top:7px}
-  #identity{padding:4px 10px}
-  #inspector .heading,#detailTabs button{height:33px}
-  .identity h2{font-size:14px}
-  .avatar{height:37px;width:37px}
-  .avatar .sprite{width:30px;height:30px}
+  #details{padding:6px 12px}
+  #detailTabs button{height:33px}
   #actions{padding:4px 8px}
   #actions button{height:31px}
   #modalBody{max-height:48dvh}
+  #palette{bottom:calc(var(--inset) + 46px);padding:2px 6px}
+  .brushes,.brushInfo span{display:none}
+  .brushInfo{padding:0}
+  #history{top:54px;padding:4px 8px}
+  #overlayLegend{top:85px;padding:4px 7px}
+  #toast{bottom:84px}
+  #logBody{height:103px}
+  #comparison{max-height:20%}
+}
+@media(max-height:535px) and (min-width:540px){
+  .transport{display:flex;gap:6px;height:49px;padding:0 7px}
+  .timeline{gap:4px}
+  #play{height:34px}
+}
+@media(max-height:535px) and (max-width:619px){
+  #inspector{position:absolute;inset:0}
+  .inspect:not(.focus) #scene{visibility:hidden}
+}
+@container (width<470px) and (height<300px){
+  .inspect:not(.focus) :is(#zoom,#atlas,.tools,#tags){display:none}
+  .inspect:not(.focus) #overlayLegend{top:auto;bottom:5px}
+  .inspect:not(.focus) #history{display:none}
+}
+@container (height<190px){
+  #atlas,#zoom,#history,#tags,#overlayLegend,.camera,.tools,#palette{display:none}
+  #showInspector{margin-left:auto}
+}
+@container (height<300px){
+  #compass{display:none}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 @media(forced-colors:active){

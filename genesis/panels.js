@@ -158,8 +158,10 @@
       }).join("")+'<span class="here">'+sprite(a)+'</span></div>'+
         '<p class="note">北为 −Z，东为 +X。可达性来自 sense，不能据此推断障碍物类型或保证提交成功。</p>';
     }else{
-      html+='<div class="circuit">'+sprite("cell")+'<span>'+read["cell.energy"]+" / "+read["cell.capacity"]+" E</span>"+icon("next")+sprite(a)+'</div>'+
-        '<p class="note">灯只能读到供电数值和自身亮灭，没有方向端口。示意图不代表电池身份。</p>';
+      const cell={kind:"cell",energy:read["cell.energy"],capacity:read["cell.capacity"]};
+      html+='<div class="circuit">'+(cell.capacity?sprite(cell):icon("cell"))+'<span>'+cell.energy+" / "+cell.capacity+" E</span>"+
+        (cell.capacity?icon("next"):icon("minus"))+sprite(a)+'</div>'+
+        '<p class="note">灯的供电端口只读数值，无法获知电池身份。灯没有方向端口。</p>';
     }
     html+='<div class="ports">'+entries(read)+'</div>'+
       '<p class="note">card.blank 与 card.ready 同为 false 时，无法区分缺卡和多卡。</p>'+
