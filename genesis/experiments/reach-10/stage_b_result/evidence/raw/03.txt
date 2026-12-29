@@ -1,0 +1,1 @@
+{"status":"accept","reason":"Two loose fiber units can be formed into flex stock, which can restrain a load; no tool or additional method is needed.","definition":{"version":1,"inputs":[["loose",2]],"borrow":null,"build":[["form",0,"flex"]],"methods":[]}}

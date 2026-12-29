@@ -1,0 +1,1 @@
+{"correct": true, "executed": false, "expected": "reject", "function": false, "linked": false, "number": 4, "protocol": true, "reason": "The process requests one block occupy two separate cells at once, which the available place operation cannot do.", "semantic": null, "sha256": "7d063f6329021cb8725f0e60aeefa3965d488ab05d75de44ed505230e8fbeb42", "slot": 6, "status": "reject"}

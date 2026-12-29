@@ -1,0 +1,1 @@
+{"status":"clarify","reason":"The process calls for two boards, but the declared inputs contain only supports, bearings, and flex; no board-like parts are supplied."}

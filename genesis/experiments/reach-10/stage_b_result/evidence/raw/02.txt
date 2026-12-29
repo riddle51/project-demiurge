@@ -1,0 +1,1 @@
+{"status":"reject","reason":"Splitting the billet consumes its two input units into the two rigid strips; it cannot also leave the entire original billet intact."}

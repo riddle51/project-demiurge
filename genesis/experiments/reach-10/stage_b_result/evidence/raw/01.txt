@@ -1,0 +1,1 @@
+{"status":"accept","reason":"The grain billet can be partitioned into two one-unit rigid pieces; the edge accepts grain and the split uses one tool use.","definition":{"version":1,"inputs":[["grain",2]],"borrow":"edge","build":[["split",0,[["rigid",1],["rigid",1]]]],"methods":[]}}

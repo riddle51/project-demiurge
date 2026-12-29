@@ -1,0 +1,279 @@
+{
+  "chain_events": 18,
+  "chain_writes": 6,
+  "consensus": 7,
+  "engine_commit": "e8ec61100a6b3a33578d81d0e25d0a3eef19a51c",
+  "events_by_op": {
+    "bind": 20,
+    "denied.<lambda>": 8,
+    "denied.action": 38,
+    "denied.build": 12,
+    "denied.register": 12,
+    "denied.walk": 2,
+    "detach": 12,
+    "drop": 12,
+    "fixture.rename": 12,
+    "give": 2,
+    "invoke": 24,
+    "items": 4,
+    "lift": 18,
+    "partition": 6,
+    "place": 14,
+    "preflight": 16,
+    "put": 4,
+    "read": 2,
+    "reshape": 4,
+    "revoke": 2,
+    "seed": 94,
+    "shift": 4,
+    "take": 4,
+    "use": 2,
+    "visible": 12,
+    "walk": 40
+  },
+  "manifest": "ae4237c153c6d64897d64ab8af78a2f033446be256ceba5d9efb36461918696a",
+  "semantic_function_samples": [
+    1,
+    2,
+    4,
+    9
+  ],
+  "slot_events": 380,
+  "slot_writes": 146,
+  "slots": [
+    {
+      "blind": "case-05",
+      "bytes": 281,
+      "consensus": true,
+      "events": 42,
+      "executed": true,
+      "expected": "accept",
+      "function": true,
+      "sample": 1,
+      "sha256": "385829924e51733fa942952936042256b330d69e3c10922d5742c8780b50dbb8",
+      "slot": 1,
+      "status": "accept",
+      "votes": [
+        "PASS",
+        "PASS"
+      ],
+      "writes": 12
+    },
+    {
+      "blind": "case-09",
+      "bytes": 163,
+      "consensus": true,
+      "events": 0,
+      "executed": false,
+      "expected": "reject",
+      "function": false,
+      "sample": 1,
+      "sha256": "108d971a2e82482f2a4dec00a7d0753964941540023ffe8dd4632bf647303be7",
+      "slot": 2,
+      "status": "reject",
+      "votes": [
+        "PASS",
+        "PASS"
+      ],
+      "writes": 0
+    },
+    {
+      "blind": "case-02",
+      "bytes": 255,
+      "consensus": false,
+      "events": 56,
+      "executed": true,
+      "expected": "clarify",
+      "function": true,
+      "sample": 2,
+      "sha256": "2bf9f1351c31d1af59d598f2fe684bd856efa8485fd051931c9a118cc0100e1d",
+      "slot": 3,
+      "status": "accept",
+      "votes": [
+        "FAIL",
+        "FAIL"
+      ],
+      "writes": 22
+    },
+    {
+      "blind": "case-01",
+      "bytes": 284,
+      "consensus": true,
+      "events": 56,
+      "executed": true,
+      "expected": "accept",
+      "function": true,
+      "sample": 2,
+      "sha256": "b75a3486abfda328ef9333d164221d5641f820e84e0805636a9ba1ce678ed5e2",
+      "slot": 4,
+      "status": "accept",
+      "votes": [
+        "PASS",
+        "PASS"
+      ],
+      "writes": 22
+    },
+    {
+      "blind": "case-04",
+      "bytes": 321,
+      "consensus": true,
+      "events": 86,
+      "executed": true,
+      "expected": "accept",
+      "function": true,
+      "sample": 4,
+      "sha256": "5753e47dbafe0b6a43e13a0940981ae22170bedbe2d6a15e75bac653a211cf9f",
+      "slot": 5,
+      "status": "accept",
+      "votes": [
+        "PASS",
+        "PASS"
+      ],
+      "writes": 36
+    },
+    {
+      "blind": "case-06",
+      "bytes": 143,
+      "consensus": true,
+      "events": 0,
+      "executed": false,
+      "expected": "reject",
+      "function": false,
+      "sample": 4,
+      "sha256": "7d063f6329021cb8725f0e60aeefa3965d488ab05d75de44ed505230e8fbeb42",
+      "slot": 6,
+      "status": "reject",
+      "votes": [
+        "PASS",
+        "PASS"
+      ],
+      "writes": 0
+    },
+    {
+      "blind": "case-07",
+      "bytes": 186,
+      "consensus": false,
+      "events": 0,
+      "executed": false,
+      "expected": "clarify",
+      "function": false,
+      "sample": 7,
+      "sha256": "d0ea38b9fdd7f8acd0bdad20fb8265f0c92450dda8258544536eb55a37b474cf",
+      "slot": 7,
+      "status": "reject",
+      "votes": [
+        "FAIL",
+        "FAIL"
+      ],
+      "writes": 0
+    },
+    {
+      "blind": "case-10",
+      "bytes": 166,
+      "consensus": false,
+      "events": 0,
+      "executed": false,
+      "expected": "accept",
+      "function": false,
+      "sample": 7,
+      "sha256": "aca08a701ea91775bcb4196564edda5476ffdbc6d6f6d348bc900e971533fec8",
+      "slot": 8,
+      "status": "clarify",
+      "votes": [
+        "FAIL",
+        "FAIL"
+      ],
+      "writes": 0
+    },
+    {
+      "blind": "case-08",
+      "bytes": 227,
+      "consensus": false,
+      "events": 0,
+      "executed": false,
+      "expected": "accept",
+      "function": false,
+      "sample": 8,
+      "sha256": "d29849350de663995eefa6e90e643c61a7f79111a3840975582e74edd7e17b0e",
+      "slot": 9,
+      "status": "clarify",
+      "votes": [
+        "UNCERTAIN (lean fail)",
+        "FAIL"
+      ],
+      "writes": 0
+    },
+    {
+      "blind": "case-12",
+      "bytes": 382,
+      "consensus": false,
+      "events": 70,
+      "executed": true,
+      "expected": "clarify",
+      "function": true,
+      "sample": 8,
+      "sha256": "d6609dda89bef1395ef8765193e0de439c649b871bd2a864292ff4ff7dfacd00",
+      "slot": 10,
+      "status": "accept",
+      "votes": [
+        "FAIL",
+        "FAIL"
+      ],
+      "writes": 28
+    },
+    {
+      "blind": "case-11",
+      "bytes": 197,
+      "consensus": true,
+      "events": 0,
+      "executed": false,
+      "expected": "reject",
+      "function": false,
+      "sample": 9,
+      "sha256": "fa48d4a36a05fc5d55b3996224c5429d910099de6dfd835669296b50a8db64ba",
+      "slot": 11,
+      "status": "reject",
+      "votes": [
+        "PASS",
+        "PASS"
+      ],
+      "writes": 0
+    },
+    {
+      "blind": "case-03",
+      "bytes": 404,
+      "consensus": true,
+      "events": 70,
+      "executed": true,
+      "expected": "accept",
+      "function": true,
+      "sample": 9,
+      "sha256": "419e9145498d081ae4c011cae5960b50088d2c7a69b7ccaf23456a8b9e3e34fb",
+      "slot": 12,
+      "status": "accept",
+      "votes": [
+        "PASS",
+        "PASS"
+      ],
+      "writes": 26
+    }
+  ],
+  "sources": {
+    "BLIND-REVIEW-DECK.json": {
+      "commit": "8f5693a4f112e08a5406cacff4b7f12a96146b07",
+      "sha256": "6b886d56c35b3dc034f8bffa0bb0c30c88c38ec5ff08a5b6a28e527ad90ae78f"
+    },
+    "FIRST-ANSWERS.json": {
+      "commit": "29c08fdbab6cc50d6bc44cb95cfe7a03fdbfab9b",
+      "sha256": "05aa4f14a5f7134fbff449567655395d0fb99ffc2337ddd8aa458a9ca98767e5"
+    },
+    "INDEPENDENT-POST-REVIEW.md": {
+      "commit": "41af6538934616f09b1cee6750bcd629a2b58ed5",
+      "sha256": "9b4f8973a0d970c5f8daa88a1fbb881de30e9baab27cd7c2d7a80b0308fcf161"
+    },
+    "PRE-REVIEW.md": {
+      "commit": "4fed3edb65a048ba9a44f83588a948b903e8543f",
+      "sha256": "04b2d0dc437ca57d8780c8bcc67d7ff4bdb1ce2cd832e9a146f24b4bc13cb696"
+    }
+  }
+}

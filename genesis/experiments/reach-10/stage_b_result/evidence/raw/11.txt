@@ -1,0 +1,1 @@
+{"status":"reject","reason":"The requested outputs require partitioning each rock blank, which consumes its three units; that contradicts returning both pieces without consuming any of the blank."}

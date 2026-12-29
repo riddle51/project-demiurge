@@ -1,0 +1,1 @@
+{"status":"accept","reason":"Two units of loose fiber can be formed into flex stock; flex can restrain a load, so the described twisting process supports the tie’s stated use.","definition":{"version":1,"inputs":[["loose",2]],"borrow":null,"build":[["form",0,"flex"]],"methods":[]}}

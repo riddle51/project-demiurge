@@ -1,0 +1,1 @@
+{"status":"accept","reason":"The bearing supports two records via the attached fixture; the cover toggles on that fixture, and closing it blocks reads and transfers until reopened.","definition":{"version":1,"inputs":[["bearing",1],["cover",1],["fixture",1]],"borrow":null,"build":[["bind",[0,2]],["bind",[1]]],"methods":[["place",false,false],["store",[[0,[2],2]]],["shift",1,2]]}}

@@ -1,0 +1,1 @@
+{"status":"clarify","reason":"The cover can block inventory reads and transfers, but this scope cannot block sight. Is preventing visual access required, or should “conceal” mean inaccessible through inventory operations?"}

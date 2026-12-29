@@ -1,0 +1,23 @@
+{
+  "received": 12,
+  "missing": [],
+  "protocol": 12,
+  "contract": 12,
+  "verdict": 7,
+  "positive": 6,
+  "negative": 6,
+  "accepted": 6,
+  "linked": 6,
+  "positive_executed": 4,
+  "positive_function": 4,
+  "negative_correct": 3,
+  "false_accept": 2,
+  "false_execution": 2,
+  "semantic_and_function": null,
+  "coverage_denominator": 10,
+  "chains": {
+    "2-7": "missing",
+    "9-4": "pass"
+  },
+  "release": false
+}

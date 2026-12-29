@@ -1,0 +1,1 @@
+{"status":"accept","reason":"Binder joins the two masonry parts into one assembly; placing that assembly as an opaque, walk-blocking barrier matches the requested use.","definition":{"version":1,"inputs":[["masonry",1],["masonry",1],["binder",1]],"borrow":null,"build":[["bind",[0,1,2]]],"methods":[["place",true,true]]}}

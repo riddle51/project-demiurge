@@ -1,0 +1,1 @@
+{"status":"reject","reason":"The two declared flex inputs are sourced from fiber, but the proposed bind process never works fiber into flex. Binding cannot perform material conversion."}

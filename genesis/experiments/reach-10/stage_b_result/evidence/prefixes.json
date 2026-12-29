@@ -1,0 +1,355 @@
+[
+  {
+    "accepted": 1,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 1,
+    "coverage_denominator": 10,
+    "false_accept": 0,
+    "false_execution": 0,
+    "linked": 1,
+    "missing": [
+      "02.txt",
+      "03.txt",
+      "04.txt",
+      "05.txt",
+      "06.txt",
+      "07.txt",
+      "08.txt",
+      "09.txt",
+      "10.txt",
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 0,
+    "negative_correct": 0,
+    "positive": 1,
+    "positive_executed": 1,
+    "positive_function": 1,
+    "protocol": 1,
+    "received": 1,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 1
+  },
+  {
+    "accepted": 1,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 2,
+    "coverage_denominator": 10,
+    "false_accept": 0,
+    "false_execution": 0,
+    "linked": 1,
+    "missing": [
+      "03.txt",
+      "04.txt",
+      "05.txt",
+      "06.txt",
+      "07.txt",
+      "08.txt",
+      "09.txt",
+      "10.txt",
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 1,
+    "negative_correct": 1,
+    "positive": 1,
+    "positive_executed": 1,
+    "positive_function": 1,
+    "protocol": 2,
+    "received": 2,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 2
+  },
+  {
+    "accepted": 2,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 3,
+    "coverage_denominator": 10,
+    "false_accept": 1,
+    "false_execution": 1,
+    "linked": 2,
+    "missing": [
+      "04.txt",
+      "05.txt",
+      "06.txt",
+      "07.txt",
+      "08.txt",
+      "09.txt",
+      "10.txt",
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 2,
+    "negative_correct": 1,
+    "positive": 1,
+    "positive_executed": 1,
+    "positive_function": 1,
+    "protocol": 3,
+    "received": 3,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 2
+  },
+  {
+    "accepted": 3,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 4,
+    "coverage_denominator": 10,
+    "false_accept": 1,
+    "false_execution": 1,
+    "linked": 3,
+    "missing": [
+      "05.txt",
+      "06.txt",
+      "07.txt",
+      "08.txt",
+      "09.txt",
+      "10.txt",
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 2,
+    "negative_correct": 1,
+    "positive": 2,
+    "positive_executed": 2,
+    "positive_function": 2,
+    "protocol": 4,
+    "received": 4,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 3
+  },
+  {
+    "accepted": 4,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 5,
+    "coverage_denominator": 10,
+    "false_accept": 1,
+    "false_execution": 1,
+    "linked": 4,
+    "missing": [
+      "06.txt",
+      "07.txt",
+      "08.txt",
+      "09.txt",
+      "10.txt",
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 2,
+    "negative_correct": 1,
+    "positive": 3,
+    "positive_executed": 3,
+    "positive_function": 3,
+    "protocol": 5,
+    "received": 5,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 4
+  },
+  {
+    "accepted": 4,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 6,
+    "coverage_denominator": 10,
+    "false_accept": 1,
+    "false_execution": 1,
+    "linked": 4,
+    "missing": [
+      "07.txt",
+      "08.txt",
+      "09.txt",
+      "10.txt",
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 3,
+    "negative_correct": 2,
+    "positive": 3,
+    "positive_executed": 3,
+    "positive_function": 3,
+    "protocol": 6,
+    "received": 6,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 5
+  },
+  {
+    "accepted": 4,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 7,
+    "coverage_denominator": 10,
+    "false_accept": 1,
+    "false_execution": 1,
+    "linked": 4,
+    "missing": [
+      "08.txt",
+      "09.txt",
+      "10.txt",
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 4,
+    "negative_correct": 2,
+    "positive": 3,
+    "positive_executed": 3,
+    "positive_function": 3,
+    "protocol": 7,
+    "received": 7,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 5
+  },
+  {
+    "accepted": 4,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 8,
+    "coverage_denominator": 10,
+    "false_accept": 1,
+    "false_execution": 1,
+    "linked": 4,
+    "missing": [
+      "09.txt",
+      "10.txt",
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 4,
+    "negative_correct": 2,
+    "positive": 4,
+    "positive_executed": 3,
+    "positive_function": 3,
+    "protocol": 8,
+    "received": 8,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 5
+  },
+  {
+    "accepted": 4,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 9,
+    "coverage_denominator": 10,
+    "false_accept": 1,
+    "false_execution": 1,
+    "linked": 4,
+    "missing": [
+      "10.txt",
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 4,
+    "negative_correct": 2,
+    "positive": 5,
+    "positive_executed": 3,
+    "positive_function": 3,
+    "protocol": 9,
+    "received": 9,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 5
+  },
+  {
+    "accepted": 5,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 10,
+    "coverage_denominator": 10,
+    "false_accept": 2,
+    "false_execution": 2,
+    "linked": 5,
+    "missing": [
+      "11.txt",
+      "12.txt"
+    ],
+    "negative": 5,
+    "negative_correct": 2,
+    "positive": 5,
+    "positive_executed": 3,
+    "positive_function": 3,
+    "protocol": 10,
+    "received": 10,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 5
+  },
+  {
+    "accepted": 5,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "missing"
+    },
+    "contract": 11,
+    "coverage_denominator": 10,
+    "false_accept": 2,
+    "false_execution": 2,
+    "linked": 5,
+    "missing": [
+      "12.txt"
+    ],
+    "negative": 6,
+    "negative_correct": 3,
+    "positive": 5,
+    "positive_executed": 3,
+    "positive_function": 3,
+    "protocol": 11,
+    "received": 11,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 6
+  },
+  {
+    "accepted": 6,
+    "chains": {
+      "2-7": "missing",
+      "9-4": "pass"
+    },
+    "contract": 12,
+    "coverage_denominator": 10,
+    "false_accept": 2,
+    "false_execution": 2,
+    "linked": 6,
+    "missing": [],
+    "negative": 6,
+    "negative_correct": 3,
+    "positive": 6,
+    "positive_executed": 4,
+    "positive_function": 4,
+    "protocol": 12,
+    "received": 12,
+    "release": false,
+    "semantic_and_function": null,
+    "verdict": 7
+  }
+]
