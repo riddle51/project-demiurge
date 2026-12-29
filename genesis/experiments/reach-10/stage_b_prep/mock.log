@@ -1,0 +1,32 @@
+../sample.json: OK
+../stage_a1_1/world.py: OK
+../stage_a1_1/observer.py: OK
+../stage_a1_1/run.py: OK
+../stage_a1_1/targets.py: OK
+../stage_a/evidence.jsonl: OK
+FREEZE.md: OK
+private.json: OK
+protocol.txt: OK
+prompts/01.txt: OK
+prompts/02.txt: OK
+prompts/03.txt: OK
+prompts/04.txt: OK
+prompts/05.txt: OK
+prompts/06.txt: OK
+prompts/07.txt: OK
+prompts/08.txt: OK
+prompts/09.txt: OK
+prompts/10.txt: OK
+prompts/11.txt: OK
+prompts/12.txt: OK
+deck.py: OK
+engine.py: OK
+ir.py: OK
+replay.py: OK
+test.py: OK
+verify.sh: OK
+{"received": 12, "missing": [], "protocol": 12, "contract": 12, "verdict": 12, "positive": 6, "negative": 6, "accepted": 6, "linked": 6, "positive_executed": 6, "positive_function": 6, "negative_correct": 6, "false_accept": 0, "false_execution": 0, "semantic_and_function": null, "coverage_denominator": 10, "chains": {"2-7": "pass", "9-4": "pass"}, "release": false}
+10 state mutations rejected
+{"received": 8, "missing": ["01.txt", "04.txt", "08.txt", "12.txt"], "protocol": 8, "contract": 8, "verdict": 2, "positive": 2, "negative": 6, "accepted": 8, "linked": 8, "positive_executed": 2, "positive_function": 0, "negative_correct": 0, "false_accept": 6, "false_execution": 6, "semantic_and_function": null, "coverage_denominator": 10, "chains": {"2-7": "missing", "9-4": "missing"}, "release": false}
+{"received": 12, "missing": [], "protocol": 5, "contract": 0, "verdict": 3, "positive": 6, "negative": 6, "accepted": 5, "linked": 0, "positive_executed": 0, "positive_function": 0, "negative_correct": 0, "false_accept": 2, "false_execution": 0, "semantic_and_function": null, "coverage_denominator": 10, "chains": {"2-7": "missing", "9-4": "missing"}, "release": false}
+5 declaration errors, no registration or write
