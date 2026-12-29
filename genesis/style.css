@@ -66,6 +66,8 @@ header{height:60px;gap:19px;padding:0 20px;border-bottom:1px solid var(--rim);ba
 .daylight{position:absolute;left:50%;transform:translateX(-50%);gap:10px;color:#ebf0e4;font-size:13px;white-space:nowrap}
 #dayIcon{color:var(--gold)}
 #dayIcon svg{width:19px;height:19px}
+.daylight span:last-child svg{width:13px;height:13px;color:var(--muted)}
+#worldTree{color:var(--txt)}
 #seed{color:var(--dim);font:12px var(--mono);border-left:1px solid var(--edge);padding-left:14px;letter-spacing:.6px;margin-left:5px}
 #layout{position:relative;display:grid;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr);container:workspace / size}
 body.inspect:not(.focus) #layout{grid-template-columns:minmax(0,1fr) var(--side)}
@@ -180,7 +182,7 @@ details .thumb .sprite{width:24px;height:24px}
   .tag b{animation:committed .26s ease-out}
   @keyframes committed{from{opacity:.3;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 }
-#toast{z-index:12;bottom:132px;color:var(--mint);padding:11px 18px;pointer-events:none;overflow-wrap:anywhere}
+#toast{z-index:12;bottom:6px;color:var(--mint);padding:7px 16px;pointer-events:none;overflow-wrap:anywhere}
 
 /* Inspection stays beside the scene. Only this column scrolls during debugging. */
 #inspector{display:none;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border-left:1px solid var(--rim)}
@@ -274,6 +276,11 @@ details .thumb .sprite{width:24px;height:24px}
 #comparison .row span{overflow-wrap:anywhere}
 .pinHead{font-size:12px}
 #unpin{padding:0;min-width:27px;height:27px;margin-left:auto}
+#compareSource{width:100%;height:30px;color:var(--mint);font-size:12px;border-color:#375555;margin-top:6px}
+.code.before{background:#332128;border-left-color:var(--danger)}
+.code.after{background:#132f2b;border-left-color:var(--mint)}
+.census{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:9px 4px;margin-bottom:12px}
+.census>span{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--txt)}
 
 /* A single transport for live and historical ticks. */
 footer{min-width:0;background:#0d191f;border-top:1px solid var(--edge);z-index:5}
@@ -303,7 +310,7 @@ nav select{margin-left:6px;font:14px var(--mono);height:35px;min-width:58px;back
 #marks i{position:absolute;top:1px;height:7px;width:3px;transform:translateX(-50%);border-radius:2px;background:#84cedb}
 #marks i.alert{background:var(--danger)}
 #marks i.edit{background:var(--gold);transform:translate(-50%,2px) rotate(45deg);height:6px;width:6px;border-radius:1px}
-#timeHint{position:absolute;bottom:36px;white-space:nowrap;padding:5px 9px;transform:translateX(-50%);color:var(--txt);font-size:12px;pointer-events:none;z-index:5}
+#timeHint{position:absolute;bottom:36px;width:max-content;max-width:min(360px,92vw);padding:5px 9px;transform:translateX(-50%);color:var(--txt);font-size:12px;pointer-events:none;z-index:5}
 .replay{gap:7px}
 .replay button{font-size:13px;border-color:var(--edge);color:#d6e4e1}
 .replay #until[aria-pressed=true],.past #fork{background:#483a25;color:var(--gold);border-color:#856738}
@@ -491,7 +498,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   #evaluation{grid-template-columns:auto minmax(65px,1fr) auto minmax(65px,auto);font-size:12px;padding:6px 8px;gap:5px}
   #answer{max-width:28vw}
   #evaluation input{padding-inline:6px}
-  #toast{bottom:146px;font-size:12px}
+  #toast{top:106px;bottom:auto;font-size:12px}
   #modalBody{padding:12px 15px 0}
   #tree.open .world-stats{padding:6px 12px}
 }
@@ -589,7 +596,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   .brushInfo{padding:0}
   #history{top:54px;padding:4px 8px}
   #overlayLegend{top:85px;padding:4px 7px}
-  #toast{bottom:84px}
+  #toast{top:6px;bottom:auto}
   #logBody{height:103px}
   #comparison{max-height:20%}
 }
@@ -606,6 +613,14 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   .inspect:not(.focus) :is(#zoom,#atlas,.tools,#tags){display:none}
   .inspect:not(.focus) #overlayLegend{top:auto;bottom:5px}
   .inspect:not(.focus) #history{display:none}
+}
+@container (width<455px) and (height>=325px){
+  .editing #zoom{bottom:calc(var(--inset) + 161px)}
+  .editing #atlas:not(.closed){bottom:calc(var(--inset) + 161px)}
+  .editing #compass{display:none}
+}
+@container (width<455px) and (height<325px){
+  .brushes,.brushInfo span{display:none}
 }
 @container (height<190px){
   #atlas,#zoom,#history,#tags,#overlayLegend,.camera,.tools,#palette{display:none}

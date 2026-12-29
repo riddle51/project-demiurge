@@ -59,6 +59,11 @@ async function verify(browser,url,local){
     await assertClean("initial");
     await snap("launch");
     const initialWrites=messages.length;
+    await key("o");assert.match(await content("#modalBody"),/408 \/ 420 E/);
+    await assertClean("world status");await key("Escape");
+    await key("]");assert.match(await content("#identity"),/cell-002/);
+    await key("[");assert.match(await content("#identity"),/lamp-001/);
+    await key("r");
 
     // Select a terrain column with keyboard focus on the map. Navigate to a
     // rover by searching, and require the actual sense ports, not a world dump.
@@ -110,7 +115,13 @@ async function verify(browser,url,local){
     await jump(5);await click("#fork");await page.waitForFunction(()=>document.querySelector("#branches").value==="2");
     await click("#power");await page.fill("#energy","8");await click("#confirm");await modalClosed();
     assert.match(await content("#comparison"),/96 \/ 100 → 8 \/ 100/);
-    await snap("pin");await click("#unpin");
+    await snap("pin");
+    await click("#editor");await click("#alt");await click("#confirm");await modalClosed();
+    await click("#compareSource");
+    assert.match(await content(".code.after"),/let i = 0/);
+    assert.match(await content(".code.before"),/self.light = true/);
+    await assertClean("source comparison");await click("#close");
+    await click("#unpin");
     await page.selectOption("#branches","1");await waitTick(7);
     assert.deepEqual(await exported(),reference.save(),"fork changed parent");
     await click("#editor");await page.fill("#source","self.light = true;\nworld.time = 3;");

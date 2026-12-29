@@ -57,6 +57,27 @@ test("observer | supply and unique-slot overlays show connections, not energy or
   ss.edit({op:"add",kind:"card",x:13,z:19});
   assert.deepEqual(links(),[[second,"card",card]]);
 });
+test("observer | world readout counts one shared battery once and keeps actor flags",()=>{
+  const ss=new Session(),s=ss.cursor;
+  ss.edit({op:"add",kind:"lamp",x:19,z:16});
+  ss.step();
+  const fp=R.fingerprint(s);
+  const view=O.overview(s);
+  assert.equal(view.total,98+318);
+  assert.equal(view.capacity,420);
+  assert.equal(view.lights,2);
+  assert.equal(view.processes.yield,3);
+  assert.deepEqual(view.issues,[]);
+  assert.equal(R.fingerprint(s),fp);
+  ss.edit({op:"remove",id:cell});
+  assert.equal(O.overview(s).issues.length,2);
+});
+test("observer | source comparison shows only the unequal span, including insertion or removal",()=>{
+  assert.deepEqual(O.sourceSpan("x\nx\ny","x\nx\nx\ny"),{start:2,before:[],after:["x"]});
+  assert.deepEqual(O.sourceSpan("a\nb\nc","a\nc"),{start:1,before:["b"],after:[]});
+  assert.deepEqual(O.sourceSpan(undefined,"yield;"),{start:0,before:[],after:["yield;"]});
+  assert.deepEqual(O.sourceSpan("a\nb\nc","a\nd\nc"),{start:1,before:["b"],after:["d"]});
+});
 test("observer | card links are explicit and distinct from same-tick or prior actions",()=>{
   const ss=new Session();
   ss.handle({type:"load",file:require("../examples/transfer.json")});

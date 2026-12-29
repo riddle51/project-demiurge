@@ -33,6 +33,27 @@
     }
     return links;
   }
+  function overview(s){
+    const counts={},processes={},issues=[];
+    let total=0,capacity=0,lights=0,travel=0;
+    for(const a of s.entities){
+      counts[a.kind]=(counts[a.kind]||0)+1;
+      // Count the actual banks, never the power each lamp happens to read.
+      if(a.capacity){total+=a.energy;capacity+=a.capacity;}
+      if(a.light)lights++;
+      if(a.travel)travel+=a.travel;
+      if(a.proc)processes[a.proc.status]=(processes[a.proc.status]||0)+1;
+      const flags=[];
+      if(a.proc?.status==="fault")flags.push("程序故障");
+      if(a.kind==="lamp"&&!a.cell)flags.push("未接电池");
+      else if(a.proc?.status==="unpowered")flags.push("断电");
+      if(a.kind==="cell"&&!a.energy)flags.push("电量耗尽");
+      if(a.copyFailed)flags.push("读写失败");
+      if(a.blocked)flags.push("阻挡标志已置位");
+      if(flags.length)issues.push({id:a.id,flags});
+    }
+    return {counts,processes,issues,total,capacity,lights,travel};
+  }
   function variables(s,a){
     return {"world.time":s.tick,"world.seed":s.seed,"world.spent":s.spent,
       ...(a?{"self.x":a.x,"self.y":a.y,"self.z":a.z}:{}),
@@ -103,6 +124,16 @@
     if(pin.source!==next.source)rows.push(["源码",pin.source?"已固定":"空",next.source?"不同":"空"]);
     return rows;
   }
-  G.Observation=Object.freeze({local,connections,variables,testCondition,matchEvent,cue,filterEvents,related,snapshot,compare,
+  // Bound the changed span by equal leading and trailing lines. This is not
+  // a minimal diff. A full-list comparison is unnecessary for short programs.
+  function sourceSpan(before,after){
+    const a=before?before.split("\n"):[],b=after?after.split("\n"):[];
+    let start=0,tail=0;
+    const limit=Math.min(a.length,b.length);
+    while(start<limit&&a[start]===b[start])start++;
+    while(tail+start<limit&&a.at(-1-tail)===b.at(-1-tail))tail++;
+    return {start,before:a.slice(start,a.length-tail),after:b.slice(start,b.length-tail)};
+  }
+  G.Observation=Object.freeze({local,connections,overview,variables,testCondition,matchEvent,cue,filterEvents,related,snapshot,compare,sourceSpan,
     eventNames,edits,stages,mats,groups});
 })(globalThis.Logos);

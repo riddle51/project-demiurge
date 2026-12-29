@@ -26,6 +26,14 @@ async function measure(browser,url,mode){
       const rect=el("canvas").getBoundingClientRect();
       const scene={width:Math.round(rect.width),height:Math.round(rect.height),
         areaPct:+(100*rect.width*rect.height/(innerWidth*innerHeight)).toFixed(1)};
+      // The bounding box includes floating controls. Estimate how much of the
+      // viewport actually targets the world on an 8 CSS px sampling grid.
+      let hits=0,samples=0;
+      for(let y=4;y<innerHeight;y+=8)for(let x=4;x<innerWidth;x+=8){
+        if(document.elementFromPoint(x,y)===el("canvas"))hits++;
+        samples++;
+      }
+      scene.pointerAreaPct=+(100*hits/samples).toFixed(1);
       // Wait until the clock changed and the next paint opportunity completed.
       const step=async id=>{
         const old=tick(),t=performance.now();
@@ -54,8 +62,26 @@ async function measure(browser,url,mode){
       return {scene,stepPaintMs:summary(single),fast:{begin,end,elapsedMs:Math.round(elapsed),
         ticksPerSecond:+((end-begin)*1000/elapsed).toFixed(2),frameGapMs:summary(frameTimes)}};
     });
-    if(errors.length)throw Error(errors.join("\n"));
-    return {mode,...stats};
+    const rect=await p.locator("#canvas").boundingBox();
+    const x=rect.x+rect.width*.4,y=rect.y+rect.height*.45;
+    await p.mouse.move(x,y);await p.mouse.down();
+    await p.evaluate(()=>{
+      const gaps=[];
+      let last=performance.now(),done=false;
+      document.addEventListener("pointerup",()=>{done=true;},{once:true});
+      window.orbitMeasurement=new Promise(resolve=>{
+        const frame=()=>{
+          const now=performance.now();gaps.push(now-last);last=now;
+          if(done)resolve(gaps.slice(1));else requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      });
+    });
+    await p.mouse.move(x+192,y+48,{steps:48});await p.mouse.up();
+    const gaps=(await p.evaluate(()=>window.orbitMeasurement)).sort((a,b)=>a-b);
+    if(!gaps.length||errors.length)throw Error(errors.join("\n")||"No orbit measurements");
+    const q=f=>+gaps[Math.min(gaps.length-1,Math.floor(gaps.length*f))].toFixed(2);
+    return {mode,...stats,orbitFrameGapMs:{samples:gaps.length,p50:q(.5),p95:q(.95),max:q(1)}};
   }finally{await p.close();}
 }
 async function main(){

@@ -10,6 +10,8 @@
   const {esc,icon,tag,sprite,section,row,jump}=U;
   all("[data-icon]").forEach(b=>b.insertAdjacentHTML("afterbegin",icon(b.dataset.icon)));
   const canvas=el("canvas"),r=new Renderer(canvas),modal=el("modal"),body=document.body;
+  const controls=all("header,footer,#tree,#inspector,#scene button");
+  controls.forEach(node=>{node.inert=true;});
   const compact=matchMedia("(max-width: 850px), (max-height: 535px)");
   const stacked=matchMedia("(max-width: 619px) and (min-height: 536px)");
   const on=(id,fn)=>el(id).onclick=fn;
@@ -38,7 +40,7 @@
   let view,s,selected="lamp-001",hover=null,mode="select",kind="pine",material=1;
   let pane="events",tab="state",running=false,busy=false,follow=false,pendingSeek=null;
   let lastPaint="",toastTimer,transport,applyForm,clock,redraw=false,editTarget=null;
-  let pin=null,condition=null,watchHit=null,relatedOnly=false,keyboardCell=null,showLinks=false;
+  let pin=null,condition=null,watchHit=null,relatedOnly=false,keyboardCell=null,pointerCell=null,showLinks=false;
   let miniClosed=true,miniOverride=null;
   let treeOpen=false,inspectorOpen=!compact.matches;
   const current=()=>typeof selected==="string"&&s?W.get(s,selected):null;
@@ -90,16 +92,25 @@
         Math.sqrt(1650000/(rect.width*rect.height)));
       r.resize(Math.max(1,Math.floor(rect.width*scale)),Math.max(1,Math.floor(rect.height*scale)));
       if(follow&&current())r.focus(current());
+      if(keyboardCell)hover=W.at(s,keyboardCell.x,keyboardCell.z)?.id||keyboardCell;
       r.draw(s,selected,hover);
       overlays();
       if(!miniClosed&&!body.classList.contains("focus"))Atlas.miniature(r,s,selected,el("mini").querySelector("svg"));
       paintTags();
+      if(keyboardCell){
+        const {x,z}=keyboardCell;
+        const [u,v]=r.project(x+.5,W.top(s,x,z)+1,z+.5);
+        showHit(hover,u*rect.width/r.w,v*rect.height/r.h,true);
+      }else if(pointerCell){
+        const {x,y}=pointerCell;
+        showHit(r.pick(x*r.w/rect.width,y*r.h/rect.height),x,y);
+      }
       el("compass").style.transform="rotate("+Math.atan2(r.sy,r.cy*r.sp)+"rad)";
       set("zoomReset",Number(r.zoom.toFixed(1))+"×");
     });
   }
   function clearHover(){
-    hover=null;keyboardCell=null;el("hint").hidden=true;set("coords","X —　Y —　Z —");
+    hover=null;keyboardCell=null;pointerCell=null;el("hint").hidden=true;set("coords","X —　Y —　Z —");
   }
   function resetMap(overview=false){
     follow=false;clearHover();
@@ -380,6 +391,7 @@
         if(!active)content+='</details>';
       }
       html("objects",content||'<p class="note">没有匹配项</p>');
+      if(!treeOpen)el("objects").querySelector(".current")?.scrollIntoView({block:"nearest"});
     }
     let count=0;
     for(const a of s.entities){
@@ -417,8 +429,10 @@
     el("pin").disabled=!a&&!pin;pressed(el("pin"),!!pin);
     el("pin").title=pin?"清除对照 [P]":"固定当前对象的状态 [P]";
     if(pin){
-      html("comparison",U.comparison(pin,O.snapshot(view,a)));
+      const next=O.snapshot(view,a);
+      html("comparison",U.comparison(pin,next,W.get(s,pin.id)));
       on("unpin",togglePin);
+      if(el("compareSource"))on("compareSource",()=>show("源码对照 · "+pin.id,U.compareSource(pin,next),"知道了",null,"editor"));
     }
     const content=tab==="log"?U.events(O.filterEvents(s.events,{id:a.id})):
       tab==="process"?U.processInfo(a):tab==="ports"?U.ports(s,a):U.describe(s,obj);
@@ -526,7 +540,10 @@
     });
   }
   function render(){
-    el("loading").hidden=true;
+    if(!el("loading").hidden){
+      el("loading").hidden=true;
+      controls.forEach(node=>{node.inert=false;});
+    }
     set("total",s.entities.length);set("spent",s.spent+" E");set("revisions",s.revision);
     paintTime();paintTree();inspect();paintLog();draw();
   }
@@ -594,7 +611,7 @@
       '<p>按 L 显示全局连接。实线是灯选定的电池，虚线是该进程唯一相邻的程序卡。连线只代表当前连接，供电余量和实际读写请看状态与记录。</p>'+
       '<h3>键盘</h3><dl class="keys">'+[
         ["空格 · ← →","运行 / 暂停 · 退一拍 / 前进一拍"],["T · P","跳转时刻 · 固定或清除对照"],["/ · F · I","查找实体 · 聚焦 · 检查器"],["M · G · Y","地图切换 · 网格 · 俯视高度"],["H · R · N","全图 · 初始视角 · 小地图"],["W A S D · + −","平移 · 缩放"],["V · Esc","专注视图 · 取消操作或关闭"],["1 2 3 4 5","选择 · 移动 · 放置 · 地形 · 移除"],
-        ["地图焦点","方向键逐格定位，Enter 选择或应用工具。按 Esc 退出逐格操作。"],["按钮焦点","空格和 Enter 激活按钮。输入框内不触发全局快捷键。"]
+        ["[　] · O","上一个 / 下一个装置 · 世界状态"],["地图焦点","方向键逐格定位，Enter 选择或应用工具。按 Esc 退出逐格操作。"],["按钮焦点","空格和 Enter 激活按钮。输入框内不触发全局快捷键。"]
       ].map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join("")+'</dl>'+
       '<h3>数据边界</h3><p>地图、事件与 LOGOS 求值供研究者使用。感知页只列下一拍可读端口与可写输出。灯和漫游体执行 LOGOS/0，没有接入模型或 Creature 生命周期。昼夜只影响表现。</p>'+
       '<p>历史只读，回放到最新拍即停。导出保存当前分支完整历史，离线刷新会重置。每分支最多 12,000 拍、256 次干预，每会话最多 8 条分支。</p>',"知道了",null);
@@ -686,6 +703,9 @@
     draw();
   }
   canvas.oncontextmenu=e=>e.preventDefault();
+  // A touch selection can open an inspector under the finger on pointerup.
+  // Suppress the subsequent compatibility click onto its newly exposed actions.
+  canvas.addEventListener("touchend",e=>{if(e.cancelable)e.preventDefault();},{passive:false});
   canvas.onpointerdown=e=>{
     if(!s||!r.ids)return;
     mouseFocus=true;
@@ -697,7 +717,7 @@
     const prev=fingers.get(e.pointerId);
     if(!prev){
       if(e.pointerType==="mouse"){
-        keyboardCell=null;
+        keyboardCell=null;pointerCell={x:e.offsetX,y:e.offsetY};
         showHit(pick(e),e.offsetX,e.offsetY);
       }
       return;
@@ -729,7 +749,7 @@
   function keyboardMove(dx,dz){
     const from=keyboardCell||target()||{x:Math.floor(r.tx),z:Math.floor(r.tz)};
     const x=clamp(from.x+dx,0,W.W-1),z=clamp(from.z+dz,0,W.D-1);
-    keyboardCell={x,z};leaveFollow();
+    pointerCell=null;keyboardCell={x,z};leaveFollow();
     const a=W.at(s,x,z),y=a?.y??W.top(s,x,z)+1;
     let [u,v]=r.project(x+.5,y,z+.5);
     if(u<r.w*.2||u>r.w*.8||v<r.h*.2||v>r.h*.8){r.focus({x,y,z});u=r.cx;v=r.my;}
@@ -771,7 +791,9 @@
     const events=s.events.filter(e=>e.tick===tick&&e.kind!=="edit"&&e.kind!=="move");
     const notes=[...edits.map(e=>O.edits[e.op]),...events.map(e=>O.eventNames[e.kind])];
     set("timeHint","T"+tick+(notes.length?" · "+[...new Set(notes)].join(" / "):""));
-    el("timeHint").hidden=false;el("timeHint").style.left=ratio*100+"%";
+    const hint=el("timeHint");hint.hidden=false;
+    const inset=hint.offsetWidth/2+5;
+    hint.style.left=clamp(rect.width*ratio,inset-rect.left,innerWidth-rect.left-inset)+"px";
   };
   el("time").onpointerleave=()=>{el("timeHint").hidden=true;};
   el("branches").onchange=e=>{pause();setMode("select");void ask({type:"switch",id:+e.target.value});};
@@ -781,6 +803,10 @@
     if(e.key==="Escape"){e.preventDefault();panel("");canvas.focus();}
   };
   on("showTree",()=>{panel("tree");paintTree();});
+  function showWorld(){
+    if(s)show("世界状态",U.worldStatus(view,el("sun").textContent),"知道了",null);
+  }
+  on("worldStatus",showWorld);on("worldTree",showWorld);
   on("findObject",openSearch);
   on("browse",()=>{panel("tree");paintTree();if(treeOpen)el("query").focus();});
   on("showInspector",()=>panel("inspector"));
@@ -879,6 +905,7 @@
     if(t){if(modal.open)modal.close();seek(+t.dataset.tick);return;}
     const jump=e.target.closest("[data-jump]");
     if(jump){
+      if(modal.open)modal.close();
       const id=jump.dataset.jump;
       const a=W.get(s,id);
       if(!a){toast("该拍找不到对象，请回到更早的时间点");return;}
@@ -926,6 +953,13 @@
     }
     if((key===" "||key==="enter")&&e.target.closest("button,summary"))return;
     if(key==="/"){e.preventDefault();openSearch();return;}
+    if(key==="["||key==="]"){
+      const list=s.entities.filter(a=>a.proc||a.kind==="card"||a.kind==="cell");
+      if(!list.length){toast("没有可切换的装置");return;}
+      const index=list.findIndex(a=>a.id===selected),forward=key==="]";
+      const a=list[(index<0?(forward?0:list.length-1):index+(forward?1:-1)+list.length)%list.length];
+      setMode("select");panel("");select(a.id);r.focus(a);clearHover();draw();return;
+    }
     if(key==="f"){focus();return;}
     if(key==="m"){changeMap(!r.plan);return;}
     if(key==="y"){el("heightMap").click();return;}
@@ -935,7 +969,7 @@
       e.preventDefault();leaveFollow();clearHover();const [x,z]=pan[key];r.pan(x*r.unit,z*r.unit);draw();return;
     }
     const keys={" ":"play",arrowleft:"back",arrowright:"step",g:"grid",h:"home",v:"expand","?":"help",i:"showInspector",
-      n:"toggleMap",l:"links",r:"zoomReset",p:"pin",t:"goto","+":"zoomIn","=":"zoomIn","-":"zoomOut"};
+      n:"toggleMap",l:"links",o:"worldStatus",r:"zoomReset",p:"pin",t:"goto","+":"zoomIn","=":"zoomIn","-":"zoomOut"};
     if(Object.hasOwn(keys,key)){
       e.preventDefault();
       if(!e.repeat||["arrowright","arrowleft","+","-","="].includes(key))el(keys[key]).click();

@@ -24,7 +24,7 @@
     <select id="branches" title="切换世界分支" aria-label="切换世界分支"></select>
     <button id="fresh" title="新世界与内置实验" aria-label="新世界与内置实验" data-icon="plus"><span>新世界</span></button>
   </div>
-  <div class="daylight"><span id="dayIcon" aria-hidden="true"></span><span id="sun"></span><span id="seed"></span></div>
+  <button id="worldStatus" class="daylight" title="世界状态 [O]" aria-label="世界状态"><span id="dayIcon" aria-hidden="true"></span><span id="sun"></span><span id="seed"></span><span data-icon="down"></span></button>
   <div class="files">
     <button id="load" title="导入世界" aria-label="导入世界" data-icon="folder"><span>导入</span></button>
     <input type="file" id="file" accept=".json" hidden>
@@ -88,7 +88,7 @@
   </main>
   <aside id="tree" aria-label="世界实体">
     <div class="heading">
-      <span data-icon="layers"></span><span>世界实体</span><span id="total" class="count"></span>
+      <span data-icon="layers"></span><button id="worldTree" title="世界状态 [O]">世界实体<span id="total" class="count"></span></button>
       <button id="findObject" data-icon="search" title="查找全部实体 [/]" aria-label="查找全部实体" aria-expanded="false"></button>
       <button class="close-panel" data-icon="close" aria-label="关闭世界实体"></button>
     </div>
@@ -115,7 +115,7 @@
       <button data-tab="process">程序</button>
       <button data-tab="log">记录</button>
     </div>
-    <div id="comparison" hidden></div>
+    <div id="comparison" tabindex="0" role="region" aria-label="状态对照" hidden></div>
     <div id="details" class="scroll" role="region" tabindex="0" aria-label="所选对象详情"></div>
     <div id="actions"></div>
   </aside>

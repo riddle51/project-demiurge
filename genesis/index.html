@@ -73,6 +73,8 @@ header{height:60px;gap:19px;padding:0 20px;border-bottom:1px solid var(--rim);ba
 .daylight{position:absolute;left:50%;transform:translateX(-50%);gap:10px;color:#ebf0e4;font-size:13px;white-space:nowrap}
 #dayIcon{color:var(--gold)}
 #dayIcon svg{width:19px;height:19px}
+.daylight span:last-child svg{width:13px;height:13px;color:var(--muted)}
+#worldTree{color:var(--txt)}
 #seed{color:var(--dim);font:12px var(--mono);border-left:1px solid var(--edge);padding-left:14px;letter-spacing:.6px;margin-left:5px}
 #layout{position:relative;display:grid;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr);container:workspace / size}
 body.inspect:not(.focus) #layout{grid-template-columns:minmax(0,1fr) var(--side)}
@@ -187,7 +189,7 @@ details .thumb .sprite{width:24px;height:24px}
   .tag b{animation:committed .26s ease-out}
   @keyframes committed{from{opacity:.3;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 }
-#toast{z-index:12;bottom:132px;color:var(--mint);padding:11px 18px;pointer-events:none;overflow-wrap:anywhere}
+#toast{z-index:12;bottom:6px;color:var(--mint);padding:7px 16px;pointer-events:none;overflow-wrap:anywhere}
 
 /* Inspection stays beside the scene. Only this column scrolls during debugging. */
 #inspector{display:none;flex-direction:column;min-width:0;min-height:0;background:var(--panel);border-left:1px solid var(--rim)}
@@ -281,6 +283,11 @@ details .thumb .sprite{width:24px;height:24px}
 #comparison .row span{overflow-wrap:anywhere}
 .pinHead{font-size:12px}
 #unpin{padding:0;min-width:27px;height:27px;margin-left:auto}
+#compareSource{width:100%;height:30px;color:var(--mint);font-size:12px;border-color:#375555;margin-top:6px}
+.code.before{background:#332128;border-left-color:var(--danger)}
+.code.after{background:#132f2b;border-left-color:var(--mint)}
+.census{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:9px 4px;margin-bottom:12px}
+.census>span{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--txt)}
 
 /* A single transport for live and historical ticks. */
 footer{min-width:0;background:#0d191f;border-top:1px solid var(--edge);z-index:5}
@@ -310,7 +317,7 @@ nav select{margin-left:6px;font:14px var(--mono);height:35px;min-width:58px;back
 #marks i{position:absolute;top:1px;height:7px;width:3px;transform:translateX(-50%);border-radius:2px;background:#84cedb}
 #marks i.alert{background:var(--danger)}
 #marks i.edit{background:var(--gold);transform:translate(-50%,2px) rotate(45deg);height:6px;width:6px;border-radius:1px}
-#timeHint{position:absolute;bottom:36px;white-space:nowrap;padding:5px 9px;transform:translateX(-50%);color:var(--txt);font-size:12px;pointer-events:none;z-index:5}
+#timeHint{position:absolute;bottom:36px;width:max-content;max-width:min(360px,92vw);padding:5px 9px;transform:translateX(-50%);color:var(--txt);font-size:12px;pointer-events:none;z-index:5}
 .replay{gap:7px}
 .replay button{font-size:13px;border-color:var(--edge);color:#d6e4e1}
 .replay #until[aria-pressed=true],.past #fork{background:#483a25;color:var(--gold);border-color:#856738}
@@ -498,7 +505,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   #evaluation{grid-template-columns:auto minmax(65px,1fr) auto minmax(65px,auto);font-size:12px;padding:6px 8px;gap:5px}
   #answer{max-width:28vw}
   #evaluation input{padding-inline:6px}
-  #toast{bottom:146px;font-size:12px}
+  #toast{top:106px;bottom:auto;font-size:12px}
   #modalBody{padding:12px 15px 0}
   #tree.open .world-stats{padding:6px 12px}
 }
@@ -596,7 +603,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   .brushInfo{padding:0}
   #history{top:54px;padding:4px 8px}
   #overlayLegend{top:85px;padding:4px 7px}
-  #toast{bottom:84px}
+  #toast{top:6px;bottom:auto}
   #logBody{height:103px}
   #comparison{max-height:20%}
 }
@@ -613,6 +620,14 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   .inspect:not(.focus) :is(#zoom,#atlas,.tools,#tags){display:none}
   .inspect:not(.focus) #overlayLegend{top:auto;bottom:5px}
   .inspect:not(.focus) #history{display:none}
+}
+@container (width<455px) and (height>=325px){
+  .editing #zoom{bottom:calc(var(--inset) + 161px)}
+  .editing #atlas:not(.closed){bottom:calc(var(--inset) + 161px)}
+  .editing #compass{display:none}
+}
+@container (width<455px) and (height<325px){
+  .brushes,.brushInfo span{display:none}
 }
 @container (height<190px){
   #atlas,#zoom,#history,#tags,#overlayLegend,.camera,.tools,#palette{display:none}
@@ -650,7 +665,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
     <select id="branches" title="切换世界分支" aria-label="切换世界分支"></select>
     <button id="fresh" title="新世界与内置实验" aria-label="新世界与内置实验" data-icon="plus"><span>新世界</span></button>
   </div>
-  <div class="daylight"><span id="dayIcon" aria-hidden="true"></span><span id="sun"></span><span id="seed"></span></div>
+  <button id="worldStatus" class="daylight" title="世界状态 [O]" aria-label="世界状态"><span id="dayIcon" aria-hidden="true"></span><span id="sun"></span><span id="seed"></span><span data-icon="down"></span></button>
   <div class="files">
     <button id="load" title="导入世界" aria-label="导入世界" data-icon="folder"><span>导入</span></button>
     <input type="file" id="file" accept=".json" hidden>
@@ -714,7 +729,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
   </main>
   <aside id="tree" aria-label="世界实体">
     <div class="heading">
-      <span data-icon="layers"></span><span>世界实体</span><span id="total" class="count"></span>
+      <span data-icon="layers"></span><button id="worldTree" title="世界状态 [O]">世界实体<span id="total" class="count"></span></button>
       <button id="findObject" data-icon="search" title="查找全部实体 [/]" aria-label="查找全部实体" aria-expanded="false"></button>
       <button class="close-panel" data-icon="close" aria-label="关闭世界实体"></button>
     </div>
@@ -741,7 +756,7 @@ dialog .heading{border-bottom:1px solid var(--rim);justify-content:space-between
       <button data-tab="process">程序</button>
       <button data-tab="log">记录</button>
     </div>
-    <div id="comparison" hidden></div>
+    <div id="comparison" tabindex="0" role="region" aria-label="状态对照" hidden></div>
     <div id="details" class="scroll" role="region" tabindex="0" aria-label="所选对象详情"></div>
     <div id="actions"></div>
   </aside>
@@ -2324,6 +2339,27 @@ self.onmessage = ({data})=>{
     }
     return links;
   }
+  function overview(s){
+    const counts={},processes={},issues=[];
+    let total=0,capacity=0,lights=0,travel=0;
+    for(const a of s.entities){
+      counts[a.kind]=(counts[a.kind]||0)+1;
+      // Count the actual banks, never the power each lamp happens to read.
+      if(a.capacity){total+=a.energy;capacity+=a.capacity;}
+      if(a.light)lights++;
+      if(a.travel)travel+=a.travel;
+      if(a.proc)processes[a.proc.status]=(processes[a.proc.status]||0)+1;
+      const flags=[];
+      if(a.proc?.status==="fault")flags.push("程序故障");
+      if(a.kind==="lamp"&&!a.cell)flags.push("未接电池");
+      else if(a.proc?.status==="unpowered")flags.push("断电");
+      if(a.kind==="cell"&&!a.energy)flags.push("电量耗尽");
+      if(a.copyFailed)flags.push("读写失败");
+      if(a.blocked)flags.push("阻挡标志已置位");
+      if(flags.length)issues.push({id:a.id,flags});
+    }
+    return {counts,processes,issues,total,capacity,lights,travel};
+  }
   function variables(s,a){
     return {"world.time":s.tick,"world.seed":s.seed,"world.spent":s.spent,
       ...(a?{"self.x":a.x,"self.y":a.y,"self.z":a.z}:{}),
@@ -2394,7 +2430,17 @@ self.onmessage = ({data})=>{
     if(pin.source!==next.source)rows.push(["源码",pin.source?"已固定":"空",next.source?"不同":"空"]);
     return rows;
   }
-  G.Observation=Object.freeze({local,connections,variables,testCondition,matchEvent,cue,filterEvents,related,snapshot,compare,
+  // Bound the changed span by equal leading and trailing lines. This is not
+  // a minimal diff. A full-list comparison is unnecessary for short programs.
+  function sourceSpan(before,after){
+    const a=before?before.split("\n"):[],b=after?after.split("\n"):[];
+    let start=0,tail=0;
+    const limit=Math.min(a.length,b.length);
+    while(start<limit&&a[start]===b[start])start++;
+    while(tail+start<limit&&a.at(-1-tail)===b.at(-1-tail))tail++;
+    return {start,before:a.slice(start,a.length-tail),after:b.slice(start,b.length-tail)};
+  }
+  G.Observation=Object.freeze({local,connections,overview,variables,testCondition,matchEvent,cue,filterEvents,related,snapshot,compare,sourceSpan,
     eventNames,edits,stages,mats,groups});
 })(globalThis.Logos);
 
@@ -2458,7 +2504,7 @@ self.onmessage = ({data})=>{
   const section=t=>'<div class="section">'+t+'</div>';
   const row=(label,value,cls="")=>'<div class="row"><span>'+label+'</span><strong class="'+cls+'">'+value+'</strong></div>';
   const button=(id,label,k="")=>'<button class="plain" id="'+id+'">'+(k?icon(k):"")+label+'</button>';
-  const jump=id=>'<button class="link" data-jump="'+id+'">'+id+'</button>';
+  const jump=id=>'<button type="button" class="link" data-jump="'+id+'">'+id+'</button>';
   const status=a=>a.proc?stages[a.proc.status]:a.kind==="cell"?(a.energy?"可供电":"空"):a.kind==="card"?(a.program?"已写入":"空白"):"静态";
   const sprite=a=>'<img class="sprite" alt="" draggable="false" src="'+Art.portrait(a).url+'">';
   const brief=a=>a.kind==="lamp"?(a.light?"点亮":"熄灭"):a.proc&&["unpowered","fault","done"].includes(a.proc.status)?status(a):
@@ -2584,16 +2630,41 @@ self.onmessage = ({data})=>{
     return list.map(e=>line(e.tick,e.id,O.eventNames[e.kind]||e.kind,e.message,
       O.groups.attention.includes(e.kind)||e.kind==="edit",e.seq)).join("")||'<p class="note">当前事件窗口内没有匹配记录。</p>';
   }
-  function comparison(pin,next){
+  function worldStatus(view,date){
+    const s=view.state,{counts,processes,issues,total,capacity,lights,travel}=O.overview(s);
+    const entities=W.KINDS.filter(k=>counts[k]).map(k=>'<span>'+symbol(k)+W.NAMES[k]+" "+counts[k]+'</span>').join("");
+    const flags=issues.map(a=>row(jump(a.id),a.flags.join(" · "),"warn")).join("");
+    return '<div class="relationTitle">'+icon("layers")+'全局观察 · B'+view.id+" · T"+s.tick+" / "+view.tip+'</div>'+
+      row("日期与种子",date+" · "+s.seed)+row("累计干预",s.revision+" / "+G.Replay.OPS)+
+      section("在场实体 · "+s.entities.length+" / "+W.MAX_ENTITIES)+'<div class="census">'+entities+'</div>'+
+      row("当前亮灯",lights+" / "+(counts.lamp||0))+row("在场漫游体累计步数",travel)+
+      row("现有储能 / 容量",total+" / "+capacity+" E")+row("世界累计支出",s.spent+" E")+
+      '<p class="note">储能合计只计在场电池和漫游体。研究者可以增减实体和能量。</p>'+
+      section("进程与状态标志")+
+      (Object.entries(processes).map(([k,n])=>row(stages[k],n)).join("")||'<p class="note">当前没有进程。</p>')+
+      (flags||'<p class="note">没有故障、断电、阻挡或读写失败标志。</p>');
+  }
+  function comparison(pin,next,present){
     if(!pin)return "";
     const diff=O.compare(pin,next);
-    const content=pin.id!==next?.id?'<div class="note">选择 '+jump(pin.id)+' 查看同 ID 差异</div>':
+    const content=!present?'<div class="note">此拍没有该 ID，暂时无法对照。</div>':
+      pin.id!==next?.id?'<div class="note">选择 '+jump(pin.id)+' 查看同 ID 差异</div>':
       diff.length?diff.map(([label,before,after])=>row(esc(label),esc(before)+" → "+esc(after))).join(""):'<p class="note">对照字段相同</p>';
     return '<div class="pinHead">'+icon("pin")+'对照 B'+pin.branch+" · T"+pin.tick+" · "+pin.id+
-      '<button id="unpin" aria-label="清除对照">'+icon("close")+'</button></div>'+content;
+      '<button id="unpin" aria-label="清除对照">'+icon("close")+'</button></div>'+content+
+      (next?.id===pin.id&&pin.source!==next.source?button("compareSource","查看源码变化","code"):"");
+  }
+  function compareSource(pin,next){
+    const {start,before,after}=O.sourceSpan(pin.source,next.source);
+    const part=(a,label,lines,side)=>section(label+" · B"+a.branch+" · T"+a.tick)+
+      (lines.length?'<div class="code '+side+'" tabindex="0" role="region" aria-label="'+label+'">'+lines.map((line,i)=>
+        '<div><b aria-hidden="true">'+(start+i+1)+'</b>'+tint(line)+'</div>').join("")+'</div>':
+        '<p class="note">此侧在该范围内没有行。</p>');
+    return '<p class="note">从第 '+(start+1)+' 行开始不同。这里省略相同的开头和结尾，保留中间所有行。</p>'+
+      part(pin,"固定时",before,"before")+part(next,"当前",after,"after");
   }
   G.Panels=Object.freeze({esc,idNum,icon,symbol,sprite,tag,brief,status,describe,processInfo,ports,
-    ticks,line,events,comparison,section,row,jump});
+    ticks,line,events,worldStatus,comparison,compareSource,section,row,jump});
 })(globalThis.Logos);
 </script>
 <script>(function(){
@@ -2608,6 +2679,8 @@ self.onmessage = ({data})=>{
   const {esc,icon,tag,sprite,section,row,jump}=U;
   all("[data-icon]").forEach(b=>b.insertAdjacentHTML("afterbegin",icon(b.dataset.icon)));
   const canvas=el("canvas"),r=new Renderer(canvas),modal=el("modal"),body=document.body;
+  const controls=all("header,footer,#tree,#inspector,#scene button");
+  controls.forEach(node=>{node.inert=true;});
   const compact=matchMedia("(max-width: 850px), (max-height: 535px)");
   const stacked=matchMedia("(max-width: 619px) and (min-height: 536px)");
   const on=(id,fn)=>el(id).onclick=fn;
@@ -2636,7 +2709,7 @@ self.onmessage = ({data})=>{
   let view,s,selected="lamp-001",hover=null,mode="select",kind="pine",material=1;
   let pane="events",tab="state",running=false,busy=false,follow=false,pendingSeek=null;
   let lastPaint="",toastTimer,transport,applyForm,clock,redraw=false,editTarget=null;
-  let pin=null,condition=null,watchHit=null,relatedOnly=false,keyboardCell=null,showLinks=false;
+  let pin=null,condition=null,watchHit=null,relatedOnly=false,keyboardCell=null,pointerCell=null,showLinks=false;
   let miniClosed=true,miniOverride=null;
   let treeOpen=false,inspectorOpen=!compact.matches;
   const current=()=>typeof selected==="string"&&s?W.get(s,selected):null;
@@ -2688,16 +2761,25 @@ self.onmessage = ({data})=>{
         Math.sqrt(1650000/(rect.width*rect.height)));
       r.resize(Math.max(1,Math.floor(rect.width*scale)),Math.max(1,Math.floor(rect.height*scale)));
       if(follow&&current())r.focus(current());
+      if(keyboardCell)hover=W.at(s,keyboardCell.x,keyboardCell.z)?.id||keyboardCell;
       r.draw(s,selected,hover);
       overlays();
       if(!miniClosed&&!body.classList.contains("focus"))Atlas.miniature(r,s,selected,el("mini").querySelector("svg"));
       paintTags();
+      if(keyboardCell){
+        const {x,z}=keyboardCell;
+        const [u,v]=r.project(x+.5,W.top(s,x,z)+1,z+.5);
+        showHit(hover,u*rect.width/r.w,v*rect.height/r.h,true);
+      }else if(pointerCell){
+        const {x,y}=pointerCell;
+        showHit(r.pick(x*r.w/rect.width,y*r.h/rect.height),x,y);
+      }
       el("compass").style.transform="rotate("+Math.atan2(r.sy,r.cy*r.sp)+"rad)";
       set("zoomReset",Number(r.zoom.toFixed(1))+"×");
     });
   }
   function clearHover(){
-    hover=null;keyboardCell=null;el("hint").hidden=true;set("coords","X —　Y —　Z —");
+    hover=null;keyboardCell=null;pointerCell=null;el("hint").hidden=true;set("coords","X —　Y —　Z —");
   }
   function resetMap(overview=false){
     follow=false;clearHover();
@@ -2978,6 +3060,7 @@ self.onmessage = ({data})=>{
         if(!active)content+='</details>';
       }
       html("objects",content||'<p class="note">没有匹配项</p>');
+      if(!treeOpen)el("objects").querySelector(".current")?.scrollIntoView({block:"nearest"});
     }
     let count=0;
     for(const a of s.entities){
@@ -3015,8 +3098,10 @@ self.onmessage = ({data})=>{
     el("pin").disabled=!a&&!pin;pressed(el("pin"),!!pin);
     el("pin").title=pin?"清除对照 [P]":"固定当前对象的状态 [P]";
     if(pin){
-      html("comparison",U.comparison(pin,O.snapshot(view,a)));
+      const next=O.snapshot(view,a);
+      html("comparison",U.comparison(pin,next,W.get(s,pin.id)));
       on("unpin",togglePin);
+      if(el("compareSource"))on("compareSource",()=>show("源码对照 · "+pin.id,U.compareSource(pin,next),"知道了",null,"editor"));
     }
     const content=tab==="log"?U.events(O.filterEvents(s.events,{id:a.id})):
       tab==="process"?U.processInfo(a):tab==="ports"?U.ports(s,a):U.describe(s,obj);
@@ -3124,7 +3209,10 @@ self.onmessage = ({data})=>{
     });
   }
   function render(){
-    el("loading").hidden=true;
+    if(!el("loading").hidden){
+      el("loading").hidden=true;
+      controls.forEach(node=>{node.inert=false;});
+    }
     set("total",s.entities.length);set("spent",s.spent+" E");set("revisions",s.revision);
     paintTime();paintTree();inspect();paintLog();draw();
   }
@@ -3192,7 +3280,7 @@ self.onmessage = ({data})=>{
       '<p>按 L 显示全局连接。实线是灯选定的电池，虚线是该进程唯一相邻的程序卡。连线只代表当前连接，供电余量和实际读写请看状态与记录。</p>'+
       '<h3>键盘</h3><dl class="keys">'+[
         ["空格 · ← →","运行 / 暂停 · 退一拍 / 前进一拍"],["T · P","跳转时刻 · 固定或清除对照"],["/ · F · I","查找实体 · 聚焦 · 检查器"],["M · G · Y","地图切换 · 网格 · 俯视高度"],["H · R · N","全图 · 初始视角 · 小地图"],["W A S D · + −","平移 · 缩放"],["V · Esc","专注视图 · 取消操作或关闭"],["1 2 3 4 5","选择 · 移动 · 放置 · 地形 · 移除"],
-        ["地图焦点","方向键逐格定位，Enter 选择或应用工具。按 Esc 退出逐格操作。"],["按钮焦点","空格和 Enter 激活按钮。输入框内不触发全局快捷键。"]
+        ["[　] · O","上一个 / 下一个装置 · 世界状态"],["地图焦点","方向键逐格定位，Enter 选择或应用工具。按 Esc 退出逐格操作。"],["按钮焦点","空格和 Enter 激活按钮。输入框内不触发全局快捷键。"]
       ].map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join("")+'</dl>'+
       '<h3>数据边界</h3><p>地图、事件与 LOGOS 求值供研究者使用。感知页只列下一拍可读端口与可写输出。灯和漫游体执行 LOGOS/0，没有接入模型或 Creature 生命周期。昼夜只影响表现。</p>'+
       '<p>历史只读，回放到最新拍即停。导出保存当前分支完整历史，离线刷新会重置。每分支最多 12,000 拍、256 次干预，每会话最多 8 条分支。</p>',"知道了",null);
@@ -3284,6 +3372,9 @@ self.onmessage = ({data})=>{
     draw();
   }
   canvas.oncontextmenu=e=>e.preventDefault();
+  // A touch selection can open an inspector under the finger on pointerup.
+  // Suppress the subsequent compatibility click onto its newly exposed actions.
+  canvas.addEventListener("touchend",e=>{if(e.cancelable)e.preventDefault();},{passive:false});
   canvas.onpointerdown=e=>{
     if(!s||!r.ids)return;
     mouseFocus=true;
@@ -3295,7 +3386,7 @@ self.onmessage = ({data})=>{
     const prev=fingers.get(e.pointerId);
     if(!prev){
       if(e.pointerType==="mouse"){
-        keyboardCell=null;
+        keyboardCell=null;pointerCell={x:e.offsetX,y:e.offsetY};
         showHit(pick(e),e.offsetX,e.offsetY);
       }
       return;
@@ -3327,7 +3418,7 @@ self.onmessage = ({data})=>{
   function keyboardMove(dx,dz){
     const from=keyboardCell||target()||{x:Math.floor(r.tx),z:Math.floor(r.tz)};
     const x=clamp(from.x+dx,0,W.W-1),z=clamp(from.z+dz,0,W.D-1);
-    keyboardCell={x,z};leaveFollow();
+    pointerCell=null;keyboardCell={x,z};leaveFollow();
     const a=W.at(s,x,z),y=a?.y??W.top(s,x,z)+1;
     let [u,v]=r.project(x+.5,y,z+.5);
     if(u<r.w*.2||u>r.w*.8||v<r.h*.2||v>r.h*.8){r.focus({x,y,z});u=r.cx;v=r.my;}
@@ -3369,7 +3460,9 @@ self.onmessage = ({data})=>{
     const events=s.events.filter(e=>e.tick===tick&&e.kind!=="edit"&&e.kind!=="move");
     const notes=[...edits.map(e=>O.edits[e.op]),...events.map(e=>O.eventNames[e.kind])];
     set("timeHint","T"+tick+(notes.length?" · "+[...new Set(notes)].join(" / "):""));
-    el("timeHint").hidden=false;el("timeHint").style.left=ratio*100+"%";
+    const hint=el("timeHint");hint.hidden=false;
+    const inset=hint.offsetWidth/2+5;
+    hint.style.left=clamp(rect.width*ratio,inset-rect.left,innerWidth-rect.left-inset)+"px";
   };
   el("time").onpointerleave=()=>{el("timeHint").hidden=true;};
   el("branches").onchange=e=>{pause();setMode("select");void ask({type:"switch",id:+e.target.value});};
@@ -3379,6 +3472,10 @@ self.onmessage = ({data})=>{
     if(e.key==="Escape"){e.preventDefault();panel("");canvas.focus();}
   };
   on("showTree",()=>{panel("tree");paintTree();});
+  function showWorld(){
+    if(s)show("世界状态",U.worldStatus(view,el("sun").textContent),"知道了",null);
+  }
+  on("worldStatus",showWorld);on("worldTree",showWorld);
   on("findObject",openSearch);
   on("browse",()=>{panel("tree");paintTree();if(treeOpen)el("query").focus();});
   on("showInspector",()=>panel("inspector"));
@@ -3477,6 +3574,7 @@ self.onmessage = ({data})=>{
     if(t){if(modal.open)modal.close();seek(+t.dataset.tick);return;}
     const jump=e.target.closest("[data-jump]");
     if(jump){
+      if(modal.open)modal.close();
       const id=jump.dataset.jump;
       const a=W.get(s,id);
       if(!a){toast("该拍找不到对象，请回到更早的时间点");return;}
@@ -3524,6 +3622,13 @@ self.onmessage = ({data})=>{
     }
     if((key===" "||key==="enter")&&e.target.closest("button,summary"))return;
     if(key==="/"){e.preventDefault();openSearch();return;}
+    if(key==="["||key==="]"){
+      const list=s.entities.filter(a=>a.proc||a.kind==="card"||a.kind==="cell");
+      if(!list.length){toast("没有可切换的装置");return;}
+      const index=list.findIndex(a=>a.id===selected),forward=key==="]";
+      const a=list[(index<0?(forward?0:list.length-1):index+(forward?1:-1)+list.length)%list.length];
+      setMode("select");panel("");select(a.id);r.focus(a);clearHover();draw();return;
+    }
     if(key==="f"){focus();return;}
     if(key==="m"){changeMap(!r.plan);return;}
     if(key==="y"){el("heightMap").click();return;}
@@ -3533,7 +3638,7 @@ self.onmessage = ({data})=>{
       e.preventDefault();leaveFollow();clearHover();const [x,z]=pan[key];r.pan(x*r.unit,z*r.unit);draw();return;
     }
     const keys={" ":"play",arrowleft:"back",arrowright:"step",g:"grid",h:"home",v:"expand","?":"help",i:"showInspector",
-      n:"toggleMap",l:"links",r:"zoomReset",p:"pin",t:"goto","+":"zoomIn","=":"zoomIn","-":"zoomOut"};
+      n:"toggleMap",l:"links",o:"worldStatus",r:"zoomReset",p:"pin",t:"goto","+":"zoomIn","=":"zoomIn","-":"zoomOut"};
     if(Object.hasOwn(keys,key)){
       e.preventDefault();
       if(!e.repeat||["arrowright","arrowleft","+","-","="].includes(key))el(keys[key]).click();

@@ -58,7 +58,7 @@
   const section=t=>'<div class="section">'+t+'</div>';
   const row=(label,value,cls="")=>'<div class="row"><span>'+label+'</span><strong class="'+cls+'">'+value+'</strong></div>';
   const button=(id,label,k="")=>'<button class="plain" id="'+id+'">'+(k?icon(k):"")+label+'</button>';
-  const jump=id=>'<button class="link" data-jump="'+id+'">'+id+'</button>';
+  const jump=id=>'<button type="button" class="link" data-jump="'+id+'">'+id+'</button>';
   const status=a=>a.proc?stages[a.proc.status]:a.kind==="cell"?(a.energy?"可供电":"空"):a.kind==="card"?(a.program?"已写入":"空白"):"静态";
   const sprite=a=>'<img class="sprite" alt="" draggable="false" src="'+Art.portrait(a).url+'">';
   const brief=a=>a.kind==="lamp"?(a.light?"点亮":"熄灭"):a.proc&&["unpowered","fault","done"].includes(a.proc.status)?status(a):
@@ -184,14 +184,39 @@
     return list.map(e=>line(e.tick,e.id,O.eventNames[e.kind]||e.kind,e.message,
       O.groups.attention.includes(e.kind)||e.kind==="edit",e.seq)).join("")||'<p class="note">当前事件窗口内没有匹配记录。</p>';
   }
-  function comparison(pin,next){
+  function worldStatus(view,date){
+    const s=view.state,{counts,processes,issues,total,capacity,lights,travel}=O.overview(s);
+    const entities=W.KINDS.filter(k=>counts[k]).map(k=>'<span>'+symbol(k)+W.NAMES[k]+" "+counts[k]+'</span>').join("");
+    const flags=issues.map(a=>row(jump(a.id),a.flags.join(" · "),"warn")).join("");
+    return '<div class="relationTitle">'+icon("layers")+'全局观察 · B'+view.id+" · T"+s.tick+" / "+view.tip+'</div>'+
+      row("日期与种子",date+" · "+s.seed)+row("累计干预",s.revision+" / "+G.Replay.OPS)+
+      section("在场实体 · "+s.entities.length+" / "+W.MAX_ENTITIES)+'<div class="census">'+entities+'</div>'+
+      row("当前亮灯",lights+" / "+(counts.lamp||0))+row("在场漫游体累计步数",travel)+
+      row("现有储能 / 容量",total+" / "+capacity+" E")+row("世界累计支出",s.spent+" E")+
+      '<p class="note">储能合计只计在场电池和漫游体。研究者可以增减实体和能量。</p>'+
+      section("进程与状态标志")+
+      (Object.entries(processes).map(([k,n])=>row(stages[k],n)).join("")||'<p class="note">当前没有进程。</p>')+
+      (flags||'<p class="note">没有故障、断电、阻挡或读写失败标志。</p>');
+  }
+  function comparison(pin,next,present){
     if(!pin)return "";
     const diff=O.compare(pin,next);
-    const content=pin.id!==next?.id?'<div class="note">选择 '+jump(pin.id)+' 查看同 ID 差异</div>':
+    const content=!present?'<div class="note">此拍没有该 ID，暂时无法对照。</div>':
+      pin.id!==next?.id?'<div class="note">选择 '+jump(pin.id)+' 查看同 ID 差异</div>':
       diff.length?diff.map(([label,before,after])=>row(esc(label),esc(before)+" → "+esc(after))).join(""):'<p class="note">对照字段相同</p>';
     return '<div class="pinHead">'+icon("pin")+'对照 B'+pin.branch+" · T"+pin.tick+" · "+pin.id+
-      '<button id="unpin" aria-label="清除对照">'+icon("close")+'</button></div>'+content;
+      '<button id="unpin" aria-label="清除对照">'+icon("close")+'</button></div>'+content+
+      (next?.id===pin.id&&pin.source!==next.source?button("compareSource","查看源码变化","code"):"");
+  }
+  function compareSource(pin,next){
+    const {start,before,after}=O.sourceSpan(pin.source,next.source);
+    const part=(a,label,lines,side)=>section(label+" · B"+a.branch+" · T"+a.tick)+
+      (lines.length?'<div class="code '+side+'" tabindex="0" role="region" aria-label="'+label+'">'+lines.map((line,i)=>
+        '<div><b aria-hidden="true">'+(start+i+1)+'</b>'+tint(line)+'</div>').join("")+'</div>':
+        '<p class="note">此侧在该范围内没有行。</p>');
+    return '<p class="note">从第 '+(start+1)+' 行开始不同。这里省略相同的开头和结尾，保留中间所有行。</p>'+
+      part(pin,"固定时",before,"before")+part(next,"当前",after,"after");
   }
   G.Panels=Object.freeze({esc,idNum,icon,symbol,sprite,tag,brief,status,describe,processInfo,ports,
-    ticks,line,events,comparison,section,row,jump});
+    ticks,line,events,worldStatus,comparison,compareSource,section,row,jump});
 })(globalThis.Logos);
