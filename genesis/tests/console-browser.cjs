@@ -112,9 +112,14 @@ async function verify(browser,url,local){
     await jump(5);assert.ok(await loc("#editor").isDisabled());
     await click("#play");await waitTick(7);await stopped();
     assert.deepEqual(await exported(),reference.save(),"historical play overshot its tip");
+    await click('[data-pane="events"]');
+    const parentEvents=await content("#console");
     await jump(5);await click("#fork");await page.waitForFunction(()=>document.querySelector("#branches").value==="2");
     await click("#power");await page.fill("#energy","8");await click("#confirm");await modalClosed();
     assert.match(await content("#comparison"),/96 \/ 100 → 8 \/ 100/);
+    assert.match(await content("#console"),/设置 E \/ C = 8 \/ 100/);
+    assert.equal(await loc("#energyMeter").getAttribute("aria-valuenow"),"8");
+    await click("#collapse");
     await snap("pin");
     await click("#editor");await click("#alt");await click("#confirm");await modalClosed();
     await click("#compareSource");
@@ -123,6 +128,9 @@ async function verify(browser,url,local){
     await assertClean("source comparison");await click("#close");
     await click("#unpin");
     await page.selectOption("#branches","1");await waitTick(7);
+    await click('[data-pane="events"]');
+    assert.equal(await content("#console"),parentEvents,"same-sequence fork events leaked back into the parent");
+    await click("#collapse");
     assert.deepEqual(await exported(),reference.save(),"fork changed parent");
     await click("#editor");await page.fill("#source","self.light = true;\nworld.time = 3;");
     assert.match(await content("#diagnostic"),/L2/);
@@ -166,6 +174,17 @@ async function verify(browser,url,local){
     await click("#step");await waitTick(93);assert.match(await content("#details"),/\bi\s*41/);
     assert.deepEqual(await exported(),require("../examples/pulse.json"));
     await snap("pulse");
+    // Exhaust the visible history window. Reconcile the UI against Session
+    // in both directions, then rewind to the original inspection point.
+    await click('[data-pane="events"]');await click('[data-tab="log"]');
+    const pulse=new Session();pulse.handle({type:"load",file:require("../examples/pulse.json")});
+    for(const time of [172,121,119,42,93]){
+      await jump(time);pulse.handle({type:"seek",tick:time});
+      const ids=async root=>loc(root+" [data-event]").evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.event)));
+      const ordered=pulse.cursor.events.slice().reverse();
+      assert.deepEqual(await ids("#console"),ordered.map(e=>e.seq),"event window T"+time);
+      assert.deepEqual(await ids("#details"),ordered.filter(e=>e.id==="lamp-001").map(e=>e.seq),"actor events T"+time);
+    }
 
     // No focus or camera reset is allowed to change the replay when rotating devices.
     await click("#collapse");

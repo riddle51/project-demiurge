@@ -216,6 +216,7 @@ details .thumb .sprite{width:24px;height:24px}
 .xyz{display:flex;align-items:center;gap:7px}
 .xyz span{flex:1;display:flex;align-items:center;gap:10px;padding:8px 10px;background:#0b161c;border:1px solid #293c42;border-radius:6px;font:14px var(--mono)}
 .xyz b{font-size:12px;color:var(--danger)}
+.xyz i{font-style:normal}
 .xyz span:nth-child(2) b{color:var(--mint)}
 .xyz span:nth-child(3) b{color:var(--sky)}
 .supply{margin:8px 0 11px}

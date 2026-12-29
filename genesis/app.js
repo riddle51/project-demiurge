@@ -26,16 +26,40 @@
     const active=box.contains(before)&&box!==before?before:null;
     const focusId=active?.id;
     const key=active?.dataset?["jump","event","tick","watch","open"].find(k=>Object.hasOwn(active.dataset,k)):null;
-    const scroll=box.scrollTop,code=box.querySelector(".code"),left=code?.scrollLeft,top=code?.scrollTop;
-    box.innerHTML=content;box._render=content;
+    // The containing element survives replacement and retains its own scroll
+    // offset. Reading it on every label update forces synchronous layout.
+    const code=id==="details"?box.querySelector(".code"):null,left=code?.scrollLeft,top=code?.scrollTop;
+    box.innerHTML=content;box._render=content;box._events=null;
     if(active){
       const next=focusId?el(focusId):key?Array.from(box.querySelectorAll("[data-"+key+"]")).find(b=>b.dataset[key]===active.dataset[key]):
         active===code?box.querySelector(".code"):null;
       next?.focus({preventScroll:true});
     }
-    box.scrollTop=scroll;
     if(left||top)box.querySelector(".code")?.scrollTo(left,top);
     return true;
+  }
+  // Both event lists are strictly newest-first. Keep unchanged rows, including
+  // their focus and scroll anchors. Compare content too: a fork can reuse seq.
+  function paintEvents(id,list){
+    if(!list.length){html(id,U.events([]));return;}
+    const box=el(id),old=box._events;
+    const next=new Map(list.map(e=>[e.seq,U.events([e])]));
+    if(!old)html(id,Array.from(next.values()).join(""));
+    else{
+      let cursor=box.firstElementChild;
+      for(const [seq,markup] of old){
+        const item=cursor;cursor=cursor.nextElementSibling;
+        if(next.get(seq)!==markup)item.remove();
+      }
+      cursor=box.firstElementChild;
+      for(const [seq,markup] of next){
+        if(old.get(seq)===markup)cursor=cursor.nextElementSibling;
+        else if(cursor)cursor.insertAdjacentHTML("beforebegin",markup);
+        else box.insertAdjacentHTML("beforeend",markup);
+      }
+      box._render=null;
+    }
+    box._events=next;
   }
   let view,s,selected="lamp-001",hover=null,mode="select",kind="pine",material=1;
   let pane="events",tab="state",running=false,busy=false,follow=false,pendingSeek=null;
@@ -407,6 +431,17 @@
     }
     el("objects").classList.toggle("empty",!count&&!treeOpen);
   }
+  function stateReadout(obj){
+    for(const axis of ["x","y","z"])set("axis-"+axis,obj[axis]);
+    if(obj.kind==="rover")set("travel",obj.travel);
+    const meter=el("energyMeter");
+    if(!meter)return;
+    const b=W.power(s,obj);
+    set("energyReading",b.energy+" / "+b.capacity);
+    el("energyReading").className=b.energy?"good":"error";
+    attr(meter,"aria-valuemax",b.capacity);attr(meter,"aria-valuenow",b.energy);
+    meter.firstChild.style.width=100*b.energy/b.capacity+"%";
+  }
   function inspect(){
     if(!s)return;
     const a=current(),obj=target();
@@ -434,9 +469,11 @@
       on("unpin",togglePin);
       if(el("compareSource"))on("compareSource",()=>show("源码对照 · "+pin.id,U.compareSource(pin,next),"知道了",null,"editor"));
     }
-    const content=tab==="log"?U.events(O.filterEvents(s.events,{id:a.id})):
-      tab==="process"?U.processInfo(a):tab==="ports"?U.ports(s,a):U.describe(s,obj);
-    if(html("details",content)){
+    let changed=false;
+    if(tab==="log")paintEvents("details",O.filterEvents(s.events,{id:a.id}));
+    else changed=html("details",tab==="process"?U.processInfo(a):tab==="ports"?U.ports(s,a):U.describe(s,obj));
+    if(tab==="state"&&obj)stateReadout(obj);
+    if(changed){
       const code=el("details").querySelector(".code"),line=code?.querySelector(".line");
       if(line&&code.scrollHeight>code.clientHeight){
         const top=line.offsetTop;
@@ -503,7 +540,7 @@
       pressed(el("related"),relatedOnly);el("related").disabled=!current();
       const list=O.filterEvents(s.events,{id:relatedOnly?current()?.id:null,group:el("eventType").value,query:el("eventSearch").value});
       set("eventCount",list.length+" / 最近 "+s.events.length+" 条");
-      content=U.events(list);
+      paintEvents("console",list);return;
     }else if(pane==="processes"){
       content=s.entities.filter(e=>e.proc).map(a=>U.line(s.tick,a.id,U.status(a),
         "PC "+a.proc.pc+"  ·  L"+a.proc.line+"  ·  "+a.proc.steps+" 条指令  ·  "+a.proc.yields+" yields")).join("")||'<p class="note">没有进程</p>';

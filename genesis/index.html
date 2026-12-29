@@ -223,6 +223,7 @@ details .thumb .sprite{width:24px;height:24px}
 .xyz{display:flex;align-items:center;gap:7px}
 .xyz span{flex:1;display:flex;align-items:center;gap:10px;padding:8px 10px;background:#0b161c;border:1px solid #293c42;border-radius:6px;font:14px var(--mono)}
 .xyz b{font-size:12px;color:var(--danger)}
+.xyz i{font-style:normal}
 .xyz span:nth-child(2) b{color:var(--mint)}
 .xyz span:nth-child(3) b{color:var(--sky)}
 .supply{margin:8px 0 11px}
@@ -2522,12 +2523,12 @@ self.onmessage = ({data})=>{
     return '<div class="code" tabindex="0" role="region" aria-label="程序源码">'+proc.source.split("\n").map((line,i)=>
       '<div class="'+(proc.line===i+1?"line":"")+'"><b aria-hidden="true">'+(i+1)+'</b>'+tint(line)+'</div>').join("")+'</div>';
   }
-  const meter=(a,label="能量")=>'<div class="supply">'+row(symbol("cell")+label,a.energy+" / "+a.capacity,a.energy?"good":"error")+
-    '<div role="meter" aria-label="'+label+'" aria-valuemin="0" aria-valuemax="'+a.capacity+'" aria-valuenow="'+a.energy+
-    '" class="meter"><i style="width:'+100*a.energy/a.capacity+'%"></i></div></div>';
-  function coordinates(a){
-    return '<div class="xyz"><span><b>X</b>'+a.x+'</span><span><b>Y</b>'+a.y+'</span><span><b>Z</b>'+a.z+'</span></div>';
-  }
+  // Frequently changing values have stable slots. Energy drain and movement
+  // should not recreate source lines, keyboard targets or the inspector.
+  const meter=(label="能量")=>'<div class="supply">'+row(symbol("cell")+label,'<span id="energyReading"></span>')+
+    '<div id="energyMeter" role="meter" aria-label="'+label+'" aria-valuemin="0" class="meter"><i></i></div></div>';
+  const coordinates='<div class="xyz">'+["x","y","z"].map(k=>'<span><b>'+k.toUpperCase()+
+    '</b><i id="axis-'+k+'"></i></span>').join("")+'</div>';
   function describe(s,a){
     if(!a)return '<p class="note">在地图中选择一格，或按 / 查找实体。</p>';
     if(!a.id){
@@ -2537,15 +2538,15 @@ self.onmessage = ({data})=>{
         const m=s.voxels[W.index(a.x,y,a.z)];
         strata+='<div class="stratum"><span style="background:'+Atlas.swatch[m]+'"></span>Y '+y+' · '+mats[m]+'</div>';
       }
-      return coordinates(a)+section("地表剖面")+row("占用",obj?jump(obj.id):"空闲")+strata+
+      return coordinates+section("地表剖面")+row("占用",obj?jump(obj.id):"空闲")+strata+
         '<p class="note">坐标 Y 指向表层。地形工具只改空闲列的最上层。</p>';
     }
-    let body=coordinates(a);
+    let body=coordinates;
     if(a.kind==="lamp"){
       const b=W.power(s,a);
       body+=section("供电回路")+row("光源",a.light?"点亮":"熄灭",a.light?"gold":"")+
         row("相邻电池",b?jump(b.id):"未连接");
-      if(b)body+=meter(b,"可用电量")+button("power","调整供电","bolt");
+      if(b)body+=meter("可用电量")+button("power","调整供电","bolt");
       else body+='<p class="note">在同高度的四邻格放置电池。连接变化会影响灯光。</p>';
     } else if(a.kind==="card"){
       const p=a.program;
@@ -2559,13 +2560,13 @@ self.onmessage = ({data})=>{
       if(!nearby.length)body+='<p class="note">当前没有唯一连接。</p>';
       body+='<p class="note">接收者需要执行 self.load = true; 才会安装。只传源码，读写成功各额外消耗 1 E。</p>';
     } else if(a.capacity) {
-      body+=section(a.proc?"漫游体状态":"电池状态")+meter(a)+button("power","调整能量","bolt");
+      body+=section(a.proc?"漫游体状态":"电池状态")+meter()+button("power","调整能量","bolt");
       if(a.kind==="cell"){
         const lamps=s.entities.filter(e=>e.cell===a.id);
         body+=row("连接负载",lamps.length);
         for(const l of lamps)body+=row("供电对象",jump(l.id));
       } else {
-        body+=row("累计步数",a.travel)+row("阻挡标志",a.blocked?"受阻":"未置位",a.blocked?"warn":"")+
+        body+=row("累计步数",'<span id="travel"></span>')+row("阻挡标志",a.blocked?"受阻":"未置位",a.blocked?"warn":"")+
           '<button class="toline" data-open="ports">'+icon("eye")+'四邻感知与输出端口'+icon("next")+'</button>';
       }
     } else body+=section("空间结构")+row("类型",a.kind)+row("高度",W.HEIGHT[a.kind]+" 格")+row("占用","1 列")+
@@ -2695,16 +2696,40 @@ self.onmessage = ({data})=>{
     const active=box.contains(before)&&box!==before?before:null;
     const focusId=active?.id;
     const key=active?.dataset?["jump","event","tick","watch","open"].find(k=>Object.hasOwn(active.dataset,k)):null;
-    const scroll=box.scrollTop,code=box.querySelector(".code"),left=code?.scrollLeft,top=code?.scrollTop;
-    box.innerHTML=content;box._render=content;
+    // The containing element survives replacement and retains its own scroll
+    // offset. Reading it on every label update forces synchronous layout.
+    const code=id==="details"?box.querySelector(".code"):null,left=code?.scrollLeft,top=code?.scrollTop;
+    box.innerHTML=content;box._render=content;box._events=null;
     if(active){
       const next=focusId?el(focusId):key?Array.from(box.querySelectorAll("[data-"+key+"]")).find(b=>b.dataset[key]===active.dataset[key]):
         active===code?box.querySelector(".code"):null;
       next?.focus({preventScroll:true});
     }
-    box.scrollTop=scroll;
     if(left||top)box.querySelector(".code")?.scrollTo(left,top);
     return true;
+  }
+  // Both event lists are strictly newest-first. Keep unchanged rows, including
+  // their focus and scroll anchors. Compare content too: a fork can reuse seq.
+  function paintEvents(id,list){
+    if(!list.length){html(id,U.events([]));return;}
+    const box=el(id),old=box._events;
+    const next=new Map(list.map(e=>[e.seq,U.events([e])]));
+    if(!old)html(id,Array.from(next.values()).join(""));
+    else{
+      let cursor=box.firstElementChild;
+      for(const [seq,markup] of old){
+        const item=cursor;cursor=cursor.nextElementSibling;
+        if(next.get(seq)!==markup)item.remove();
+      }
+      cursor=box.firstElementChild;
+      for(const [seq,markup] of next){
+        if(old.get(seq)===markup)cursor=cursor.nextElementSibling;
+        else if(cursor)cursor.insertAdjacentHTML("beforebegin",markup);
+        else box.insertAdjacentHTML("beforeend",markup);
+      }
+      box._render=null;
+    }
+    box._events=next;
   }
   let view,s,selected="lamp-001",hover=null,mode="select",kind="pine",material=1;
   let pane="events",tab="state",running=false,busy=false,follow=false,pendingSeek=null;
@@ -3076,6 +3101,17 @@ self.onmessage = ({data})=>{
     }
     el("objects").classList.toggle("empty",!count&&!treeOpen);
   }
+  function stateReadout(obj){
+    for(const axis of ["x","y","z"])set("axis-"+axis,obj[axis]);
+    if(obj.kind==="rover")set("travel",obj.travel);
+    const meter=el("energyMeter");
+    if(!meter)return;
+    const b=W.power(s,obj);
+    set("energyReading",b.energy+" / "+b.capacity);
+    el("energyReading").className=b.energy?"good":"error";
+    attr(meter,"aria-valuemax",b.capacity);attr(meter,"aria-valuenow",b.energy);
+    meter.firstChild.style.width=100*b.energy/b.capacity+"%";
+  }
   function inspect(){
     if(!s)return;
     const a=current(),obj=target();
@@ -3103,9 +3139,11 @@ self.onmessage = ({data})=>{
       on("unpin",togglePin);
       if(el("compareSource"))on("compareSource",()=>show("源码对照 · "+pin.id,U.compareSource(pin,next),"知道了",null,"editor"));
     }
-    const content=tab==="log"?U.events(O.filterEvents(s.events,{id:a.id})):
-      tab==="process"?U.processInfo(a):tab==="ports"?U.ports(s,a):U.describe(s,obj);
-    if(html("details",content)){
+    let changed=false;
+    if(tab==="log")paintEvents("details",O.filterEvents(s.events,{id:a.id}));
+    else changed=html("details",tab==="process"?U.processInfo(a):tab==="ports"?U.ports(s,a):U.describe(s,obj));
+    if(tab==="state"&&obj)stateReadout(obj);
+    if(changed){
       const code=el("details").querySelector(".code"),line=code?.querySelector(".line");
       if(line&&code.scrollHeight>code.clientHeight){
         const top=line.offsetTop;
@@ -3172,7 +3210,7 @@ self.onmessage = ({data})=>{
       pressed(el("related"),relatedOnly);el("related").disabled=!current();
       const list=O.filterEvents(s.events,{id:relatedOnly?current()?.id:null,group:el("eventType").value,query:el("eventSearch").value});
       set("eventCount",list.length+" / 最近 "+s.events.length+" 条");
-      content=U.events(list);
+      paintEvents("console",list);return;
     }else if(pane==="processes"){
       content=s.entities.filter(e=>e.proc).map(a=>U.line(s.tick,a.id,U.status(a),
         "PC "+a.proc.pc+"  ·  L"+a.proc.line+"  ·  "+a.proc.steps+" 条指令  ·  "+a.proc.yields+" yields")).join("")||'<p class="note">没有进程</p>';

@@ -76,12 +76,12 @@
     return '<div class="code" tabindex="0" role="region" aria-label="程序源码">'+proc.source.split("\n").map((line,i)=>
       '<div class="'+(proc.line===i+1?"line":"")+'"><b aria-hidden="true">'+(i+1)+'</b>'+tint(line)+'</div>').join("")+'</div>';
   }
-  const meter=(a,label="能量")=>'<div class="supply">'+row(symbol("cell")+label,a.energy+" / "+a.capacity,a.energy?"good":"error")+
-    '<div role="meter" aria-label="'+label+'" aria-valuemin="0" aria-valuemax="'+a.capacity+'" aria-valuenow="'+a.energy+
-    '" class="meter"><i style="width:'+100*a.energy/a.capacity+'%"></i></div></div>';
-  function coordinates(a){
-    return '<div class="xyz"><span><b>X</b>'+a.x+'</span><span><b>Y</b>'+a.y+'</span><span><b>Z</b>'+a.z+'</span></div>';
-  }
+  // Frequently changing values have stable slots. Energy drain and movement
+  // should not recreate source lines, keyboard targets or the inspector.
+  const meter=(label="能量")=>'<div class="supply">'+row(symbol("cell")+label,'<span id="energyReading"></span>')+
+    '<div id="energyMeter" role="meter" aria-label="'+label+'" aria-valuemin="0" class="meter"><i></i></div></div>';
+  const coordinates='<div class="xyz">'+["x","y","z"].map(k=>'<span><b>'+k.toUpperCase()+
+    '</b><i id="axis-'+k+'"></i></span>').join("")+'</div>';
   function describe(s,a){
     if(!a)return '<p class="note">在地图中选择一格，或按 / 查找实体。</p>';
     if(!a.id){
@@ -91,15 +91,15 @@
         const m=s.voxels[W.index(a.x,y,a.z)];
         strata+='<div class="stratum"><span style="background:'+Atlas.swatch[m]+'"></span>Y '+y+' · '+mats[m]+'</div>';
       }
-      return coordinates(a)+section("地表剖面")+row("占用",obj?jump(obj.id):"空闲")+strata+
+      return coordinates+section("地表剖面")+row("占用",obj?jump(obj.id):"空闲")+strata+
         '<p class="note">坐标 Y 指向表层。地形工具只改空闲列的最上层。</p>';
     }
-    let body=coordinates(a);
+    let body=coordinates;
     if(a.kind==="lamp"){
       const b=W.power(s,a);
       body+=section("供电回路")+row("光源",a.light?"点亮":"熄灭",a.light?"gold":"")+
         row("相邻电池",b?jump(b.id):"未连接");
-      if(b)body+=meter(b,"可用电量")+button("power","调整供电","bolt");
+      if(b)body+=meter("可用电量")+button("power","调整供电","bolt");
       else body+='<p class="note">在同高度的四邻格放置电池。连接变化会影响灯光。</p>';
     } else if(a.kind==="card"){
       const p=a.program;
@@ -113,13 +113,13 @@
       if(!nearby.length)body+='<p class="note">当前没有唯一连接。</p>';
       body+='<p class="note">接收者需要执行 self.load = true; 才会安装。只传源码，读写成功各额外消耗 1 E。</p>';
     } else if(a.capacity) {
-      body+=section(a.proc?"漫游体状态":"电池状态")+meter(a)+button("power","调整能量","bolt");
+      body+=section(a.proc?"漫游体状态":"电池状态")+meter()+button("power","调整能量","bolt");
       if(a.kind==="cell"){
         const lamps=s.entities.filter(e=>e.cell===a.id);
         body+=row("连接负载",lamps.length);
         for(const l of lamps)body+=row("供电对象",jump(l.id));
       } else {
-        body+=row("累计步数",a.travel)+row("阻挡标志",a.blocked?"受阻":"未置位",a.blocked?"warn":"")+
+        body+=row("累计步数",'<span id="travel"></span>')+row("阻挡标志",a.blocked?"受阻":"未置位",a.blocked?"warn":"")+
           '<button class="toline" data-open="ports">'+icon("eye")+'四邻感知与输出端口'+icon("next")+'</button>';
       }
     } else body+=section("空间结构")+row("类型",a.kind)+row("高度",W.HEIGHT[a.kind]+" 格")+row("占用","1 列")+
