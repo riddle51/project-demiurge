@@ -2,14 +2,12 @@
 // Runs the checked-in file directly, then the HTTP service. No third-party web resources.
 "use strict";
 const assert=require("node:assert/strict");
-const {once}=require("node:events");
-const {pathToFileURL}=require("node:url");
 const path=require("node:path");
-const {chromium}=require("playwright-core");
-const {createServer}=require("../server.cjs");
+const {run}=require("./browser-host.cjs");
 
 async function verify(browser,url,local){
   const page=await browser.newPage({viewport:{width:1440,height:920},acceptDownloads:true});
+  const mode=local?(process.env.GENESIS_STATIC_HTTP?"static":"file"):"service";
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   page.setDefaultTimeout(6000);
@@ -23,7 +21,7 @@ async function verify(browser,url,local){
   assert.match(await text("details"),/96 \/ 100/);
   const canvas=page.locator("canvas");
   await page.waitForFunction(()=>document.querySelector("canvas").width>400);
-  if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,(local?"file":"service")+"-default.png")});
+  if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,mode+"-default.png")});
   // Click via projection in a detached renderer at the same camera, without reading app internals.
   async function pick(x,y,z) {
     const pt=await page.evaluate(([x,y,z])=>{
@@ -222,7 +220,7 @@ async function verify(browser,url,local){
   assert.match(await text("details"),/6 \/ 12/);
   assert.match(await text("details"),/self.save/);
   assert.doesNotMatch(await text("details"),/self.load/);
-  if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,(local?"file":"service")+"-transfer.png")});
+  if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,mode+"-transfer.png")});
   await click("step");await waitTick(3);
   await click("step");await waitTick(4);
   assert.match(await text("details"),/累计步数\s*2/);
@@ -253,23 +251,13 @@ async function verify(browser,url,local){
     const size=await canvas.boundingBox();
     assert.ok(size.width>=width*0.46&&size.height>=height*0.48,"canvas layout "+width);
     assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),"overflow "+width);
-    if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,(local?"file":"service")+"-"+width+".png")});
+    if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,mode+"-"+width+".png")});
   }
   await click("showTree");await page.locator('#objects [data-jump="rover-003"]').click();
   await page.waitForSelector("#inspector",{state:"visible"});
   assert.match(await text("identity"),/rover-003/);
   assert.deepEqual(errors,[]);
-  console.log((local?"file":"service")+": selection, place/move/remove, VM, E/C, fork, import/export, card transfer and counterfactual, play, orbit and responsive layout passed");
+  console.log(mode+": selection, place/move/remove, VM, E/C, fork, import/export, card transfer and counterfactual, play, orbit and responsive layout passed");
   await page.close();
 }
-async function main(){
-  const b=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:"chrome"});
-  const server=createServer();
-  try{
-    console.log("Chromium",b.version());
-    await verify(b,pathToFileURL(path.join(__dirname,"../index.html")).href,true);
-    server.listen(0,"127.0.0.1");await once(server,"listening");
-    await verify(b,"http://127.0.0.1:"+server.address().port+"/",false);
-  }finally{server.close();await b.close();}
-}
-main().catch(e=>{console.error(e);process.exitCode=1;});
+run(verify).catch(e=>{console.error(e);process.exitCode=1;});
