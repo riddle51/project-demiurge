@@ -1,0 +1,7 @@
+# F1 coordinator audit
+
+The coordinator fetched the exact F1 base.cjs, G22 base.cjs, verify.cjs and evidence.json from b3674054d0693b63689a59de353f604553c8b39e. Independent execution in a fresh ECMAScript isolate reproduced the complete serialized evidence exactly (27 scenario results across F01, F04, F06, F09, F03, F05 and F08). The CI test job 162334239052 concluded success. This confirms the recorded deterministic fixture outcomes, not the completeness of the simulated physical laws.
+
+[F1-ORIGINAL.md](F1-ORIGINAL.md) is the exact independent author's response. The frozen F1.md was a near-verbatim transcription (minor differences in F07's observable-state list, three coverage-table cells and explanatory counterexamples C/D). The ten task pass conditions, intervention conditions and scoring definitions were unchanged; keep both texts, no retroactive result changes. This is not blind validation.
+
+Coverage is 4/10 on G22 and 2/10 on the separate workbench, yielding 6/10 as a union, not a common-kernel result. F06 is partial. F01 is attached-load carrying rather than proof of an enclosed cavity; F05 calibration depends on externally provided unit mass; F06 any attached edge may act as a cutter and its rating is inherited, so this is not a validated general manufacturing law. F02, F07 and F10 remain unverified/phenomena missing. The cost scores 35 and 66 are heuristic rule-accounting units, not measured execution latency or API expense. No new real model calls; G22 and F1 fixtures remain unchanged.
