@@ -1,0 +1,71 @@
+{
+  "seed": 2337301447,
+  "pools": {
+    "原料与零件": [
+      "brick",
+      "glass",
+      "paper",
+      "planks",
+      "stick",
+      "string",
+      "wool"
+    ],
+    "建筑方块": [
+      "brick_block",
+      "fence",
+      "glass_pane",
+      "slab",
+      "stairs",
+      "stone_wall",
+      "wooden_door"
+    ],
+    "手持工具": [
+      "brush",
+      "fishing_rod",
+      "hoe",
+      "pickaxe",
+      "shears",
+      "shovel"
+    ],
+    "功能物品": [
+      "barrel",
+      "bed",
+      "chest",
+      "ladder",
+      "lantern",
+      "shelf",
+      "trapdoor"
+    ],
+    "手动加工设施": [
+      "composter",
+      "crafting_table",
+      "furnace",
+      "grindstone",
+      "loom",
+      "stonecutter"
+    ]
+  },
+  "draw": {
+    "原料与零件": [
+      "stick",
+      "string"
+    ],
+    "建筑方块": [
+      "stairs",
+      "stone_wall"
+    ],
+    "手持工具": [
+      "fishing_rod",
+      "hoe"
+    ],
+    "功能物品": [
+      "shelf",
+      "chest"
+    ],
+    "手动加工设施": [
+      "stonecutter",
+      "composter"
+    ]
+  },
+  "source": "Coordinator supplied seed and manually selected pools. No redraw. One continuous xorshift32(13,17,5) stream, descending Fisher-Yates, unsigned next() % (i+1)."
+}
