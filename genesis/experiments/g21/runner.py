@@ -1,5 +1,6 @@
 """One operator, no network. Dispatch only the prompt to a fresh Luna High."""
 import argparse
+from datetime import datetime, timezone
 import fcntl
 import hashlib
 import json
@@ -60,7 +61,7 @@ def command(cmd,ticket=None,path=None):
             need(s["phase"]=="ready" and i<len(CASES),"not_ready")
             prompt=ready(i)[3]
             s.update(phase="reserved",ticket=secrets.token_hex(16))
-            s["ledger"].append(dict(slot=i+1,ticket=s["ticket"],reserved=s["plan"]["requests"][i]))
+            s["ledger"].append(dict(slot=i+1,ticket=s["ticket"],reserved_utc=datetime.now(timezone.utc).isoformat(),reserved=s["plan"]["requests"][i]))
             persist(s)
             return dict(status(s),prompt=prompt)
         if cmd=="record":
@@ -69,7 +70,7 @@ def command(cmd,ticket=None,path=None):
             with Path(path).open("rb") as f:
                 raw=f.read(4097)
             s["phase"]="received"
-            s["ledger"][-1].update(bytes_capped=len(raw),prefix_sha256=fingerprint(raw))
+            s["ledger"][-1].update(received_utc=datetime.now(timezone.utc).isoformat(),bytes_capped=len(raw),prefix_sha256=fingerprint(raw))
             persist(s)
             row=simulate(i,raw)
             if row["legal"]:

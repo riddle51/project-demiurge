@@ -81,6 +81,13 @@ class Cases(unittest.TestCase):
         self.assertEqual(w.call("a",base,"put","a.2"),"unavailable")
         with self.assertRaises(Denied):w.detach("a",base,"left")
         self.assertEqual(len(w.instances),1)
+        self.assertEqual(w.call("a",base,"take","a.0"),"committed")
+        w.supply("b",PAPER)
+        w.give("a",base,"b")
+        self.assertNotIn(("a","a.x"),w.write)
+        w.detach("b",base,"left")
+        self.assertEqual(w.loc["a.x"],"b")
+        self.assertIn(("b","a.x"),w.write)
 
     def test_permissions(self):
         w,base,_=built()
@@ -103,6 +110,19 @@ class Cases(unittest.TestCase):
         self.assertEqual(len(w.contents(base)),1)
         self.assertEqual(sum(w.energy.values()),56)
         self.assertEqual(len(w.loc),18)
+
+    def test_concurrent_unrelated_actor(self):
+        w,a,ref=built()
+        ids=w.supply("b",PAPER)
+        w.construct("b",ids,ref,"second")
+        self.assertEqual(w.call("a",a,"put","a.0"),"committed")
+        self.assertIn(ids[0],w.shape)
+        self.assertEqual(w.trace[-2][0],w.trace[-1][0])
+        self.assertNotIn(ids[0],w.instances)
+        w.advance()
+        w.advance()
+        self.assertIn(ids[0],w.instances)
+        self.assertEqual(w.contents(a),["a.0"])
 
     def test_incomplete(self):
         w,ids,link,_=ready(0)

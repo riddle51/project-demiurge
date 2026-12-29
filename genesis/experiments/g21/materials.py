@@ -141,6 +141,7 @@ class World:
 
     def advance(self):
         self.t+=1
+        busy=set()
         order=list(self.jobs)
         offset=(self.t-1)%max(1,len(order))
         for nonce in order[offset:]+order[:offset]:
@@ -149,6 +150,7 @@ class World:
             op=d.build[pc]
             sheet=ids[0]
             try:
+                need(who not in busy)
                 need(self.loc[sheet]==who and (who,sheet) in self.write and self.energy[who]>0)
                 need(self.stock[sheet]==d.stock[0])
                 if op[0]=="bend":
@@ -165,6 +167,7 @@ class World:
                     self.loc[pin]=sheet
                     self.edges[sheet][side]=pin
                 self.energy[who]-=1
+                busy.add(who)
                 self.trace.append([self.t,who,*op])
                 if pc==2:
                     self.instances[sheet]=ref
@@ -172,6 +175,7 @@ class World:
                     self.jobs[nonce]=(who,ids,ref,pc+1)
             except Denied:
                 self.trace.append([self.t,who,"stopped",pc])
+        return busy
 
     def capacity(self,sheet):
         if sheet not in self.shape or set(self.edges[sheet])!=set(SIDES):
@@ -186,6 +190,7 @@ class World:
         owner=self.loc[sheet]
         need((actor,sheet) in self.write and self.pos.get(actor)==self.pos[owner] and
              self.energy[actor]>=1 and self.capacity(sheet)>0)
+        need((actor,item) in self.write and self.loc[item]==(actor if name=="put" else sheet))
         d=self.catalog[self.instances[sheet]]
         for op in (d.put if name=="put" else d.take):
             if op[0]=="require":
@@ -202,14 +207,16 @@ class World:
 
     def tick(self,intents):
         # One bounded transfer per actor. Resolve conflicts by deterministic rotation.
-        need(not self.jobs and len({x[0] for x in intents})==len(intents),"phase")
-        self.t+=1
+        need(len({x[0] for x in intents})==len(intents),"phase")
+        available=set(self.instances)
+        busy=self.advance()
         queue=sorted(intents)
         offset=(self.t-1)%max(1,len(queue))
         claimed=set()
         result={}
         for actor,sheet,name,item in queue[offset:]+queue[:offset]:
             try:
+                need(actor not in busy and sheet in available)
                 need(item not in claimed and sheet not in claimed)
                 self.method(actor,sheet,name,item)
                 claimed.update((item,sheet))
@@ -217,7 +224,7 @@ class World:
             except Denied as ex:
                 status=str(ex)
             result[actor]=status
-            self.trace.append([self.t,actor,name,status])
+            self.trace.append([self.t,actor,name,sheet,item,status])
         return result
 
     def call(self,actor,sheet,name,item):
@@ -231,7 +238,9 @@ class World:
         self.loc[sheet]=peer
         self.write.discard((owner,sheet))
         self.write.add((peer,sheet))
-        self.trace.append([self.t,owner,"give",peer])
+        for pin in self.edges[sheet].values():
+            self.write.discard((owner,pin))
+        self.trace.append([self.t,owner,"give",sheet,peer])
 
     def detach(self,actor,sheet,side):
         need(not self.jobs and self.loc.get(sheet)==actor and (actor,sheet) in self.write)
@@ -240,7 +249,7 @@ class World:
         pin=self.edges[sheet].pop(side)
         self.loc[pin]=actor
         self.write.add((actor,pin))
-        self.trace.append([self.t,actor,"detach",side])
+        self.trace.append([self.t,actor,"detach",sheet,side,pin])
 
 
 class Link:

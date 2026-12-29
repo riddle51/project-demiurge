@@ -11,5 +11,5 @@ test("G21 | material ledger, method effects and offline ticket CLI",()=>{
   const plan=JSON.parse(run("runner.py","plan").stdout);
   assert.equal(plan.limit,6);
   console.log("G21 preflight",JSON.stringify(plan));
-  assert.match(run("test_g21.py").stderr,/Ran 11 tests/);
+  assert.match(run("test_g21.py").stderr,/Ran 12 tests/);
 });
