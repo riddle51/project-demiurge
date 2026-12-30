@@ -300,6 +300,8 @@ footer{min-width:0;background:#0d191f;border-top:1px solid var(--edge);z-index:5
 #status i{background:var(--gold)}
 #status.on{color:var(--mint)}
 .past #status,.past #goto{color:var(--gold)}
+/* The read-only state must be clear immediately when scrubbing across the tip. */
+#goto,#fork{transition:none}
 nav{gap:4px;padding:0 10px;border-left:1px solid var(--rim)}
 nav button,nav select{padding:0 7px}
 nav select{margin-left:6px;font:14px var(--mono);height:35px;min-width:58px;background:#1b2c33}
@@ -1827,21 +1829,39 @@ self.onmessage = ({data})=>{
         c.fillRect(a.x*4,a.z*4,4,4);
       }
       svg.querySelector("image").setAttribute("href",map.toDataURL());
+      // Between revisions the same objects keep their order. Retain only
+      // indices and SVG nodes, never objects from an earlier snapshot.
+      const group=svg.querySelector("g");
+      group.replaceChildren();
+      r.miniDots=[];
+      function dot(radius,fill,stroke,width){
+        const node=document.createElementNS(svg.namespaceURI,"circle");
+        node.setAttribute("r",radius);node.setAttribute("fill",fill);
+        node.setAttribute("stroke",stroke);node.setAttribute("stroke-width",width);
+        group.append(node);return node;
+      }
+      s.entities.forEach((a,index)=>{
+        if(!operational(a))return;
+        const color=a.kind==="lamp"?"#ffe693":a.kind==="rover"?"#ffffff":"#9dffdf";
+        r.miniDots.push({index,node:dot(.63,color,"#0e313b",.32)});
+      });
+      r.miniSelection=dot(1.2,"none","#fff3a9",.48);
       r.miniKey=key;
     }
     const points=[[0,0],[r.w,0],[r.w,r.h],[0,r.h]].map(([x,y])=>{
       const u=(x-r.cx)/r.unit,v=(y-r.my)/r.unit/r.sp;
       return [(r.tx+r.cy*u+r.sy*v).toFixed(2),(r.tz-r.sy*u+r.cy*v).toFixed(2)].join(",");
     }).join(" ");
-    svg.querySelector("polygon").setAttribute("points",points);
-    const dots=s.entities.filter(operational).map(a=>{
-      const color=a.kind==="lamp"?"#ffe693":a.kind==="rover"?"#ffffff":"#9dffdf";
-      return '<circle cx="'+(a.x+.5)+'" cy="'+(a.z+.5)+'" r=".63" fill="'+color+'" stroke="#0e313b" stroke-width=".32"/>';
-    });
+    const polygon=svg.querySelector("polygon");
+    if(polygon.getAttribute("points")!==points)polygon.setAttribute("points",points);
+    function position(node,obj){
+      if(node.getAttribute("cx")!==String(obj.x+.5))node.setAttribute("cx",obj.x+.5);
+      if(node.getAttribute("cy")!==String(obj.z+.5))node.setAttribute("cy",obj.z+.5);
+    }
+    for(const {index,node} of r.miniDots)position(node,s.entities[index]);
     const a=typeof selected==="string"?get(s,selected):selected;
-    if(a)dots.push('<circle cx="'+(a.x+.5)+'" cy="'+(a.z+.5)+'" r="1.2" fill="none" stroke="#fff3a9" stroke-width=".48"/>');
-    const html=dots.join("");
-    if(r.miniDots!==html){svg.querySelector("g").innerHTML=html;r.miniDots=html;}
+    r.miniSelection.style.display=a?"":"none";
+    if(a)position(r.miniSelection,a);
   }
 
   // This overlay is on the observer's map. A failed sense port gives no reason.
@@ -2751,13 +2771,13 @@ self.onmessage = ({data})=>{
     const t=el("toast");t.hidden=false;t.textContent=msg;t.classList.toggle("bad",bad);
     clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true;},bad?5400:3000);
   }
-  function paintTags(){
+  function paintTags({width,height}){
     const a=current(),box=el("tags");
-    box.hidden=!a||r.plan||mode!=="select";
-    if(box.hidden)return;
+    if(!a||r.plan||mode!=="select"){box.toggleAttribute("hidden",true);return;}
     const [x,y]=r.project(a.x+.5,a.y+W.HEIGHT[a.kind],a.z+.5);
-    const left=x*canvas.clientWidth/r.w,top=y*canvas.clientHeight/r.h-17;
-    if(left<55||left>canvas.clientWidth-55||top<34||top>canvas.clientHeight){box.hidden=true;return;}
+    // Reuse this frame's bounds instead of forcing layout after the SVG updates.
+    const left=x*width/r.w,top=y*height/r.h-17;
+    if(box.toggleAttribute("hidden",left<55||left>width-55||top<34||top>height))return;
     const cue=O.cue(s,a.id);
     const state=cue?'<b class="'+(O.groups.attention.includes(cue.kind)?"warn":"good")+'">'+
       esc(cue.kind==="light"?cue.message.replace("信标灯",""):O.eventNames[cue.kind])+'</b>':"";
@@ -2776,7 +2796,7 @@ self.onmessage = ({data})=>{
       Atlas.senseOverlay(r,s,current());
       legend.push("<span>✓ 可达　− 不通</span>");
     }
-    el("overlayLegend").hidden=!legend.length;
+    el("overlayLegend").toggleAttribute("hidden",!legend.length);
     html("overlayLegend",legend.join(""));
   }
   function linkLayer(visible){
@@ -2796,7 +2816,7 @@ self.onmessage = ({data})=>{
       r.draw(s,selected,hover);
       overlays();
       if(!miniClosed&&!body.classList.contains("focus"))Atlas.miniature(r,s,selected,el("mini").querySelector("svg"));
-      paintTags();
+      paintTags(rect);
       if(keyboardCell){
         const {x,z}=keyboardCell;
         const [u,v]=r.project(x+.5,W.top(s,x,z)+1,z+.5);
@@ -2882,7 +2902,7 @@ self.onmessage = ({data})=>{
   }
   function clearCondition(){
     condition=null;pressed(el("until"),false);
-    el("until").title="按表达式或事件暂停";
+    attr(el("until"),"title","按表达式或事件暂停");
   }
   function resetUI(){
     selected="lamp-001";r.start();r.heightMap=false;changeMap(false);linkLayer(false);
@@ -3048,23 +3068,28 @@ self.onmessage = ({data})=>{
     const day=s.tick%W.DAY;
     const sun="第 "+(Math.floor(s.tick/W.DAY)+1)+" 日 · "+(day<45||day>=200?"日间":day<80?"黄昏":day<160?"夜间":"清晨");
     set("sun",sun);html("dayIcon",icon(day>=80&&day<160?"moon":"sun"));set("worldMeta",sun+" / "+s.seed);
-    el("history").hidden=view.live;
+    el("history").toggleAttribute("hidden",view.live);
     if(!view.live)set("history","历史只读 · T"+s.tick+" / "+view.tip+"　分叉后可编辑");
     el("back").disabled=el("origin").disabled=s.tick===0;
-    el("tip").disabled=view.live;
+    el("tip").toggleAttribute("disabled",view.live);
     el("step").disabled=el("play").disabled=el("until").disabled=view.live&&s.tick>=view.limit;
     el("fork").disabled=view.branches.length>=globalThis.Logos.Replay.BRANCHES;
-    el("time").max=Math.max(view.tip,1);el("time").value=s.tick;el("time").disabled=!view.tip;
+    const span=Math.max(view.tip,1);
+    attr(el("time"),"max",span);el("time").value=s.tick;el("time").disabled=!view.tip;
     attr(el("time"),"aria-valuetext","T"+s.tick+" / T"+view.tip);
     el("time").style.setProperty("--progress",(view.tip?100*s.tick/view.tip:0)+"%");
     const marks=new Map();
-    for(const e of s.events)if(!["origin","move","edit"].includes(e.kind))marks.set(e.tick,O.groups.attention.includes(e.kind)?"alert":"event");
+    for(const e of s.events)if(!["origin","move","edit"].includes(e.kind)&&marks.get(e.tick)!=="alert")
+      marks.set(e.tick,O.groups.attention.includes(e.kind)?"alert":"event");
     for(const e of view.edits)marks.set(e.tick,"edit");
-    html("marks",Array.from(marks,([t,cls])=>'<i class="'+cls+'" style="left:'+(100*t/Math.max(view.tip,1))+'%"></i>').join(""));
+    // Scale the existing markers as the branch grows. Only replace their DOM
+    // when an edit or event enters or leaves the visible history.
+    el("marks").style.setProperty("--span",span);
+    html("marks",Array.from(marks,([t,cls])=>'<i class="'+cls+'" style="left:calc('+(100*t)+'% / var(--span))"></i>').join(""));
     set("to","T"+view.tip);
     html("branches",view.branches.map(b=>'<option value="'+b.id+'">'+esc(b.name)+(b.parent?" · B"+b.parent.id+" @"+b.parent.tick:"")+'</option>').join(""));
     el("branches").value=view.id;
-    for(const b of all("[data-mode]"))b.disabled=b.dataset.mode!=="select"&&(!view.live||b.dataset.mode==="move"&&!current());
+    for(const b of all("[data-mode]"))b.toggleAttribute("disabled",b.dataset.mode!=="select"&&(!view.live||b.dataset.mode==="move"&&!current()));
     updatePlay();
   }
   function paintTree(){
@@ -3102,8 +3127,8 @@ self.onmessage = ({data})=>{
       if(img._portrait!==portrait){img.src=portrait.url;img._portrait=portrait;}
       const status=U.brief(a);
       set("state-"+a.id,status+(a.capacity&&status.includes("/")?" E":""));
-      dot.className="led "+(a.proc?.error?"fault":a.light||a.energy||a.program?"on":"");
-      dot.title=U.status(a);
+      attr(dot,"class","led "+(a.proc?.error?"fault":a.light||a.energy||a.program?"on":""));
+      attr(dot,"title",U.status(a));
     }
     el("objects").classList.toggle("empty",!count&&!treeOpen);
   }
@@ -3114,7 +3139,7 @@ self.onmessage = ({data})=>{
     if(!meter)return;
     const b=W.power(s,obj);
     set("energyReading",b.energy+" / "+b.capacity);
-    el("energyReading").className=b.energy?"good":"error";
+    attr(el("energyReading"),"class",b.energy?"good":"error");
     attr(meter,"aria-valuemax",b.capacity);attr(meter,"aria-valuenow",b.energy);
     meter.firstChild.style.width=100*b.energy/b.capacity+"%";
   }
@@ -3136,9 +3161,9 @@ self.onmessage = ({data})=>{
       b.classList.toggle("active",active);pressed(b,active);
       b.disabled=key==="log"?!a:["ports","process"].includes(key)&&!a?.proc;
     }
-    el("comparison").hidden=!pin;
+    el("comparison").toggleAttribute("hidden",!pin);
     el("pin").disabled=!a&&!pin;pressed(el("pin"),!!pin);
-    el("pin").title=pin?"清除对照 [P]":"固定当前对象的状态 [P]";
+    attr(el("pin"),"title",pin?"清除对照 [P]":"固定当前对象的状态 [P]");
     if(pin){
       const next=O.snapshot(view,a);
       html("comparison",U.comparison(pin,next,W.get(s,pin.id)));
@@ -3160,8 +3185,8 @@ self.onmessage = ({data})=>{
     html("actions",a?(a.proc?'<button id="editor" aria-label="编辑程序" title="编辑程序">'+icon("code")+'编辑</button>':"")+
       '<button id="follow" aria-pressed="'+follow+'">'+icon("scope")+(follow?"取消":"跟随")+
       '</button><button id="move">'+icon("move")+'移动</button><button id="delete" aria-label="移除" title="移除所选实体">'+icon("trash")+'</button>':"");
-    for(const id of ["power","editor","restart","move","delete"])if(el(id))el(id).disabled=!view.live;
-    document.querySelector('[data-mode="move"]').disabled=!a||!view.live;
+    for(const id of ["power","editor","restart","move","delete"])el(id)?.toggleAttribute("disabled",!view.live);
+    document.querySelector('[data-mode="move"]').toggleAttribute("disabled",!a||!view.live);
     if(a){
       on("follow",()=>{
         follow=!follow;
@@ -3204,7 +3229,7 @@ self.onmessage = ({data})=>{
       b.classList.toggle("active",active);pressed(b,active);
     }
     const latest=watchHit||s.events.at(-1);
-    el("latest").title=watchHit?"查看暂停事件":"查看最近事件";
+    attr(el("latest"),"title",watchHit?"查看暂停事件":"查看最近事件");
     el("latest").classList.toggle("matched",!!watchHit);
     if(latest)html("latest",'<span>T'+latest.tick+'</span> '+(latest.id||"world")+' · '+esc(latest.message));
     if(collapsed)return;

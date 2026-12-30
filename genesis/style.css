@@ -293,6 +293,8 @@ footer{min-width:0;background:#0d191f;border-top:1px solid var(--edge);z-index:5
 #status i{background:var(--gold)}
 #status.on{color:var(--mint)}
 .past #status,.past #goto{color:var(--gold)}
+/* The read-only state must be clear immediately when scrubbing across the tip. */
+#goto,#fork{transition:none}
 nav{gap:4px;padding:0 10px;border-left:1px solid var(--rim)}
 nav button,nav select{padding:0 7px}
 nav select{margin-left:6px;font:14px var(--mono);height:35px;min-width:58px;background:#1b2c33}

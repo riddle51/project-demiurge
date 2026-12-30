@@ -96,21 +96,39 @@
         c.fillRect(a.x*4,a.z*4,4,4);
       }
       svg.querySelector("image").setAttribute("href",map.toDataURL());
+      // Between revisions the same objects keep their order. Retain only
+      // indices and SVG nodes, never objects from an earlier snapshot.
+      const group=svg.querySelector("g");
+      group.replaceChildren();
+      r.miniDots=[];
+      function dot(radius,fill,stroke,width){
+        const node=document.createElementNS(svg.namespaceURI,"circle");
+        node.setAttribute("r",radius);node.setAttribute("fill",fill);
+        node.setAttribute("stroke",stroke);node.setAttribute("stroke-width",width);
+        group.append(node);return node;
+      }
+      s.entities.forEach((a,index)=>{
+        if(!operational(a))return;
+        const color=a.kind==="lamp"?"#ffe693":a.kind==="rover"?"#ffffff":"#9dffdf";
+        r.miniDots.push({index,node:dot(.63,color,"#0e313b",.32)});
+      });
+      r.miniSelection=dot(1.2,"none","#fff3a9",.48);
       r.miniKey=key;
     }
     const points=[[0,0],[r.w,0],[r.w,r.h],[0,r.h]].map(([x,y])=>{
       const u=(x-r.cx)/r.unit,v=(y-r.my)/r.unit/r.sp;
       return [(r.tx+r.cy*u+r.sy*v).toFixed(2),(r.tz-r.sy*u+r.cy*v).toFixed(2)].join(",");
     }).join(" ");
-    svg.querySelector("polygon").setAttribute("points",points);
-    const dots=s.entities.filter(operational).map(a=>{
-      const color=a.kind==="lamp"?"#ffe693":a.kind==="rover"?"#ffffff":"#9dffdf";
-      return '<circle cx="'+(a.x+.5)+'" cy="'+(a.z+.5)+'" r=".63" fill="'+color+'" stroke="#0e313b" stroke-width=".32"/>';
-    });
+    const polygon=svg.querySelector("polygon");
+    if(polygon.getAttribute("points")!==points)polygon.setAttribute("points",points);
+    function position(node,obj){
+      if(node.getAttribute("cx")!==String(obj.x+.5))node.setAttribute("cx",obj.x+.5);
+      if(node.getAttribute("cy")!==String(obj.z+.5))node.setAttribute("cy",obj.z+.5);
+    }
+    for(const {index,node} of r.miniDots)position(node,s.entities[index]);
     const a=typeof selected==="string"?get(s,selected):selected;
-    if(a)dots.push('<circle cx="'+(a.x+.5)+'" cy="'+(a.z+.5)+'" r="1.2" fill="none" stroke="#fff3a9" stroke-width=".48"/>');
-    const html=dots.join("");
-    if(r.miniDots!==html){svg.querySelector("g").innerHTML=html;r.miniDots=html;}
+    r.miniSelection.style.display=a?"":"none";
+    if(a)position(r.miniSelection,a);
   }
 
   // This overlay is on the observer's map. A failed sense port gives no reason.

@@ -13,7 +13,7 @@ async function verify(browser,url,local){
   const mode=modeName(local),loc=q=>page.locator(q),click=q=>loc(q).click();
   const key=k=>page.keyboard.press(k);
   const content=q=>loc(q).innerText();
-  const waitTick=n=>page.waitForFunction(n=>document.querySelector("#clock").textContent==="T "+String(n).padStart(6,"0"),n);
+  const waitTick=(n,timeout=8000)=>page.waitForFunction(n=>document.querySelector("#clock").textContent==="T "+String(n).padStart(6,"0"),n,{timeout});
   const paint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const modalClosed=()=>loc("#modal").waitFor({state:"hidden"});
   const shots=process.env.GENESIS_SHOTS;
@@ -47,6 +47,12 @@ async function verify(browser,url,local){
     await click("#until");await page.fill("#condition",expression);await click("#confirm");await modalClosed();
   };
   const stopped=async()=>page.waitForFunction(()=>document.querySelector("#play").getAttribute("aria-label")==="运行");
+  const miniPositions=async state=>{
+    await paint();
+    const expected=state.entities.filter(a=>a.proc||a.kind==="cell"||a.kind==="card").map(a=>[a.x+.5,a.z+.5]);
+    const actual=await loc("#mini g circle").evaluateAll(dots=>dots.slice(0,-1).map(dot=>[dot.cx.baseVal.value,dot.cy.baseVal.value]));
+    assert.deepEqual(actual,expected,"mini map moved away from world coordinates at T"+state.tick);
+  };
   const messages=[],network=new Set();
   page.on("pageerror",e=>errors.push(e.message));
   page.on("request",req=>{
@@ -103,6 +109,11 @@ async function verify(browser,url,local){
     await click("#pin");assert.match(await content("#comparison"),/B1 · T4/);
     assert.equal(messages.length,initialWrites,"map inspection sent a session command");
     assert.deepEqual(await exported(),reference.save());
+    await miniPositions(reference.cursor);
+    const lightMarker=await loc("#marks .event").elementHandle();
+    const atFraction=(marker,fraction)=>marker.evaluate((item,f)=>
+      item.isConnected&&Math.abs(item.offsetLeft-f*item.parentElement.clientWidth)<1,fraction);
+    assert.ok(await atFraction(lightMarker,1/4));
 
     // 20× normally advances in pairs. A one-tick condition at an odd offset must fire.
     await page.selectOption("#speed","20");
@@ -110,6 +121,9 @@ async function verify(browser,url,local){
     assert.match(await content("#error"),/布尔/);await click("#cancel");
     await condition("world.time === 7");await waitTick(7);await stopped();
     reference.step(3);
+    await miniPositions(reference.cursor);
+    assert.ok(await atFraction(lightMarker,1/7),"T1 marker lost its position or was replaced");
+    await lightMarker.dispose();
     assert.match(await content("#comparison"),/96 \/ 100 → 93 \/ 100/);
     assert.deepEqual(await exported(),reference.save());
     await jump(5);assert.ok(await loc("#editor").isDisabled());
@@ -141,6 +155,50 @@ async function verify(browser,url,local){
     await assertClean("editor");await click("#cancel");
     assert.deepEqual(await exported(),reference.save(),"editor preview changed the world");
 
+    // Follow the quick start through actual depletion, then return to an earlier
+    // snapshot and run a different program without changing the original branch.
+    await key("l");await click('[data-pane="inspect"]');
+    await page.fill("#expression","cell.energy + world.time");await key("Enter");
+    assert.equal(await content("#answer"),"= 100");await click("#collapse");
+    await click("#until");
+    assert.equal(await loc("#condition").inputValue(),"cell.energy === 0");
+    await click("#confirm");await modalClosed();
+    await waitTick(100,20000);await stopped();reference.step(93);
+    await miniPositions(reference.cursor);
+    assert.equal(await loc("#marks .alert").count(),1);
+    assert.equal(await loc("#energyMeter").getAttribute("aria-valuenow"),"0");
+    assert.match(await content("#details"),/熄灭/);
+    assert.deepEqual(await exported(),reference.save());
+    await key("t");await page.fill("#seekTick","40");await key("Enter");await modalClosed();await waitTick(40);
+    await key("p");await click("#fork");await page.waitForFunction(()=>document.querySelector("#branches").value==="3");
+    await click("#editor");await click("#alt");await click("#confirm");await modalClosed();
+    await click("#step");await waitTick(41);
+    assert.match(await content("#comparison"),/局部 i\s*— → 1/);
+    assert.match(await content("#comparison"),/60 \/ 100 → 59 \/ 100/);
+    await click("#unpin");await page.selectOption("#branches","1");await waitTick(100);
+    assert.deepEqual(await exported(),reference.save(),"return to T40 changed the T100 parent");
+
+    // From the last header button, use only Tab, hotkeys, arrows and Enter to
+    // edit three times on the same tick. Compare the actual exported journal.
+    await click("#fork");await page.waitForFunction(()=>document.querySelector("#branches").value==="4");
+    reference.fork();
+    const active=()=>page.evaluate(()=>document.activeElement.id);
+    const revision=n=>page.waitForFunction(n=>+document.querySelector("#revisions").textContent===n,n);
+    await loc("#help").focus();await key("Tab");assert.equal(await active(),"canvas");
+    await key("m");await key("h");await paint();
+    await key("3");await key("ArrowLeft");await key("Enter");await revision(1);
+    const id=reference.edit({op:"add",kind:"pine",x:16,z:16});
+    assert.ok((await content("#identity")).includes(id));
+    await key("4");await key("ArrowLeft");await key("Enter");await revision(2);
+    reference.edit({op:"terrain",material:1,x:15,z:16});
+    await key("5");await key("ArrowRight");await key("Enter");
+    await loc("#modal").waitFor({state:"visible"});
+    assert.ok((await content("#modalTitle")).includes(id));
+    for(let n=0;n<4&&await active()!=="confirm";n++)await key("Tab");
+    assert.equal(await active(),"confirm");await key("Enter");await modalClosed();await revision(3);
+    reference.edit({op:"remove",id});
+    assert.deepEqual(await exported(),reference.save(),"keyboard changes differ from direct commands");
+
     await preset("transfer");await waitTick(0);
     await paint();assert.match(await content("#overlayLegend"),/唯一邻卡 2/);
     await click("#until");await page.selectOption("#conditionType","load");await page.selectOption("#eventSubject","rover-058");
@@ -163,6 +221,8 @@ async function verify(browser,url,local){
     await click("#tip");await waitTick(6);await click("#verify");
     await page.waitForFunction(()=>document.querySelector("#toast").textContent.includes("afbf11cc"));
     assert.deepEqual(await exported(),require("../examples/transfer.json"));
+    const transfer=new Session();transfer.handle({type:"load",file:require("../examples/transfer.json")});
+    await miniPositions(transfer.cursor);
 
     await preset("pulse");await waitTick(39);await jump(80);
     await click("#links");await paint();
@@ -232,7 +292,7 @@ async function verify(browser,url,local){
     if(!local)assert.ok(messages.some(m=>m.type==="fork")&&messages.some(m=>m.type==="edit"));
     for(const request of network)assert.ok(request===url||(!local&&request===url+"session"),"Unexpected resource "+request);
     assert.deepEqual(errors,[]);
-    console.log(mode+": exact exports, ports, keyboard, pauses, replay, comparisons, event links and 10 viewports passed"+(process.env.GENESIS_AXE?" with axe":""));
+    console.log(mode+": exact exports, ports, keyboard-only edits, T100/T40 quick start, map and timeline markers, pauses, replay, comparisons, event links and 10 viewports passed"+(process.env.GENESIS_AXE?" with axe":""));
   }finally{await page.close();}
 
   if(local){
