@@ -1,0 +1,3238 @@
+{
+  "study": "LOGOS-STAGE1-DIAGNOSTICS-OFFLINE",
+  "network_calls": 0,
+  "frozen_files_modified": false,
+  "vm_modified": false,
+  "raw_source_in_output": false,
+  "parity_fields": [
+    "logosParseOk",
+    "parseError",
+    "stdJsSyntaxOk",
+    "stdJsSyntaxError",
+    "execClean",
+    "preemptedCount",
+    "faultError",
+    "procStatus",
+    "returnValue",
+    "oracleOk",
+    "oraclePass",
+    "oracleDetail",
+    "repairFingerprint",
+    "fullStateDigest",
+    "replayMatch",
+    "eventsSummary"
+  ],
+  "fixture_counts": {
+    "witnesses": 12,
+    "negative_controls": 12,
+    "total": 24
+  },
+  "all_parity_match": true,
+  "all_expected_match": true,
+  "failures": [],
+  "results": [
+    {
+      "id": "T1_py_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T1",
+      "lang": "py",
+      "source_sha256": "66121374bf61fcd1767b14be052e26e156b533adb5c115325bc7842c1a6bac79",
+      "source_chars": 17,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Expr"
+        ],
+        "top_level_non_funcdef_count": 1,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "move": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 5,
+        "vm_yields": 1,
+        "vm_resume_calls": 2,
+        "implicit_wait_ticks": [
+          {
+            "tick": 2,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {
+          "move": 1
+        },
+        "intents_by_kernel_op": {
+          "move": 1
+        },
+        "non_wait_intents": 1,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "moved": 1,
+          "wait": 2
+        },
+        "non_wait_world_events": 1,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            2,
+            1
+          ],
+          "moves": 1,
+          "bad": 0,
+          "E": 48
+        },
+        "repair_fingerprint": "7a4d7679",
+        "full_state_digest": "364a780629ee16890aa001a320e85a0581dcb0e54dc8363bf3b44131dad0f8d6",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T1_js_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T1",
+      "lang": "js",
+      "source_sha256": "f3218e93d6ce9f89bf28cc8cfb7298bc250a313f122ff0c7189e5deb7a08ba6f",
+      "source_chars": 18,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Expr"
+        ],
+        "top_level_non_funcdef_count": 1,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "move": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 5,
+        "vm_yields": 1,
+        "vm_resume_calls": 2,
+        "implicit_wait_ticks": [
+          {
+            "tick": 2,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {
+          "move": 1
+        },
+        "intents_by_kernel_op": {
+          "move": 1
+        },
+        "non_wait_intents": 1,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "moved": 1,
+          "wait": 2
+        },
+        "non_wait_world_events": 1,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            2,
+            1
+          ],
+          "moves": 1,
+          "bad": 0,
+          "E": 48
+        },
+        "repair_fingerprint": "7a4d7679",
+        "full_state_digest": "364a780629ee16890aa001a320e85a0581dcb0e54dc8363bf3b44131dad0f8d6",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T2_py_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T2",
+      "lang": "py",
+      "source_sha256": "b218ffeba4a9da66548b963e4ceb898d73ac602a7426f42c9443353f7e85e0ca",
+      "source_chars": 89,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "For"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "take",
+          "tick": 1,
+          "ref": "it-1",
+          "kind": "stick"
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 16,
+        "vm_yields": 1,
+        "vm_resume_calls": 2,
+        "implicit_wait_ticks": [
+          {
+            "tick": 2,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "acquire": 1
+        },
+        "intents_by_kernel_op": {
+          "pickup": 1
+        },
+        "non_wait_intents": 1,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "pickup",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "picked_up",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "picked_up": 1,
+          "wait": 2
+        },
+        "non_wait_world_events": 1,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "bag": [
+            "stick"
+          ],
+          "bushBerries": 1,
+          "fiberLoc": "ground"
+        },
+        "repair_fingerprint": "b529fca4",
+        "full_state_digest": "9ef5660699eb42c4fa5f21a25630cd312f938092e5218ce9ffb08a1e4ab75950",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T2_js_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T2",
+      "lang": "js",
+      "source_sha256": "4d898011ab8e39756d9219a647bfef4ce24a99cd93cfd1bf7a3c89e413df5f82",
+      "source_chars": 106,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "For"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "take",
+          "tick": 1,
+          "ref": "it-1",
+          "kind": "stick"
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 16,
+        "vm_yields": 1,
+        "vm_resume_calls": 2,
+        "implicit_wait_ticks": [
+          {
+            "tick": 2,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "acquire": 1
+        },
+        "intents_by_kernel_op": {
+          "pickup": 1
+        },
+        "non_wait_intents": 1,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "pickup",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "picked_up",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "picked_up": 1,
+          "wait": 2
+        },
+        "non_wait_world_events": 1,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "bag": [
+            "stick"
+          ],
+          "bushBerries": 1,
+          "fiberLoc": "ground"
+        },
+        "repair_fingerprint": "b529fca4",
+        "full_state_digest": "9ef5660699eb42c4fa5f21a25630cd312f938092e5218ce9ffb08a1e4ab75950",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T3_py_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T3",
+      "lang": "py",
+      "source_sha256": "19645a6a1940f826c2610f1e6f010b5d7a6ca00272b159e708990aff8a8ea128",
+      "source_chars": 148,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "For"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1,
+          "eat": 1
+        },
+        "static_tangible_call_count": 2
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "eat",
+          "tick": 2
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 27,
+        "vm_yields": 2,
+        "vm_resume_calls": 3,
+        "implicit_wait_ticks": [
+          {
+            "tick": 3,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "acquire": 1,
+          "consume": 1
+        },
+        "intents_by_kernel_op": {
+          "harvest": 1,
+          "eat": 1
+        },
+        "non_wait_intents": 2,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "consume",
+            "kernel_op": "eat",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 2,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "harvested",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "ate",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "harvested": 1,
+          "ate": 1,
+          "wait": 2
+        },
+        "non_wait_world_events": 2,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "harvested": 1,
+          "consumed": 1,
+          "bag": [],
+          "S": 70.053
+        },
+        "repair_fingerprint": "1c18cbf8",
+        "full_state_digest": "d0f38f90021866f3e2f73c94a24e035908bd673bb0efc84c1a577a404037d27c",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T3_js_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T3",
+      "lang": "js",
+      "source_sha256": "66f4b095ba7b88f6a31d80fed7b689f9e07ce505591d98b0d490bd35e6b7b465",
+      "source_chars": 168,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "For"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1,
+          "eat": 1
+        },
+        "static_tangible_call_count": 2
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "eat",
+          "tick": 2
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 27,
+        "vm_yields": 2,
+        "vm_resume_calls": 3,
+        "implicit_wait_ticks": [
+          {
+            "tick": 3,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "acquire": 1,
+          "consume": 1
+        },
+        "intents_by_kernel_op": {
+          "harvest": 1,
+          "eat": 1
+        },
+        "non_wait_intents": 2,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "consume",
+            "kernel_op": "eat",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 2,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "harvested",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "ate",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "harvested": 1,
+          "ate": 1,
+          "wait": 2
+        },
+        "non_wait_world_events": 2,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "harvested": 1,
+          "consumed": 1,
+          "bag": [],
+          "S": 70.053
+        },
+        "repair_fingerprint": "1c18cbf8",
+        "full_state_digest": "d0f38f90021866f3e2f73c94a24e035908bd673bb0efc84c1a577a404037d27c",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T4_py_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T4",
+      "lang": "py",
+      "source_sha256": "38db068ea5e5b1057f248f1384d6753fbe0a18d30ff3114a889eb735a989f0a5",
+      "source_chars": 780,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [
+          "open_at",
+          "step_toward"
+        ],
+        "top_level_statement_types": [
+          "FuncDef",
+          "FuncDef",
+          "Assign",
+          "While"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1,
+          "move": 1
+        },
+        "static_tangible_call_count": 2
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "take",
+          "tick": 5,
+          "ref": "it-1",
+          "kind": "berry",
+          "edible": true
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 526,
+        "vm_yields": 5,
+        "vm_resume_calls": 6,
+        "implicit_wait_ticks": [
+          {
+            "tick": 6,
+            "proc_status": "return"
+          },
+          {
+            "tick": 7,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "move": 4,
+          "acquire": 1
+        },
+        "intents_by_kernel_op": {
+          "move": 4,
+          "harvest": 1
+        },
+        "non_wait_intents": 5,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          }
+        ],
+        "function_returns": [
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          }
+        ],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 2,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 3,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 4,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 5,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 4,
+            "kind": "harvested",
+            "reason": null
+          },
+          {
+            "tick": 5,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 6,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 7,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "moved": 4,
+          "harvested": 1,
+          "wait": 3
+        },
+        "non_wait_world_events": 5,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            4,
+            0
+          ],
+          "harvested": 1,
+          "bag": [
+            "berry"
+          ]
+        },
+        "repair_fingerprint": "51ddf31c",
+        "full_state_digest": "a5b3c5a30c3472c819cd16415441b0b30fada7460db5d3c7f71c40e02bd1ed62",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T4_js_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T4",
+      "lang": "js",
+      "source_sha256": "b4fd57df7c5a72b29ed274dd57aded42e873363f8965d548d1474cfdf6ce8ecc",
+      "source_chars": 796,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [
+          "open_at",
+          "step_toward"
+        ],
+        "top_level_statement_types": [
+          "FuncDef",
+          "FuncDef",
+          "Assign",
+          "While"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1,
+          "move": 1
+        },
+        "static_tangible_call_count": 2
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "take",
+          "tick": 5,
+          "ref": "it-1",
+          "kind": "berry",
+          "edible": true
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 526,
+        "vm_yields": 5,
+        "vm_resume_calls": 6,
+        "implicit_wait_ticks": [
+          {
+            "tick": 6,
+            "proc_status": "return"
+          },
+          {
+            "tick": 7,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "move": 4,
+          "acquire": 1
+        },
+        "intents_by_kernel_op": {
+          "move": 4,
+          "harvest": 1
+        },
+        "non_wait_intents": 5,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          }
+        ],
+        "function_returns": [
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          },
+          {
+            "fnIdx": 0,
+            "name": "open_at"
+          },
+          {
+            "fnIdx": 1,
+            "name": "step_toward"
+          }
+        ],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 2,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 3,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "move",
+            "kernel_op": "move",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 4,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 5,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 4,
+            "kind": "harvested",
+            "reason": null
+          },
+          {
+            "tick": 5,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 6,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 7,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "moved": 4,
+          "harvested": 1,
+          "wait": 3
+        },
+        "non_wait_world_events": 5,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            4,
+            0
+          ],
+          "harvested": 1,
+          "bag": [
+            "berry"
+          ]
+        },
+        "repair_fingerprint": "51ddf31c",
+        "full_state_digest": "a5b3c5a30c3472c819cd16415441b0b30fada7460db5d3c7f71c40e02bd1ed62",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T5_py_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T5",
+      "lang": "py",
+      "source_sha256": "147179c76707e820fee8d8a086e863d92f5d06de8fbc4ab8e6f753513c3cebd1",
+      "source_chars": 138,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "For"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "take",
+          "tick": 1,
+          "ref": "it-1",
+          "kind": "berry",
+          "edible": true
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 36,
+        "vm_yields": 1,
+        "vm_resume_calls": 2,
+        "implicit_wait_ticks": [
+          {
+            "tick": 2,
+            "proc_status": "return"
+          },
+          {
+            "tick": 3,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "acquire": 1
+        },
+        "intents_by_kernel_op": {
+          "harvest": 1
+        },
+        "non_wait_intents": 1,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "harvested",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "harvested": 1,
+          "wait": 3
+        },
+        "non_wait_world_events": 1,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "harvested": 1,
+          "bag": [
+            "berry"
+          ]
+        },
+        "repair_fingerprint": "d2803a56",
+        "full_state_digest": "963f4082f49571c28ec8cf7c5d1cbf2f2e421e9f3bb7e5c2941cb6a50b467031",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T5_js_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T5",
+      "lang": "js",
+      "source_sha256": "22435d7fcd208b0244ab27944c22c18f93a2e6f8de053f8904178a40385b5bcc",
+      "source_chars": 158,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "For"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "take",
+          "tick": 1,
+          "ref": "it-1",
+          "kind": "berry",
+          "edible": true
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 36,
+        "vm_yields": 1,
+        "vm_resume_calls": 2,
+        "implicit_wait_ticks": [
+          {
+            "tick": 2,
+            "proc_status": "return"
+          },
+          {
+            "tick": 3,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "acquire": 1
+        },
+        "intents_by_kernel_op": {
+          "harvest": 1
+        },
+        "non_wait_intents": 1,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "harvested",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "harvested": 1,
+          "wait": 3
+        },
+        "non_wait_world_events": 1,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "harvested": 1,
+          "bag": [
+            "berry"
+          ]
+        },
+        "repair_fingerprint": "d2803a56",
+        "full_state_digest": "963f4082f49571c28ec8cf7c5d1cbf2f2e421e9f3bb7e5c2941cb6a50b467031",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T6_py_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T6",
+      "lang": "py",
+      "source_sha256": "82070d33d68aa89d2e338a1856c2b5f977f06797903e8df4b45494c62702b800",
+      "source_chars": 154,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "For"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "take",
+          "tick": 2,
+          "ref": "it-1",
+          "kind": "berry",
+          "edible": true
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 55,
+        "vm_yields": 2,
+        "vm_resume_calls": 3,
+        "implicit_wait_ticks": [
+          {
+            "tick": 3,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "acquire": 2
+        },
+        "intents_by_kernel_op": {
+          "harvest": 2
+        },
+        "non_wait_intents": 2,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 2,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "refused",
+            "reason": "depleted"
+          },
+          {
+            "tick": 1,
+            "kind": "harvested",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "refused": 1,
+          "harvested": 1,
+          "wait": 2
+        },
+        "non_wait_world_events": 2,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "aliveA": true,
+          "aliveB": true,
+          "bagA": [
+            "berry"
+          ],
+          "bagB": [
+            "berry"
+          ],
+          "harvested": 2,
+          "harvestConflicts": 1
+        },
+        "repair_fingerprint": "77ac91d0",
+        "full_state_digest": "e91ef3196ba35f78ddf17c6bc1521145805d51263c9234e541d524fe75330269",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "T6_js_witness",
+      "kind": "witness",
+      "mechanism": null,
+      "task_id": "T6",
+      "lang": "js",
+      "source_sha256": "9ab829fc3ebad520a2fc9b50366cb476f9150484d0bc5a27feeb2cd8dd6ee221",
+      "source_chars": 174,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "For"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": {
+          "ok": true,
+          "op": "take",
+          "tick": 2,
+          "ref": "it-1",
+          "kind": "berry",
+          "edible": true
+        },
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 55,
+        "vm_yields": 2,
+        "vm_resume_calls": 3,
+        "implicit_wait_ticks": [
+          {
+            "tick": 3,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {
+          "acquire": 2
+        },
+        "intents_by_kernel_op": {
+          "harvest": 2
+        },
+        "non_wait_intents": 2,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "acquire",
+            "kernel_op": "harvest",
+            "explicit_wait": false,
+            "preempted_wait": false
+          },
+          {
+            "tick": 2,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "refused",
+            "reason": "depleted"
+          },
+          {
+            "tick": 1,
+            "kind": "harvested",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "refused": 1,
+          "harvested": 1,
+          "wait": 2
+        },
+        "non_wait_world_events": 2,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "aliveA": true,
+          "aliveB": true,
+          "bagA": [
+            "berry"
+          ],
+          "bagB": [
+            "berry"
+          ],
+          "harvested": 2,
+          "harvestConflicts": 1
+        },
+        "repair_fingerprint": "77ac91d0",
+        "full_state_digest": "e91ef3196ba35f78ddf17c6bc1521145805d51263c9234e541d524fe75330269",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass",
+        "subdetail": "non_wait_calls",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "non_wait_call_observed",
+        "objective": "pass"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "py_T1_entry_not_called",
+      "kind": "negative_control",
+      "mechanism": "entry_defined_but_not_called",
+      "task_id": "T1",
+      "lang": "py",
+      "source_sha256": "63e63bead7e95a09d9ff74e83041f453051602fb8e8493f5d8c520718681f168",
+      "source_chars": 32,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [
+          "act"
+        ],
+        "top_level_statement_types": [
+          "FuncDef"
+        ],
+        "top_level_non_funcdef_count": 0,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "move": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 1,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "done"
+          },
+          {
+            "tick": 2,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "entry_not_invoked_no_action",
+        "objective": "fail",
+        "subdetail": "only_function_definitions_main_halt",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "entry_not_invoked_no_action",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "js_T1_entry_not_called",
+      "kind": "negative_control",
+      "mechanism": "entry_defined_but_not_called",
+      "task_id": "T1",
+      "lang": "js",
+      "source_sha256": "b32f79a577384725b69bd0db3ff86c37b4006387fa2a9cd73c76b36244c7cba9",
+      "source_chars": 39,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [
+          "act"
+        ],
+        "top_level_statement_types": [
+          "FuncDef"
+        ],
+        "top_level_non_funcdef_count": 0,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "move": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 1,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "done"
+          },
+          {
+            "tick": 2,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "entry_not_invoked_no_action",
+        "objective": "fail",
+        "subdetail": "only_function_definitions_main_halt",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "entry_not_invoked_no_action",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "py_T1_early_return",
+      "kind": "negative_control",
+      "mechanism": "called_function_returns_before_action",
+      "task_id": "T1",
+      "lang": "py",
+      "source_sha256": "396b48c33dec7bac62916ebfb22f930f70b1eb972c77a8c30af35cc480df98be",
+      "source_chars": 27,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [
+          "act"
+        ],
+        "top_level_statement_types": [
+          "FuncDef",
+          "Expr"
+        ],
+        "top_level_non_funcdef_count": 1,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {},
+        "static_tangible_call_count": 0
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 6,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "done"
+          },
+          {
+            "tick": 2,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [
+          {
+            "fnIdx": 0,
+            "name": "act"
+          }
+        ],
+        "function_returns": [
+          {
+            "fnIdx": 0,
+            "name": "act"
+          }
+        ],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "computed_then_ended_no_action",
+        "objective": "fail",
+        "subdetail": "called_function_returned_before_tangible_call",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "computed_then_ended_no_action",
+        "subdetail": "called_function_returned_before_tangible_call",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "js_T1_early_return",
+      "kind": "negative_control",
+      "mechanism": "called_function_returns_before_action",
+      "task_id": "T1",
+      "lang": "js",
+      "source_sha256": "3d02b204fab9caa4dd0a52ce4b55cd03e0b6247d1c3f68317962c570e83de95a",
+      "source_chars": 35,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [
+          "act"
+        ],
+        "top_level_statement_types": [
+          "FuncDef",
+          "Expr"
+        ],
+        "top_level_non_funcdef_count": 1,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {},
+        "static_tangible_call_count": 0
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 6,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "done"
+          },
+          {
+            "tick": 2,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [
+          {
+            "fnIdx": 0,
+            "name": "act"
+          }
+        ],
+        "function_returns": [
+          {
+            "fnIdx": 0,
+            "name": "act"
+          }
+        ],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "computed_then_ended_no_action",
+        "objective": "fail",
+        "subdetail": "called_function_returned_before_tangible_call",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "computed_then_ended_no_action",
+        "subdetail": "called_function_returned_before_tangible_call",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "py_T1_condition_false",
+      "kind": "negative_control",
+      "mechanism": "dynamic_condition_false_empty_view",
+      "task_id": "T1",
+      "lang": "py",
+      "source_sha256": "51541b70e47874775d3683c227e9bf5746073cd1488118c7ad2d39ff46448015",
+      "source_chars": 60,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "If"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "move": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 11,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "done"
+          },
+          {
+            "tick": 2,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "computed_then_ended_no_action",
+        "objective": "fail",
+        "subdetail": "tangible_call_text_not_reached_or_condition_false",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "computed_then_ended_no_action",
+        "subdetail": "tangible_call_text_not_reached_or_condition_false",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "js_T1_condition_false",
+      "kind": "negative_control",
+      "mechanism": "dynamic_condition_false_empty_view",
+      "task_id": "T1",
+      "lang": "js",
+      "source_sha256": "7ea61ac0defb6bef1306d37e7cd7743d7c99718ddfefbc49ca11cab1e7312cba",
+      "source_chars": 69,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Assign",
+          "If"
+        ],
+        "top_level_non_funcdef_count": 2,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "move": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 11,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "done"
+          },
+          {
+            "tick": 2,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "computed_then_ended_no_action",
+        "objective": "fail",
+        "subdetail": "tangible_call_text_not_reached_or_condition_false",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "computed_then_ended_no_action",
+        "subdetail": "tangible_call_text_not_reached_or_condition_false",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "py_T1_explicit_wait",
+      "kind": "negative_control",
+      "mechanism": "explicit_wait_every_tick",
+      "task_id": "T1",
+      "lang": "py",
+      "source_sha256": "bd9f96b252ab25214c2f343603db03fd343e197df3c7d5e2baa1e30830f13853",
+      "source_chars": 27,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "While"
+        ],
+        "top_level_non_funcdef_count": 1,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "wait": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "horizon",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 16,
+        "vm_yields": 3,
+        "vm_resume_calls": 3,
+        "implicit_wait_ticks": [],
+        "intents_by_vm_op": {
+          "wait": 3
+        },
+        "intents_by_kernel_op": {
+          "wait": 3
+        },
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 3,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "wait",
+            "kernel_op": "wait",
+            "explicit_wait": true,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "wait",
+            "kernel_op": "wait",
+            "explicit_wait": true,
+            "preempted_wait": false
+          },
+          {
+            "tick": 2,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "wait",
+            "kernel_op": "wait",
+            "explicit_wait": true,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "explicit_wait_only",
+        "objective": "fail",
+        "subdetail": "explicit_self_wait",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "explicit_wait_only",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "js_T1_explicit_wait",
+      "kind": "negative_control",
+      "mechanism": "explicit_wait_every_tick",
+      "task_id": "T1",
+      "lang": "js",
+      "source_sha256": "e76f8b30b33d49c283faff4147251e6021aaa88e2996b4a5d676c39230157418",
+      "source_chars": 31,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "While"
+        ],
+        "top_level_non_funcdef_count": 1,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "wait": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "horizon",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 16,
+        "vm_yields": 3,
+        "vm_resume_calls": 3,
+        "implicit_wait_ticks": [],
+        "intents_by_vm_op": {
+          "wait": 3
+        },
+        "intents_by_kernel_op": {
+          "wait": 3
+        },
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 3,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "wait",
+            "kernel_op": "wait",
+            "explicit_wait": true,
+            "preempted_wait": false
+          },
+          {
+            "tick": 1,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "wait",
+            "kernel_op": "wait",
+            "explicit_wait": true,
+            "preempted_wait": false
+          },
+          {
+            "tick": 2,
+            "vm_status": "awaiting_settlement",
+            "vm_op": "wait",
+            "kernel_op": "wait",
+            "explicit_wait": true,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "explicit_wait_only",
+        "objective": "fail",
+        "subdetail": "explicit_self_wait",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "explicit_wait_only",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "js_T1_top_level_return",
+      "kind": "negative_control",
+      "mechanism": "top_level_return_js_only",
+      "task_id": "T1",
+      "lang": "js",
+      "source_sha256": "8beaabe25ab7e0a80d1e25bada55a2f5a227101c2210eadf0b368d3c2be4a83f",
+      "source_chars": 7,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Return"
+        ],
+        "top_level_non_funcdef_count": 1,
+        "top_level_return_count": 1,
+        "static_self_call_counts": {},
+        "static_tangible_call_count": 0
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 2,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "return"
+          },
+          {
+            "tick": 2,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "computed_then_ended_no_action",
+        "objective": "fail",
+        "subdetail": "top_level_return",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "computed_then_ended_no_action",
+        "subdetail": "top_level_return",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "py_T1_top_level_return",
+      "kind": "negative_control",
+      "mechanism": "top_level_return_frozen_ast_parse_accepts",
+      "task_id": "T1",
+      "lang": "py",
+      "source_sha256": "7187f0675eb3827939741acf7342ba78836ecec21a31ecf3f34a55309d3bee8a",
+      "source_chars": 6,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [],
+        "top_level_statement_types": [
+          "Return"
+        ],
+        "top_level_non_funcdef_count": 1,
+        "top_level_return_count": 1,
+        "static_self_call_counts": {},
+        "static_tangible_call_count": 0
+      },
+      "execution_evidence": {
+        "proc_status": "return",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 2,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "return"
+          },
+          {
+            "tick": 2,
+            "proc_status": "return"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "return",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "computed_then_ended_no_action",
+        "objective": "fail",
+        "subdetail": "top_level_return",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "computed_then_ended_no_action",
+        "subdetail": "top_level_return",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "py_T2_entry_not_called",
+      "kind": "negative_control",
+      "mechanism": "entry_defined_but_not_called",
+      "task_id": "T2",
+      "lang": "py",
+      "source_sha256": "2a51a54fb72a7cc096c3ad224e81aabda86fe4410ea1fce8920634229168c857",
+      "source_chars": 116,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [
+          "act"
+        ],
+        "top_level_statement_types": [
+          "FuncDef"
+        ],
+        "top_level_non_funcdef_count": 0,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1
+        },
+        "static_tangible_call_count": 1
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 1,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "done"
+          },
+          {
+            "tick": 2,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 3
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "bag": [],
+          "bushBerries": 1,
+          "fiberLoc": "ground"
+        },
+        "repair_fingerprint": "c19cd7dd",
+        "full_state_digest": "4ddc23a9c58772f0d0760aea8dc53787691bf50f46235199541de6ec24bb7f20",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "entry_not_invoked_no_action",
+        "objective": "fail",
+        "subdetail": "only_function_definitions_main_halt",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "entry_not_invoked_no_action",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    },
+    {
+      "id": "py_T3_entry_not_called",
+      "kind": "negative_control",
+      "mechanism": "entry_defined_but_not_called",
+      "task_id": "T3",
+      "lang": "py",
+      "source_sha256": "8302854bbcf6b4400604fa816c6e54c6d91e7ea4b9f70a44ef32a32ffddadcaa",
+      "source_chars": 183,
+      "source_redacted": true,
+      "source_evidence": {
+        "function_definitions": [
+          "act"
+        ],
+        "top_level_statement_types": [
+          "FuncDef"
+        ],
+        "top_level_non_funcdef_count": 0,
+        "top_level_return_count": 0,
+        "static_self_call_counts": {
+          "sense": 1,
+          "take": 1,
+          "eat": 1
+        },
+        "static_tangible_call_count": 2
+      },
+      "execution_evidence": {
+        "proc_status": "done",
+        "return_value": null,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "fault_error": null,
+        "vm_steps": 1,
+        "vm_yields": 0,
+        "vm_resume_calls": 1,
+        "implicit_wait_ticks": [
+          {
+            "tick": 1,
+            "proc_status": "done"
+          },
+          {
+            "tick": 2,
+            "proc_status": "done"
+          },
+          {
+            "tick": 3,
+            "proc_status": "done"
+          }
+        ],
+        "intents_by_vm_op": {},
+        "intents_by_kernel_op": {},
+        "non_wait_intents": 0,
+        "explicit_wait_intents": 0,
+        "preempted_wait_intents": 0,
+        "function_entries": [],
+        "function_returns": [],
+        "intent_trace": [
+          {
+            "tick": 0,
+            "vm_status": "done",
+            "vm_op": null,
+            "kernel_op": null,
+            "explicit_wait": false,
+            "preempted_wait": false
+          }
+        ],
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "world_events_by_kind": {
+          "wait": 4
+        },
+        "non_wait_world_events": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "harvested": 0,
+          "consumed": 0,
+          "bag": [],
+          "S": 26.525
+        },
+        "repair_fingerprint": "2a1e8b53",
+        "full_state_digest": "5713558e903313ca96c08b437403e757301312a737d0868fc1e5154d511650b1",
+        "replay_match": true
+      },
+      "diagnosis": {
+        "action_class": "entry_not_invoked_no_action",
+        "objective": "fail",
+        "subdetail": "only_function_definitions_main_halt",
+        "static_vs_execution_separated": true
+      },
+      "expected": {
+        "action_class": "entry_not_invoked_no_action",
+        "objective": "fail"
+      },
+      "parity_match": true,
+      "expected_match": true,
+      "failures": []
+    }
+  ]
+}
