@@ -273,6 +273,248 @@ class TestStage1Prep(unittest.TestCase):
         self.assertEqual(info_cap2["phase"], "stopped")
         self.assertEqual(info_cap2["completed_slots"], 0)
 
+    def test_pinned_24_request_hashes_match_dfcd885(self):
+        expected_24 = [
+            "80065afba5b4fae36ca2c7b90b778c3f7c4df7c932e05e1698e4676016a6541a",
+            "3de9dec63949992231e66a3c43f82f30f4988118a4224d2dcc3b55d65c1e25e5",
+            "1a72887a78a326d854befc9cb2e854e5b21d26fccd0620f209dde14b7fb0d38f",
+            "683b9ecbaba409205b3faa75b83b61f81eedef8484ca3563f090ddd2a6cca8d3",
+            "012890e23cdfbba43ecb8df5ccb43625fd3f6f1d4315b47e9d47aa382b0dddb0",
+            "7344d2232a7f5f20a26886650245b00bbd57f351294926ae101514c96f96ed71",
+            "37653bf5e225697babf39d78d21c5816d42a1c84f5154b6c730be33f259b426b",
+            "ff44590bdecb10e95a08a35a56cd634384d1bbeb477e61afd6a2cb1938cf0874",
+            "2356ca3b9b5f5827c372b565177a4c1a65ef2e3b1737ba2c3faca9804602a9c1",
+            "3105b573b08aa5441dfd4f23774fb434baba68e27b01e286fa3a121ace80724e",
+            "3adb84ad28ff9ae8fd79b15ae69c19be0b51161dca417a5ac87631b9987226f0",
+            "ef4a8e7ac7444631c593384c9c839e36eeff670918ca35308fff523b58d8c2d7",
+            "e0b826de20640b263c19ab7354f31852e96d87b61a36c62359f781b40e04efa7",
+            "84f3ad555ba8dc787178b99c4b107fc68acd26e7e5ef7a1940c87f4e4a5216ae",
+            "92d5358b98fe5389f535f515c656e05ea330e3a4dab6998bfcd52fa657387a2b",
+            "b3e1f7f0f8aac0a8db40ec16fc61c366bc880cd2411c6180752202fa35be8142",
+            "4986b008aadffb29d0ff181a7cffdb4e40cfeb82b47196193283837f44b2d387",
+            "dfb3e29ffdb2657dbfe371fe8b194cb77198643098c5c4804e818a62e42af9da",
+            "b703012cce1a9d41805489fddcdcc4b4f5529e80ecc093540b0de28fd228580c",
+            "8e5d5aae9645b7ffcf828bc067938f61861647470fccf82d255d4e0779008401",
+            "ad11246b4629690119b6f91ee71721f3de27638f983e65ebc4af74b48fba814e",
+            "7d8a01eabcd41bb5737366335e26cda014ac51767f107356ce8fbc95aa6d14dc",
+            "8f6ee8fc2f56db394af9c90a4457ab372af5dac98e7263eb911134c8dfe2e9c7",
+            "1d4fe172dd1005b9c80fffab2bb14e981c55f246fdd82cc2b7c5942d9a373b19",
+        ]
+        plan, sched = stage1.preflight("s1_2x2")
+        self.assertEqual([item["sha256"] for item in sched], expected_24)
+        self.assertEqual([item["sha256"] for item in plan["schedule"]], expected_24)
+
+    def test_canonical_lf_vs_crlf_hashing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            lf_hashes = {}
+            crlf_hashes = {}
+            for p in (*stage1.FROZEN_FILES, stage1.MANIFEST_PATH):
+                lf_bytes = p.read_bytes().replace(b"\r\n", b"\n")
+                crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
+                p_lf = tmp_path / (p.name + ".lf")
+                p_crlf = tmp_path / (p.name + ".crlf")
+                p_lf.write_bytes(lf_bytes)
+                p_crlf.write_bytes(crlf_bytes)
+                lf_hashes[p.name] = stage1.sha256_bytes(stage1.canonical_file_bytes(p_lf))
+                crlf_hashes[p.name] = stage1.sha256_bytes(stage1.canonical_file_bytes(p_crlf))
+            self.assertEqual(lf_hashes, crlf_hashes)
+
+    def test_tamper_rejection_manifest_state_schedule_and_frozen_source(self):
+        def must_not_send(*_):
+            self.fail("tampered gate must block before sending")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            missing_manifest = tmp_path / "missing.json"
+            with self.assertRaisesRegex(ValueError, "missing_manifest"):
+                stage1.initial_state("s1_core_fence", manifest_path=missing_manifest)
+
+            bad_manifest = tmp_path / "bad_manifest.json"
+            m = stage1.strict(stage1.canonical_file_bytes(stage1.MANIFEST_PATH))
+            m["primary"]["budget"]["cap_CNY"] = "0.9999999"
+            bad_manifest.write_text(stage1.wire(m), encoding="utf-8", newline="\n")
+            with self.assertRaisesRegex(ValueError, "manifest_mismatch"):
+                stage1.initial_state("s1_core_fence", manifest_path=bad_manifest)
+
+            # Tampered state / manifest_sha256 / schedule rejected by run_batch.
+            valid_state = stage1.initial_state("s1_core_fence")
+            _, sched = stage1.preflight("s1_core_fence")
+            with self.assertRaisesRegex(ValueError, "missing_manifest"):
+                stage1.run_batch(valid_state, sched, lambda _: None, must_not_send, manifest_path=missing_manifest)
+            with self.assertRaisesRegex(ValueError, "manifest_mismatch"):
+                stage1.run_batch(valid_state, sched, lambda _: None, must_not_send, manifest_path=bad_manifest)
+
+            bad_mhash = dict(valid_state, manifest_sha256="f" * 64)
+            with self.assertRaisesRegex(ValueError, "manifest_digest_mismatch"):
+                stage1.run_batch(bad_mhash, sched, lambda _: None, must_not_send)
+
+            bad_sched = [dict(sched[0], sha256="a" * 64), *sched[1:]]
+            with self.assertRaisesRegex(ValueError, "schedule_tampered"):
+                stage1.run_batch(valid_state, bad_sched, lambda _: None, must_not_send)
+
+            # Tampered frozen source file rejected before sending.
+            good_copy = tmp_path / "MANIFEST.json"
+            good_copy.write_bytes(stage1.canonical_file_bytes(stage1.MANIFEST_PATH))
+            orig_frozen = stage1.FROZEN_FILES
+            tampered_file = tmp_path / "tampered_sim.cjs"
+            tampered_file.write_bytes(orig_frozen[0].read_bytes() + b"\n// tamper\n")
+            # Keep relative_to() valid by monkeypatching only frozen file check inside build_manifest.
+            orig_canonical = stage1.canonical_file_bytes
+            def tampered_canonical(p):
+                return orig_canonical(tampered_file) if Path(p).resolve() == orig_frozen[0].resolve() else orig_canonical(p)
+            stage1.canonical_file_bytes = tampered_canonical
+            try:
+                with self.assertRaisesRegex(ValueError, "manifest_mismatch"):
+                    stage1.initial_state("s1_core_fence", manifest_path=good_copy)
+                with self.assertRaisesRegex(ValueError, "manifest_mismatch"):
+                    stage1.run_batch(valid_state, sched, lambda _: None, must_not_send, manifest_path=good_copy)
+            finally:
+                stage1.canonical_file_bytes = orig_canonical
+
+    def test_fence_whitespace_crlf_accept_and_strict_reject(self):
+        accepted = [
+            '\n```python\nself.move("east")\n```\n',
+            '\r\n```python\r\nself.move("east")\r\n```\r\n',
+            '  \t\r\n```Python  \r\nself.move("east")\r\n  ``` \t\r\n',
+            '\n```javascript\r\nself.move("east");\r\n```\n',
+            '```\nself.move("east")\n```',
+        ]
+        for content in accepted:
+            lang = "js" if "javascript" in content else "py"
+            out = stage1.classify_response("T1", lang, "fence", make_fence_reply(content), {})
+            self.assertEqual(out["outcome"], "pass", repr(content))
+
+        rejected = [
+            ('Sure:\n```python\nself.move("east")\n```', "fence_prose"),
+            ('```python\nself.move("east")\n```\nDone!', "fence_prose"),
+            ('```python extra\nself.move("east")\n```', "fence_prose"),
+            ('```python\nself.move("east")', "fence_unclosed"),
+            ('```python\nx=1\n```\n```python\ny=2\n```', "fence_multi"),
+            ('```python\n   \n```', "fence_empty"),
+            ('```python\n\n```', "fence_empty"),
+            ('self.move("east")', "fence_missing"),
+        ]
+        for content, expected_reason in rejected:
+            row = {}
+            out = stage1.classify_response("T1", "py", "fence", make_fence_reply(content), row)
+            self.assertEqual(out["outcome"], "envelope_fail", repr(content))
+            self.assertEqual(out["reason"], expected_reason, repr(content))
+
+    def test_uncertain_billing_fuel_preemption_replay_anomaly_and_eval_crash(self):
+        _, sched = stage1.preflight("s1_core_fence")
+
+        # 1. HTTP 200 with unparseable/missing usage -> uncertain_pending, reserved cap held, blocks resume.
+        s_bad_usage = stage1.initial_state("s1_core_fence")
+        calls = []
+        def bad_usage_send(_, row):
+            calls.append(row["slot"])
+            row.update(http=200, transport="response")
+            return {"model": "qwen3.7-flash", "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": '```python\nself.move("east")\n```'}}], "usage": {"prompt_tokens": "bad"}}
+
+        info = stage1.run_batch(s_bad_usage, sched, lambda _: None, bad_usage_send)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(info["phase"], "stopped")
+        self.assertEqual(info["pending_reserved_CNY"], "0.0080384")
+        self.assertEqual(info["effective_reserved_CNY"], "0.0080384")
+        self.assertEqual(info["pending_slot"]["billing_status"], "uncertain_pending")
+        self.assertEqual(s_bad_usage["journal"][-1]["billing_status"], "uncertain_pending")
+        s_bad_usage["phase"] = "ready"
+        with self.assertRaisesRegex(ValueError, "pending_slot_unresolved"):
+            stage1.run_batch(s_bad_usage, sched, lambda _: None, lambda *_: self.fail("must not send"))
+
+        # 2. Exception after possibly_sent -> uncertain_pending with reserved cap.
+        s_mid = stage1.initial_state("s1_core_fence")
+        def mid_fail(_, row):
+            row.update(transport="possibly_sent")
+            raise TimeoutError("socket timeout")
+
+        info_mid = stage1.run_batch(s_mid, sched, lambda _: None, mid_fail)
+        self.assertEqual(info_mid["phase"], "stopped")
+        self.assertEqual(info_mid["pending_reserved_CNY"], "0.0080384")
+        self.assertEqual(info_mid["pending_slot"]["billing_status"], "uncertain_pending")
+
+        # 3. Pre-origin proxy 403 -> not_sent_to_origin, zero pending reserve.
+        s_403 = stage1.initial_state("s1_core_fence")
+        def pre_origin_403(_, row):
+            row.update(transport="proxy_connect_403_before_origin")
+            raise OSError("CONNECT 403")
+
+        info_403 = stage1.run_batch(s_403, sched, lambda _: None, pre_origin_403)
+        self.assertEqual(info_403["phase"], "stopped")
+        self.assertIsNone(info_403["pending_slot"])
+        self.assertEqual(info_403["pending_reserved_CNY"], "0")
+        self.assertEqual(s_403["journal"][-1]["billing_status"], "not_sent_to_origin")
+
+        # 4. Valid usage + refusal -> billed cost preserved in spent_CNY, pending_slot stays None.
+        s_ref = stage1.initial_state("s1_core_fence")
+        def refusal_send(_, row):
+            row.update(http=200, transport="response")
+            return make_fence_reply(None, refusal="policy")
+
+        info_ref = stage1.run_batch(s_ref, sched, lambda _: None, refusal_send)
+        self.assertEqual(info_ref["phase"], "stopped")
+        self.assertIsNone(info_ref["pending_slot"])
+        self.assertGreater(stage1.D(info_ref["spent_CNY"]), stage1.D(0))
+        self.assertEqual(s_ref["journal"][-1]["billing_status"], "billed")
+        self.assertEqual(s_ref["journal"][-1]["stop_reason"], "refusal")
+
+        # 5. Fuel preemption classified distinctly (both real infinite loop and synthetic oracle_ok=True).
+        out_loop = stage1.classify_response(
+            "T1", "py", "fence",
+            make_fence_reply("```python\nwhile True:\n    x = 1\n```"),
+            {},
+        )
+        self.assertEqual(out_loop["outcome"], "fuel_preempted")
+        self.assertEqual(out_loop["oracle_ok"], False)
+
+        out_preempt_ok = stage1.classify_response(
+            "T1", "py", "fence",
+            make_fence_reply('```python\nself.move("east")\n```'),
+            {},
+            evaluator=lambda _: {
+                "logosParseOk": True, "parseError": None, "stdJsSyntaxOk": None, "stdJsSyntaxError": None,
+                "execClean": False, "preemptedCount": 1, "faultError": None, "stdlibGap": False,
+                "oracleOk": True, "oraclePass": False, "oracleDetail": {}, "repairFingerprint": "abcd1234",
+                "fullStateDigest": "0" * 64, "replayMatch": True, "eventsSummary": [],
+            },
+        )
+        self.assertEqual(out_preempt_ok["outcome"], "fuel_preempted")
+        self.assertEqual(out_preempt_ok["oracle_ok"], True)
+
+        # 6. Replay mismatch -> replay_anomaly, billed cost preserved, batch stops immediately (not logic_fail).
+        s_rep = stage1.initial_state("s1_core_fence")
+        def ok_send(_, row):
+            row.update(http=200, transport="response")
+            return make_fence_reply('```python\nself.move("east")\n```')
+
+        info_rep = stage1.run_batch(
+            s_rep, sched, lambda _: None, ok_send,
+            evaluator=lambda _: {
+                "logosParseOk": True, "parseError": None, "stdJsSyntaxOk": None, "stdJsSyntaxError": None,
+                "execClean": True, "preemptedCount": 0, "faultError": None, "stdlibGap": False,
+                "oracleOk": True, "oraclePass": False, "oracleDetail": {}, "repairFingerprint": "abcd1234",
+                "fullStateDigest": "0" * 64, "replayMatch": False, "eventsSummary": [],
+            },
+        )
+        self.assertEqual(info_rep["phase"], "stopped")
+        self.assertIsNone(info_rep["pending_slot"])
+        self.assertGreater(stage1.D(info_rep["spent_CNY"]), stage1.D(0))
+        self.assertEqual(s_rep["journal"][-1]["stop_reason"], "replay_anomaly")
+        self.assertEqual(len(s_rep["results"]), 0)
+
+        # 7. Evaluator crash -> billed cost preserved, batch stops immediately, zero retry.
+        s_crash = stage1.initial_state("s1_core_fence")
+        def boom(_):
+            raise RuntimeError("node crashed")
+
+        info_crash = stage1.run_batch(s_crash, sched, lambda _: None, ok_send, evaluator=boom)
+        self.assertEqual(info_crash["phase"], "stopped")
+        self.assertIsNone(info_crash["pending_slot"])
+        self.assertGreater(stage1.D(info_crash["spent_CNY"]), stage1.D(0))
+        self.assertEqual(s_crash["journal"][-1]["billing_status"], "billed")
+        self.assertEqual(s_crash["journal"][-1]["stop_reason"], "RuntimeError")
+
 
 if __name__ == "__main__":
     unittest.main()

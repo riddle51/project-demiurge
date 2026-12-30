@@ -171,3 +171,35 @@ test("5. Initial projectView preserves egocentric coordinates and vis=0 isolatio
   assert.equal(bushes.every((b) => b.count === 1 && b.takeable), true);
   assert.equal(t6View.nearby.filter((o) => o.kind === "creature").length, 1);
 });
+
+test("6. CRLF guest code matches LF execution and fuel preemption stays distinct from VM fault", () => {
+  for (const task of TASKS) {
+    for (const [lang, code] of [
+      ["py", task.witnessPy],
+      ["js", task.witnessJs],
+    ]) {
+      const lfRes = evaluateProgram({ taskId: task.id, lang, code });
+      const crlfRes = evaluateProgram({
+        taskId: task.id,
+        lang,
+        code: code.replace(/\n/g, "\r\n"),
+      });
+      assert.equal(crlfRes.logosParseOk, true, `${task.id}/${lang} CRLF parse failed: ${crlfRes.parseError}`);
+      assert.equal(crlfRes.oraclePass, true, `${task.id}/${lang} CRLF oracle failed`);
+      assert.equal(crlfRes.fullStateDigest, lfRes.fullStateDigest, `${task.id}/${lang} CRLF digest diverged`);
+    }
+  }
+
+  const loopRes = evaluateProgram({
+    taskId: "T1",
+    lang: "py",
+    code: `while True:\n    x = 1`,
+  });
+  assert.equal(loopRes.logosParseOk, true);
+  assert.equal(loopRes.faultError, null);
+  assert.ok(loopRes.preemptedCount > 0);
+  assert.equal(loopRes.execClean, false);
+  assert.equal(loopRes.oracleOk, false);
+  assert.equal(loopRes.oraclePass, false);
+  assert.equal(loopRes.replayMatch, true);
+});

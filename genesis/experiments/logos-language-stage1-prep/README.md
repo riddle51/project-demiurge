@@ -7,7 +7,8 @@
   - Adapter: `genesis/experiments/creature-logos-integration-audit/adapter.cjs` (`f63fd71`)
   - Frontends & VM: `genesis/experiments/logos-creature-boundary/{parse_py,parse_js,vm}.cjs` (`040f092`)
   - Secure transport & schema diagnostics: `genesis/experiments/flash.py`, `genesis/experiments/g6/diagnostics.py`
-- **Manifest:** [MANIFEST.json](MANIFEST.json) (SHA-256 `fd82d10c53ed2e41161d02b33fd833673ce92dcfd71d8023db5f3e73aa2c266c`)
+- **Manifest:** [MANIFEST.json](MANIFEST.json) (canonical-LF SHA-256 `65c8ad7be4c8ff6ed856c834577eb50be4aad656a22ff6b2a97b4e6b58da72e5`; all 24 request payloads/hashes, order, budgets, tasks, and model parameters match `dfcd885` identically)
+- **Integrity gate:** `frozen_files` hashes normalize `CRLF -> LF` for cross-platform reproducibility. `init`, `next --live`, and `run_batch()` verify the committed `MANIFEST.json`, `plan_sha256`, `manifest_sha256`, `schedule`, and `pending_slot is None` before reserving or sending any request.
 - **Explicit non-claims:** No formal Kernel/LOGOS/lifecycle/frontend/`main` edits, no budget grid, no default preference for Python-ish vs JS-ish or multi-tick vs 1-call-per-Wake, and hand-written `3 vs 60` Wakes is **not** treated as a model cost conclusion.
 
 ---
@@ -58,16 +59,20 @@ All arms share exact `flash.py` / `g20/runner.py` `write` parameters:
 - `json_tool` adds single tool `run(code: string)`, `tool_choice="auto"`, `parallel_tool_calls=false`; `fence` omits tool fields.
 
 ### 2.4 Prompt Parity & Two-Tier Strictness Separation (Zero Retry)
-Both languages receive parallel syntax cards disclosing exact supported features and known unsupported forms (`== None` not `is None` in Py; `for (let x of xs)` and `abs/min/max/len`, no `Math.*`/arrows/C-`for`/`.push/.find/.filter/.includes` in JS). Extraction never strips outer prose, never unescapes literal `\\n`, and never retries.
+Both languages receive parallel syntax cards disclosing exact supported features and known unsupported forms (`== None` not `is None` in Py; `for (let x of xs)` and `abs/min/max/len`, no `Math.*`/arrows/C-`for`/`.push/.find/.filter/.includes` in JS). For `fence`, extraction accepts harmless outer newlines/CRLF/spaces/tabs around a single fenced block (case-insensitive optional language tag), while still rejecting prose before/after the fence, invalid header text, unclosed fences, multiple blocks, and empty blocks. Extraction never strips outer prose, never unescapes literal `\\n`, and never retries.
 
 | Outcome class | Meaning |
 | --- | --- |
-| `envelope_fail` | Protocol/format/truncation/refusal (`fence_missing`, `fence_prose`, `fence_multi`, `mixed_content`, `unoffered_tool`, `argument_json`, `argument_keys`, `truncated_length`, etc.). |
+| `envelope_fail` | Protocol/format/truncation/refusal (`fence_missing`, `fence_unclosed`, `fence_prose`, `fence_multi`, `fence_empty`, `mixed_content`, `unoffered_tool`, `argument_json`, `argument_keys`, `truncated_length`, etc.). |
 | `syntax_error` | Rejected by **both** frozen parser (`parse_py`/`parse_js`) **and** standard Python `ast.parse` / Node `vm.Script` (syntax-only, never executed). |
 | `subset_gap` | Valid standard Python/JS syntax rejected by frozen parser (e.g., `is None`, C-style `for`), **or** runtime miss on common stdlib names/methods (`Math.*`, `.push()`, `enumerate`, etc.). Prevents disguising parser strictness as model inability. |
+| `replay_anomaly` | Parsed cleanly, but `repairSim.fingerprint` or `fullStateDigest` diverged on replay; halts batch immediately (`phase="stopped"`, never attributed as model `logic_fail`). |
 | `runtime_fault` | Parsed cleanly, faulted for non-stdlib reason (e.g., division by zero, indexing, call depth, missing attribute typo). |
-| `logic_fail` | Executed cleanly without fault or fuel preemption, failed task `oracle`. |
-| `pass` | Executed cleanly (`preemptedCount == 0`), `oraclePass == true`, and `replayMatch == true` on both `repairFingerprint` and `fullStateDigest`. |
+| `fuel_preempted` | Parsed cleanly with zero VM fault, but exhausted `fuel=512` ops/tick (`preemptedCount > 0`); keeps `oracle_ok` separate from `runtime_fault` / `logic_fail`. |
+| `logic_fail` | Executed cleanly without fault, preemption, or replay anomaly, failed task `oracle`. |
+| `pass` | Executed cleanly (`preemptedCount == 0`), `oracleOk == true`, `oraclePass == true`, and `replayMatch == true` on both `repairFingerprint` and `fullStateDigest`. |
+
+**Billing certainty on stop:** Verified `usage()` records `billing_status="billed"` in `spent_CNY` (preserved even if evaluation crashes, refuses, or hits `replay_anomaly`). Unparseable HTTP 200 `usage`, HTTP errors, or post-`possibly_sent` disconnects record `billing_status="uncertain_pending"`, reserve `PER_CALL_CAP_CNY` (`¥0.0080384`) in `pending_reserved_CNY` + `pending_slot`, and block resuming until manually resolved. Pre-origin failures (e.g. proxy CONNECT 403) record `not_sent_to_origin` with zero pending reserve.
 
 ---
 
@@ -129,10 +134,13 @@ python -B -m unittest discover -s genesis/experiments/logos-language-stage1-prep
 ```
 *(Use `python3` on Linux/macOS; on Windows `python3` hits the Store stub.)*
 
-### Unverified Items
+### Unverified Items & Remaining Risks
 - Zero live model calls (`Qwen3.7-Flash` or `GPT-6 Luna High`) were made in this prep turn.
 - POSIX `fcntl.flock` path and directory `os.fsync` were not executed on Windows (Windows used the exclusive `O_CREAT | O_EXCL` lockfile fallback; verify POSIX branch on Linux CI/coordinator before live run).
 - Exact vendor handling of tool-less `fence` requests with `enable_thinking=True, thinking_budget=256` is verified in offline request construction only until slot 1 (`--one`) executes live.
+- `uncertain_pending` reserves the 32K worst-case cap per uncertain slot (`¥0.0080384`) and intentionally requires manual coordinator reconciliation against actual provider billing (no automated retry or silent clearing).
+- `canonical_file_bytes` normalizes `\r\n -> \n` (not standalone `\r`), which covers Windows/POSIX Git `core.autocrlf` checkouts.
+- `MANIFEST.json` verification guards against drift in the 9 pinned code files and committed plan/schedule, not against a hostile local operator with write access to both code and `MANIFEST.json`.
 
 ### Provenance (per `AGENTS.md`)
 - **Reused / adapted from:** `genesis/experiments/creature-bootstrap-repair/sim.cjs` (`480c969`), `genesis/experiments/creature-logos-integration-audit/adapter.cjs` (`f63fd71`), `genesis/experiments/logos-creature-boundary/{parse_py,parse_js,vm}.cjs` (`040f092`), `genesis/experiments/flash.py`, `genesis/experiments/g6/diagnostics.py`, `genesis/experiments/g15/batch.py`, `genesis/experiments/g20/runner.py`.

@@ -134,11 +134,21 @@ MODEL_ENVELOPE_CODES = frozenset(
     }
 )
 
-FENCE_RE = re.compile(r"\A```(?:python|py|javascript|js)?[ \t]*\r?\n(.*?)\r?\n```[ \t]*\Z", re.DOTALL)
+FENCE_RE = re.compile(
+    r"\A[ \t\r\n]*```(?:python|py|javascript|js)?[ \t]*\r?\n(.*?)\r?\n[ \t]*```[ \t\r\n]*\Z",
+    re.DOTALL | re.IGNORECASE,
+)
+
+KNOWN_STOP_REASONS = frozenset({"http_status", "usage_gate", "replay_anomaly", "refusal"})
 
 
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def canonical_file_bytes(path: Path) -> bytes:
+    """Normalize CRLF -> LF so file hashes match across Windows and POSIX checkouts."""
+    return path.read_bytes().replace(b"\r\n", b"\n")
 
 
 def scrubbed_env() -> dict:
@@ -278,7 +288,7 @@ def preflight(profile: str = "s1_2x2") -> tuple[dict, list[dict]]:
         },
         "budget": budget_summary(len(schedule)),
         "frozen_files": {
-            str(p.relative_to(EXPERIMENTS.parent.parent)).replace("\\", "/"): sha256_bytes(p.read_bytes())
+            str(p.relative_to(EXPERIMENTS.parent.parent)).replace("\\", "/"): sha256_bytes(canonical_file_bytes(p))
             for p in FROZEN_FILES
         },
         "tasks": [
@@ -317,6 +327,18 @@ def build_manifest() -> dict:
         "primary": primary_plan,
         "fallbacks": fallbacks,
     }
+
+
+def verify_committed_manifest(profile: str, manifest_path: Path = MANIFEST_PATH) -> tuple[dict, list[dict], str]:
+    """Verify live frozen files, tasks, schedules, and budgets match committed MANIFEST.json."""
+    require(manifest_path.is_file(), "missing_manifest")
+    manifest_bytes = canonical_file_bytes(manifest_path)
+    saved_manifest = strict(manifest_bytes)
+    manifest_sha256 = sha256_bytes(manifest_bytes)
+    fresh_manifest = build_manifest()
+    require(saved_manifest == fresh_manifest, "manifest_mismatch")
+    fresh_plan, fresh_schedule = preflight(profile)
+    return fresh_plan, fresh_schedule, manifest_sha256
 
 
 def extract_code(reply: dict, transport_mode: str, row: dict) -> tuple[str | None, str | None]:
@@ -370,6 +392,9 @@ def extract_code(reply: dict, transport_mode: str, row: dict) -> tuple[str | Non
     if fence_ticks == 0:
         row["code"] = "fence_missing"
         return None, "fence_missing"
+    if fence_ticks == 1:
+        row["code"] = "fence_unclosed"
+        return None, "fence_unclosed"
     if fence_ticks > 2:
         row["code"] = "fence_multi"
         return None, "fence_multi"
@@ -412,20 +437,23 @@ def classify_response(task_id: str, lang: str, transport_mode: str, reply: dict,
     ev = ev_fn({"taskId": task_id, "lang": lang, "code": code})
 
     std_ok = std_py_ok if lang == "py" else ev.get("stdJsSyntaxOk")
+    oracle_ok = ev.get("oracleOk", ev.get("oraclePass"))
     if not ev["logosParseOk"]:
         outcome = "subset_gap" if std_ok else "syntax_error"
-    elif ev.get("stdlibGap"):
-        outcome = "subset_gap"
-    elif not ev["execClean"]:
-        outcome = "runtime_fault"
-    elif ev["oraclePass"]:
+    elif ev.get("replayMatch") is not True:
+        outcome = "replay_anomaly"
+    elif ev.get("faultError") is not None:
+        outcome = "subset_gap" if ev.get("stdlibGap") else "runtime_fault"
+    elif ev.get("preemptedCount", 0) > 0:
+        outcome = "fuel_preempted"
+    elif oracle_ok:
         outcome = "pass"
     else:
         outcome = "logic_fail"
 
     return {
         "outcome": outcome,
-        "reason": ev.get("parseError") or ev.get("faultError") or None,
+        "reason": ev.get("parseError") or ev.get("faultError") or ("replay_mismatch" if outcome == "replay_anomaly" else None),
         "has_literal_backslash_n": has_lit_nl,
         "has_markdown_fence": has_fence,
         "std_syntax_ok": std_ok,
@@ -434,6 +462,7 @@ def classify_response(task_id: str, lang: str, transport_mode: str, reply: dict,
         "exec_clean": ev["execClean"],
         "preempted_count": ev["preemptedCount"],
         "stdlib_gap": ev.get("stdlibGap", False),
+        "oracle_ok": oracle_ok,
         "oracle_pass": ev["oraclePass"],
         "oracle_detail": ev["oracleDetail"],
         "repair_fingerprint": ev["repairFingerprint"],
@@ -549,24 +578,46 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def initial_state(profile: str) -> dict:
-    plan, _ = preflight(profile)
+def initial_state(profile: str, manifest_path: Path = MANIFEST_PATH) -> dict:
+    plan, _, manifest_sha256 = verify_committed_manifest(profile, manifest_path=manifest_path)
     return {
         "plan": plan,
         "plan_sha256": sha256_bytes(wire(plan).encode("utf-8")),
+        "manifest_sha256": manifest_sha256,
         "phase": "ready",
         "next_index": 0,
         "spent_CNY": "0",
+        "pending_slot": None,
+        "pending_reserved_CNY": "0",
         "model": None,
         "results": [],
         "journal": [],
     }
 
 
-def run_batch(state: dict, schedule: list[dict], save_fn, send_fn, one: bool = False, evaluator=None) -> dict:
-    fresh_plan, fresh_schedule = preflight(state["plan"]["profile"])
+def run_batch(
+    state: dict,
+    schedule: list[dict] | None,
+    save_fn,
+    send_fn,
+    one: bool = False,
+    evaluator=None,
+    manifest_path: Path = MANIFEST_PATH,
+) -> dict:
+    fresh_plan, fresh_schedule, manifest_sha256 = verify_committed_manifest(
+        state["plan"]["profile"], manifest_path=manifest_path
+    )
     require(state["plan"] == fresh_plan, "stale_plan")
     require(state["plan_sha256"] == sha256_bytes(wire(fresh_plan).encode("utf-8")), "plan_digest_mismatch")
+    require(state.get("manifest_sha256") == manifest_sha256, "manifest_digest_mismatch")
+    require(state.get("pending_slot") is None, "pending_slot_unresolved")
+    if schedule is not None:
+        require(len(schedule) == len(fresh_schedule), "schedule_tampered")
+        for a, b in zip(schedule, fresh_schedule):
+            require(
+                all(a.get(k) == b.get(k) for k in ("slot", "task_id", "arm", "sha256", "body")),
+                "schedule_tampered",
+            )
     require(state["phase"] == "ready", f"not_ready:{state['phase']}")
     cap = D(state["plan"]["budget"]["cap_CNY"])
     start_idx = state["next_index"]
@@ -577,8 +628,9 @@ def run_batch(state: dict, schedule: list[dict], save_fn, send_fn, one: bool = F
         item = fresh_schedule[state["next_index"]]
         slot = item["slot"]
         raw = item["body"]
+        effective_reserved = D(state["spent_CNY"]) + D(state.get("pending_reserved_CNY", "0"))
         require(sha256_bytes(raw) == item["sha256"], "schedule_sha_mismatch")
-        require(len(raw) <= MAX_REQUEST_BYTES and D(state["spent_CNY"]) < cap, "budget_gate")
+        require(len(raw) <= MAX_REQUEST_BYTES and effective_reserved < cap, "budget_gate")
 
         row = {
             "slot": slot,
@@ -589,6 +641,7 @@ def run_batch(state: dict, schedule: list[dict], save_fn, send_fn, one: bool = F
             "bytes": item["bytes"],
             "sha256": item["sha256"],
             "transport": "reserved",
+            "billing_status": "reserved",
             "protocol": None,
             "thinking_budget": THINKING_BUDGET,
         }
@@ -596,29 +649,66 @@ def run_batch(state: dict, schedule: list[dict], save_fn, send_fn, one: bool = F
         state["journal"].append({"utc": utc_now(), "kind": "flash_reserved", **row})
         save_fn(state)
 
+        usage_billed = False
         try:
             reply = send_fn(raw, row)
             require(row.get("http") == 200 and row.get("transport") == "response", "http_status")
             bill = usage(reply)
+            usage_billed = True
             row.update(bill)
+            row["billing_status"] = "billed"
             state["spent_CNY"] = str(D(state["spent_CNY"]) + D(bill["CNY"]))
+            new_effective = D(state["spent_CNY"]) + D(state.get("pending_reserved_CNY", "0"))
             require(
                 state["model"] in (None, bill["model"])
                 and bill["P"] <= 32000
                 and bill["O"] <= MAX_COMPLETION_TOKENS
-                and D(state["spent_CNY"]) <= cap,
+                and new_effective <= cap,
                 "usage_gate",
             )
             state["model"] = bill["model"]
             classified = classify_response(
                 item["task_id"], item["lang"], item["transport"], reply, row, evaluator=evaluator
             )
+            if classified["outcome"] == "replay_anomaly":
+                raise ValueError("replay_anomaly")
             if classified["outcome"] == "envelope_fail" and classified["reason"] == "refusal":
                 raise ValueError("refusal")
         except Exception as exc:
+            if usage_billed:
+                billing_status = "billed"
+            elif row.get("transport") in ("possibly_sent", "response") or row.get("http") is not None:
+                billing_status = "uncertain_pending"
+                state["pending_reserved_CNY"] = str(D(state.get("pending_reserved_CNY", "0")) + PER_CALL_CAP_CNY)
+                state["pending_slot"] = {
+                    "slot": slot,
+                    "task_id": item["task_id"],
+                    "arm": item["arm"],
+                    "sha256": item["sha256"],
+                    "transport": row.get("transport"),
+                    "http": row.get("http"),
+                    "billing_status": "uncertain_pending",
+                    "reserved_cap_CNY": str(PER_CALL_CAP_CNY),
+                    "stop_error": type(exc).__name__,
+                }
+            else:
+                billing_status = "not_sent_to_origin"
+            row["billing_status"] = billing_status
+            stop_reason = (
+                str(exc)
+                if isinstance(exc, ValueError)
+                and (str(exc) in KNOWN_STOP_REASONS or str(exc).startswith("unexpected_envelope:"))
+                else type(exc).__name__
+            )
             state["phase"] = "stopped"
             state["journal"].append(
-                {"utc": utc_now(), "kind": "stopped", "error": type(exc).__name__, **row}
+                {
+                    "utc": utc_now(),
+                    "kind": "stopped",
+                    "error": type(exc).__name__,
+                    "stop_reason": stop_reason,
+                    **row,
+                }
             )
             save_fn(state)
             return status_info(state)
@@ -632,6 +722,7 @@ def run_batch(state: dict, schedule: list[dict], save_fn, send_fn, one: bool = F
             "sha256": item["sha256"],
             "http": row["http"],
             "model": row["model"],
+            "billing_status": "billed",
             "P": row["P"],
             "H": row["H"],
             "O": row["O"],
@@ -650,6 +741,7 @@ def run_batch(state: dict, schedule: list[dict], save_fn, send_fn, one: bool = F
 
 
 def status_info(state: dict) -> dict:
+    pending_reserved = D(state.get("pending_reserved_CNY", "0"))
     return {
         "study": STUDY,
         "profile": state["plan"]["profile"],
@@ -657,8 +749,12 @@ def status_info(state: dict) -> dict:
         "completed_slots": state["next_index"],
         "total_slots": len(state["plan"]["schedule"]),
         "spent_CNY": state["spent_CNY"],
+        "pending_reserved_CNY": str(pending_reserved),
+        "effective_reserved_CNY": str(D(state["spent_CNY"]) + pending_reserved),
         "cumulative_CNY": str(PRIOR + D(state["spent_CNY"])),
         "cap_CNY": state["plan"]["budget"]["cap_CNY"],
+        "pending_slot": state.get("pending_slot"),
+        "manifest_sha256": state.get("manifest_sha256"),
         "model": state["model"],
     }
 
@@ -691,12 +787,12 @@ def main():
     if args.cmd == "freeze":
         manifest = build_manifest()
         MANIFEST_PATH.write_text(wire(manifest) + "\n", encoding="utf-8", newline="\n")
-        print(wire({"wrote": str(MANIFEST_PATH), "sha256": sha256_bytes(MANIFEST_PATH.read_bytes())}))
+        print(wire({"wrote": str(MANIFEST_PATH), "sha256": sha256_bytes(canonical_file_bytes(MANIFEST_PATH))}))
         return
 
     if args.cmd == "init":
-        args.dir.mkdir(mode=0o700, exist_ok=False)
         state = initial_state(args.profile)
+        args.dir.mkdir(mode=0o700, exist_ok=False)
         save_state(args.dir, state)
         print(wire(status_info(state)))
         return
@@ -711,7 +807,7 @@ def main():
                 and not url.proxy_bypass("maas.qianwenaiapi.com"),
                 "live_gate",
             )
-            _, schedule = preflight(state["plan"]["profile"])
+            _, schedule, _ = verify_committed_manifest(state["plan"]["profile"])
             info = run_batch(state, schedule, lambda s: save_state(args.dir, s), transport, one=args.one)
             print(wire(info))
             return
