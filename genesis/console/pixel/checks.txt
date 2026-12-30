@@ -1,0 +1,51 @@
+2026-12-30 UTC
+v24.22.3
+playwright-core 1.62.1 axe-core 4.10.3
+Standalone bundle is current.
+Project VM, world, session, worker, service, examples and experiments unchanged from e874dc2.
+b0bc355cd3efc5ac78913b9e4ffad8167baff2346f386f4e17b3379ff5549fd3  genesis/index.html
+238341 genesis/index.html
+ℹ tests 220
+ℹ suites 0
+ℹ pass 220
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34004.989561
+node genesis/tests/river-browser.cjs
+Chromium 156.0.8078.79 static HTTP + service
+standalone: script, 5 frames, 30 viewports × 3 states, direct taps, zoom, drag, dock, isolation, exact relocation, lamp T100, replay, axe passed.
+service: script, 5 frames, 30 viewports × 3 states, direct taps, zoom, drag, dock, isolation, exact relocation, lamp T100, replay, axe passed.
+node genesis/tests/console-entry.cjs
+node genesis/server.cjs · http://127.0.0.1:4380/
+Chromium 156.0.8078.79
+T4 touchscreen selection, 2× DPR pinch and inspection, T5, stale-tab rejection, refresh and exact export passed.
+node genesis/tests/browser.cjs
+Chromium 156.0.8078.79 static HTTP + service
+static: selection, place/move/remove, VM, E/C, fork, import/export, card transfer and counterfactual, play, orbit and responsive layout passed
+service: selection, place/move/remove, VM, E/C, fork, import/export, card transfer and counterfactual, play, orbit and responsive layout passed
+node genesis/tests/console-browser.cjs
+Chromium 156.0.8078.79 static HTTP + service
+static: exact exports, ports, keyboard-only edits, T100/T40 quick start, map and timeline markers, pauses, replay, comparisons, event links and 10 viewports passed with axe
+Inline fallback stepped from T4 to T5.
+service: exact exports, ports, keyboard-only edits, T100/T40 quick start, map and timeline markers, pauses, replay, comparisons, event links and 10 viewports passed with axe
+node genesis/tests/console-layout.cjs
+Chromium 156.0.8078.79 static HTTP + service
+standalone: 36 viewports × 3 layouts, center hit tests and horizontal bounds passed.
+service: 36 viewports × 3 layouts, center hit tests and horizontal bounds passed.
+node genesis/tests/console-limits.cjs
+Chromium 156.0.8078.79 static HTTP + service
+standalone: 160 entities, event overflow, 256 intervention markers, T12000, 8 branches and exact parent export passed.
+service: 160 entities, event overflow, 256 intervention markers, T12000, 8 branches and exact parent export passed.
+node genesis/tests/console-capture.cjs [output directory]
+preview T 000004 { width: 1440, height: 920 }
+island T 000004 { width: 1440, height: 920 }
+transfer T 000002 { width: 1440, height: 920 }
+cause T 000002 { width: 1440, height: 920 }
+ports T 000001 { width: 1440, height: 920 }
+height T 000001 { width: 1440, height: 920 }
+mobile T 000001 { width: 390, height: 844 }
+pulse T 000093 { width: 1440, height: 920 }
+source T 000093 { width: 1440, height: 920 }
+Standalone bundle is current.

@@ -31,7 +31,7 @@ async function verify(browser,url,local){
     assert.deepEqual(violations,[],tag+" "+JSON.stringify(violations));
   };
   const open=async()=>{
-    await page.goto(url);await loc("#loading").waitFor({state:"hidden"});await paint();
+    await page.goto(url+"#workbench");await loc("#loading").waitFor({state:"hidden"});await paint();
   };
   const preset=async value=>{
     await click("#fresh");await page.selectOption("#preset",value);await click("#confirm");await modalClosed();
@@ -255,7 +255,7 @@ async function verify(browser,url,local){
       await page.setViewportSize({width,height});await paint();
       const report=await page.evaluate(()=>{
         const bad=[];
-        for(const sel of ["header button","header select",".replay button","nav button","nav select",".tools button",".hud button","#consoleHead button","#zoom button","#toggleMap","#quickSelection"]){
+        for(const sel of ["header button","#labBar button","#labBar select","#latest",".replay button","nav button","nav select",".tools button",".hud button","#consoleHead button","#zoom button","#toggleMap","#quickSelection"]){
           for(const b of document.querySelectorAll(sel)){
             const r=b.getBoundingClientRect();
             if(r.width===0||r.height===0)continue;
@@ -299,7 +299,7 @@ async function verify(browser,url,local){
     const inline=await browser.newPage();
     try{
       await inline.addInitScript(()=>Object.defineProperty(window,"Worker",{value:undefined}));
-      await inline.goto(url);await inline.waitForSelector("#loading",{state:"hidden"});
+      await inline.goto(url+"#workbench");await inline.waitForSelector("#loading",{state:"hidden"});
       assert.equal(await inline.locator("#engine").textContent(),"LOGOS/0 · LOCAL");
       await inline.locator("#step").click();assert.equal(await inline.locator("#clock").textContent(),"T 000005");
       console.log("Inline fallback stepped from T4 to T5.");

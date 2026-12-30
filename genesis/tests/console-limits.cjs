@@ -42,7 +42,7 @@ async function verify(browser,url,standalone){
   };
   page.on("pageerror",e=>errors.push(e.message));
   try{
-    await page.goto(url);await loc("#loading").waitFor({state:"hidden"});
+    await page.goto(url+"#workbench");await loc("#loading").waitFor({state:"hidden"});
     const ref=denseWorld(),before=ref.cursor.serial;
     await load(ref.save());
     assert.equal(Number(await loc("#total").textContent()),W.MAX_ENTITIES);

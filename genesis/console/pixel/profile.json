@@ -1,0 +1,110 @@
+{
+  "chromium": "156.0.8078.79",
+  "node": "v24.22.3",
+  "viewport": [
+    1440,
+    920
+  ],
+  "dpr": 1,
+  "measurements": [
+    {
+      "mode": "standalone:e874dc2.html",
+      "scene": {
+        "width": 1102,
+        "height": 749,
+        "areaPct": 62.3,
+        "pointerAreaPct": 53.9
+      },
+      "stepPaintMs": {
+        "samples": 30,
+        "p50": 34.7,
+        "p95": 42.3,
+        "max": 46.4
+      },
+      "fast": {
+        "begin": 5,
+        "end": 165,
+        "elapsedMs": 4010,
+        "ticksPerSecond": 39.9,
+        "frameGapMs": {
+          "samples": 238,
+          "p50": 16.6,
+          "p95": 25,
+          "max": 36.5
+        }
+      },
+      "orbitFrameGapMs": {
+        "samples": 109,
+        "p50": 16.8,
+        "p95": 33.1,
+        "max": 44.2
+      }
+    },
+    {
+      "mode": "standalone:index.html",
+      "scene": {
+        "width": 1440,
+        "height": 714,
+        "areaPct": 77.6,
+        "pointerAreaPct": 68.9
+      },
+      "stepPaintMs": {
+        "samples": 30,
+        "p50": 32.8,
+        "p95": 38.8,
+        "max": 39.3
+      },
+      "fast": {
+        "begin": 5,
+        "end": 163,
+        "elapsedMs": 4001,
+        "ticksPerSecond": 39.49,
+        "frameGapMs": {
+          "samples": 225,
+          "p50": 16.8,
+          "p95": 28,
+          "max": 74.3
+        }
+      },
+      "orbitFrameGapMs": {
+        "samples": 108,
+        "p50": 18.3,
+        "p95": 60.5,
+        "max": 147.7
+      }
+    },
+    {
+      "mode": "service",
+      "scene": {
+        "width": 1440,
+        "height": 714,
+        "areaPct": 77.6,
+        "pointerAreaPct": 68.9
+      },
+      "stepPaintMs": {
+        "samples": 30,
+        "p50": 34.4,
+        "p95": 57.3,
+        "max": 65.8
+      },
+      "fast": {
+        "begin": 5,
+        "end": 165,
+        "elapsedMs": 4013,
+        "ticksPerSecond": 39.87,
+        "frameGapMs": {
+          "samples": 240,
+          "p50": 16.8,
+          "p95": 23.2,
+          "max": 30.8
+        }
+      },
+      "orbitFrameGapMs": {
+        "samples": 108,
+        "p50": 17.1,
+        "p95": 62.5,
+        "max": 118.3
+      }
+    }
+  ]
+}

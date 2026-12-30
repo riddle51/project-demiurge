@@ -15,7 +15,7 @@ const sizes=[
 function audit(){
   const bad=[];
   const controls=[
-    "header button","header select",".replay button","nav button","nav select",".timeline button","#time",
+    "header button","#labBar button","#labBar select","#latest",".replay button","nav button","nav select",".timeline button","#time",
     ".tools button",".hud button","#consoleHead button","#zoom button","#toggleMap","#quickSelection",
     "#inspector .heading button","#locate","#actions button","#detailTabs button","#tree .heading button",
     "#browse","#palette button","#brush","#filters input","#filters button","#filters select",
@@ -28,7 +28,7 @@ function audit(){
     if(r.left<-.1||r.right>innerWidth+.1||r.top<-.1||r.bottom>innerHeight+.1||!b.contains(hit))
       bad.push([b.id||b.getAttribute("aria-label")||b.className,hit?.closest("button")?.id||hit?.id||hit?.nodeName]);
   }
-  for(const sel of ["#inspector","#layout","body","footer","header","#filters","#consoleHead","#palette","#scene","#console"]){
+  for(const sel of ["#inspector","#layout","body","#labBar","#observationBar","footer","header","#filters","#consoleHead","#palette","#scene","#console"]){
     const el=document.querySelector(sel);
     if(el.scrollWidth>el.clientWidth+1)bad.push([sel,"overflow",el.scrollWidth-el.clientWidth]);
   }
@@ -51,7 +51,7 @@ async function verify(browser,url,local){
     await p.setViewportSize({width:1440,height:920});
   }
   try{
-    await p.goto(url);await p.locator("#loading").waitFor({state:"hidden"});
+    await p.goto(url+"#workbench");await p.locator("#loading").waitFor({state:"hidden"});
     await click("#fork");await p.locator('#branches option[value="2"]').waitFor({state:"attached"});
     await click("#plan");await click("#heightMap");await click("#links");
     await sweep("height and links");

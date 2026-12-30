@@ -1,0 +1,119 @@
+/* Script player. The map and its captions are completely separate from the session. */
+#riverBar,#illustration,#cast,#storyLine,#storyControls,.stepper,#chapters{display:flex;align-items:center}
+#riverBar{gap:3px}
+#illustration{gap:4px;color:#5c391a;font-weight:700;white-space:nowrap;padding:0 10px 0 2px}
+#illustration>span:last-child{font-weight:400;color:var(--dim)}
+#cast{padding-left:12px;border-left:1px solid var(--rim);gap:3px;margin-right:auto}
+#cast .sprite{width:24px;height:24px}
+#bank{position:relative;isolation:isolate;min-width:0;min-height:0;overflow:hidden;background:#aacc88;container:bank / size}
+#meadow{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none;cursor:grab}
+#meadow:active{cursor:grabbing}
+#captions{position:absolute;inset:0;pointer-events:none;user-select:none}
+.caption{position:absolute;transform:translate(-50%,-100%);font-size:14px;font-weight:bold;line-height:1.4;min-width:35px;text-align:center;white-space:nowrap;border:2px solid #213e44;color:#173c3a;padding:3px 10px;background:#edfff2;box-shadow:inset 0 -2px #afcdac,2px 2px #243b3d44}
+.caption:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-4px;width:8px;height:4px;background:#213e44}
+.caption.b{color:#533317;background:#fff1ce;box-shadow:inset 0 -2px #ebc28a,2px 2px #243b3d44}
+.caption.bush{transform:translate(-50%,0);background:#fff9df;color:#62352c;box-shadow:inset 0 -2px #e5d1a5,2px 2px #243b3d44}
+.caption.bush:after{top:-6px;bottom:auto}
+#riverScale,#fieldWindow{position:absolute;border:1px solid #32484d;box-shadow:var(--shadow);padding:2px;background:var(--panel)}
+#riverScale{right:var(--inset);bottom:var(--inset);display:grid;gap:1px}
+#riverScale button{padding:0 3px;min-width:44px}
+#riverZoom{font:bold 12px var(--mono)}
+#fieldWindow{top:var(--inset);right:var(--inset);width:244px;max-height:100%;overflow:auto}
+#fieldClose{margin-left:auto}
+#fieldBody{padding:10px 12px 0}
+#fieldBody p{margin:9px 0;color:var(--dim);font-size:13px}
+#fieldJump{margin:0 8px 7px;width:calc(100% - 16px);font-size:13px}
+#storyFoot{border-top:1px solid #4e5b57}
+#storyLine{background:#fffdef;box-shadow:var(--in);padding:6px 14px;min-height:42px;gap:16px}
+#chapter{font-weight:bold;white-space:nowrap;color:#1b5271;border-right:1px solid var(--rim);padding-right:14px}
+#narration{font-size:16px;line-height:1.5}
+#storyControls{padding:7px 10px;gap:15px}
+.stepper,#chapters{gap:3px}
+#storyControls button{height:36px}
+#storyPlay{min-width:88px}
+#chapters{border-left:1px solid var(--rim);padding-left:15px}
+#chapters button{min-width:78px;font-size:13px}
+#chapters button[aria-pressed=true]{font-weight:bold}
+#scriptNote{margin-left:auto;font-size:12px;color:var(--dim)}
+@media(max-width:900px){
+  #scriptNote{display:none}
+  #storyControls{gap:10px}
+  #chapters{flex:1;padding-left:10px}
+  #chapters button{min-width:0;flex:1;padding:0 4px}
+}
+@media(max-width:720px){
+  #riverBar{padding-inline:6px}
+  #riverBar button{min-width:34px;padding:0 6px}
+  #riverGrid span,#riverHome span{display:none}
+  #illustration{padding-right:4px}
+  #cast{padding-left:6px}
+  #storyLine{gap:8px;padding:4px 9px}
+  #chapter{font-size:13px;padding-right:7px}
+  #narration{font-size:14px}
+  #storyControls{gap:6px;padding:5px 6px}
+  #storyControls button{padding:0 6px}
+  #storyPlay{min-width:72px}
+  #chapters{padding-left:6px}
+}
+@media(max-width:560px){
+  #riverBar{height:44px}
+  #illustration{flex-wrap:wrap;gap:0;width:82px;padding:0;line-height:1.3;font-size:13px}
+  #illustration>span:last-child{width:100%;font-size:11px}
+  #illustration svg{margin-right:3px}
+  #cast{gap:1px}
+  #cast .sprite{width:20px;height:20px}
+  #cast button{padding:0 4px;gap:2px;font-size:12px}
+  #storyControls{display:grid;grid-template-columns:1fr;padding:6px;gap:5px}
+  #chapters{grid-row:1;padding:0;border:0}
+  #storyControls button{height:39px}
+  .stepper button{flex:1}
+  #storyPlay{flex:2}
+  #narration{font-size:14px}
+  #storyLine{min-height:56px}
+}
+@media(max-width:370px){
+  #illustration{width:66px;text-align:center}
+  #illustration>span:first-child{display:none}
+  #riverBar{gap:1px}
+  #riverBar button{min-width:32px}
+  #cast{padding:0;border:0}
+  #cast button[data-subject=bush] .sprite{display:none}
+  #storyControls button{padding:0 3px}
+}
+@container bank (width<720px){
+  .caption{font-size:12px;min-width:28px;padding:2px 6px}
+  #fieldWindow{display:grid;grid-template-columns:1fr auto;align-items:center;top:auto;bottom:6px;left:6px;right:6px;width:auto}
+  #fieldWindow .heading{grid-column:1/-1;height:34px}
+  #fieldBody{padding:5px 8px}
+  #fieldBody p{font-size:12px;line-height:1.4;margin:4px 0 0}
+  #fieldBody .identity{font-size:12px;gap:8px}
+  #fieldBody h2{font-size:14px}
+  #fieldJump{margin:6px;width:auto;padding:0 7px;font-size:12px}
+  #bank:has(#fieldWindow:not([hidden])) #riverScale{bottom:auto;top:8px;display:flex}
+}
+@media(max-height:535px){
+  #riverBar{height:34px}
+  #riverBar button{height:28px}
+  #storyControls{display:flex;gap:4px;padding:4px 6px}
+  #storyControls button{height:29px;padding:0 5px}
+  #storyLine{min-height:31px;padding-block:3px}
+  #narration{font-size:13px}
+  #chapters button{font-size:12px}
+  #storyPlay{min-width:59px}
+}
+@container bank (width<500px) and (height<440px){
+  #fieldBody p{display:none}
+}
+@container bank (width>=500px) and (height<360px){
+  #riverScale{right:6px;bottom:6px}
+  #riverScale button{height:28px}
+  #fieldWindow{display:block;left:auto;right:5px;top:5px;bottom:auto;width:min(155px,27%);max-height:calc(100% - 10px)}
+  #fieldWindow .heading{height:28px;padding-left:6px;font-size:12px}
+  #fieldWindow .heading span:first-child,#fieldBody .avatar{display:none}
+  #fieldBody{padding:5px 7px}
+  #fieldBody p{font-size:12px;margin:3px 0}
+  #fieldBody h2{font-size:13px}
+  #fieldJump{width:calc(100% - 8px);margin:0 4px 3px;padding:0 4px;font-size:12px;height:30px}
+  #bank:has(#fieldWindow:not([hidden])) #riverScale{left:6px;top:6px;bottom:auto;right:auto;display:grid}
+  .caption{font-size:12px;padding:2px 6px}
+}

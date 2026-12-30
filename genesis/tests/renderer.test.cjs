@@ -61,3 +61,23 @@ test("a card is selectable and changes appearance without a camera or terrain ca
   assert.equal(v.pick(x,y),card.id);
   assert.notDeepEqual(before,pixels());
 });
+
+test("rotate and pan preserve color, depth and picking across day and night",()=>{
+  const ss=new Session(),v=viewport();
+  v.start();
+  for(const advance of [4,96,35,65]){
+    ss.step(advance);
+    const actor="lamp-001",a=W.get(ss.cursor,actor);
+    v.draw(ss.cursor,actor);
+    v.rotate(58,8);v.pan(7,-4);
+    v.draw(ss.cursor,actor);
+    const fresh=viewport();
+    for(const key of ["yaw","pitch","tx","ty","tz","zoom"])fresh[key]=v[key];
+    fresh.draw(ss.cursor,actor);
+    assert.ok(v.col.every((value,i)=>value===fresh.col[i]),"color mismatch at "+ss.cursor.tick);
+    assert.ok(v.zbuf.every((value,i)=>value===fresh.zbuf[i]),"depth mismatch at "+ss.cursor.tick);
+    assert.ok(v.ids.every((value,i)=>value===fresh.ids[i]),"pick mismatch at "+ss.cursor.tick);
+    const [x,y]=v.project(a.x+.5,a.y+2.35,a.z+.5);
+    assert.equal(v.pick(x,y),actor);
+  }
+});

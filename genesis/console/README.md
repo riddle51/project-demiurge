@@ -1,5 +1,7 @@
 # Genesis 工作台 · 从世界追到一行程序
 
+> 本文保留上一版的截图和测量条件。当前入口、手机界面和新一轮回归见[像素控制台记录](pixel/README.md)。
+
 [独立 HTML（点击 Download raw file）](../index.html)　[操作指南](../README.md)　[三轮性能数据](measurements.json)　[验收输出](checks.txt)
 
 本次工作从 `41af6538934616f09b1cee6750bcd629a2b58ed5` 单独分支。以下截图、验收与性能对照使用 `f8edb64d39f25c26be43fdbf33cd30de2446e088`。保留了[前一版测量与取舍](https://github.com/riddle51/project-demiurge/blob/e23f50c3ab76e1337c95b2eb9f4b18f61802a500/genesis/console/README.md)，其中单步响应较慢，后续减少了逐拍重复写入，复用了时间轴刻度和小地图标记。

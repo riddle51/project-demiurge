@@ -3,6 +3,8 @@
 (function(G){
   "use strict";
   const {World:W,VM}=G;
+  // Display vocabulary only. Preserve serialized names, IDs and event text.
+  const names=Object.freeze({...W.NAMES,rover:"移动装置"});
   const eventNames={
     origin:"创世",edit:"干预",light:"灯光",move:"移动",blocked:"受阻",empty:"耗尽",
     process:"结束",fault:"故障",save:"写卡",load:"安装",refused:"拒绝"
@@ -78,7 +80,21 @@
   }
   function cue(s,id){
     return s.events.findLast(e=>e.tick===s.tick&&(e.id===id||e.card===id)&&
-      !["origin","move","edit"].includes(e.kind));
+      !["origin","move"].includes(e.kind));
+  }
+  function report(s,id,hit){
+    // Scope each caption to a committed event. Prefer the stopping record,
+    // a just-applied edit, then a notable outcome over routine movement.
+    const now=[];
+    for(let i=s.events.length-1;i>=0&&s.events[i].tick===s.tick;i--)now.push(s.events[i]);
+    const event=now.find(e=>e.seq===hit?.seq)||now.find(e=>e.kind==="edit")||now.find(e=>groups.attention.includes(e.kind))||
+      now.find(e=>e.kind!=="move")||now.find(e=>e.id===id)||now[0];
+    const scope=!event||event.kind==="origin"?"全局观察":event.kind==="edit"?"研究者干预":"装置结算";
+    // Only pair a light event with its actual supply, on this tick, before
+    // any intervention could have changed that connection. No inferred cause.
+    const light=event?.kind==="empty"&&!now.some(e=>e.kind==="edit")?
+      now.find(e=>e.kind==="light"&&W.get(s,e.id)?.cell===event.id):undefined;
+    return {event,scope,light,others:Math.max(0,now.length-(light?2:1))};
   }
   function filterEvents(events,{group="all",id=null,query=""}={}){
     const q=query.trim().toLowerCase(),byTick=/^t[0-9]+$/.test(q);
@@ -134,6 +150,6 @@
     while(tail+start<limit&&a.at(-1-tail)===b.at(-1-tail))tail++;
     return {start,before:a.slice(start,a.length-tail),after:b.slice(start,b.length-tail)};
   }
-  G.Observation=Object.freeze({local,connections,overview,variables,testCondition,matchEvent,cue,filterEvents,related,snapshot,compare,sourceSpan,
+  G.Observation=Object.freeze({local,connections,overview,variables,testCondition,matchEvent,cue,report,names,filterEvents,related,snapshot,compare,sourceSpan,
     eventNames,edits,stages,mats,groups});
 })(globalThis.Logos);

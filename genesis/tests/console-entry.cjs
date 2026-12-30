@@ -26,6 +26,8 @@ async function verify(browser){
     });
     const response=await page.goto(url);
     assert.equal(response.status(),200);
+    await page.locator("#switchDesk").click();
+    await page.locator("#bench").waitFor({state:"visible"});
     await page.locator("#loading").waitFor({state:"hidden"});
     assert.match(await page.locator("#engine").textContent(),/LOCAL SERVICE/);
     assert.equal(await page.locator("#clock").textContent(),"T 000004");

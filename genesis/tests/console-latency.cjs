@@ -11,7 +11,7 @@ async function sample(browser,url){
   const errors=[];
   p.on("pageerror",e=>errors.push(e.message));
   try{
-    await p.goto(url);
+    await p.goto(url+"#workbench");
     await p.locator("#loading").waitFor({state:"hidden"});
     assert.equal(await p.locator("#engine").textContent(),"LOGOS/0 · WORKER");
     const stats=await p.evaluate(async()=>{

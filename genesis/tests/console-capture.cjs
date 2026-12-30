@@ -30,7 +30,7 @@ async function capture(url){
       await click("#fresh");await p.selectOption("#preset",value);await click("#confirm");
       await p.locator("#modal").waitFor({state:"hidden"});await tick(time);
     };
-    await p.goto(url);await p.locator("#loading").waitFor({state:"hidden"});await tick(4);
+    await p.goto(url+"#workbench");await p.locator("#loading").waitFor({state:"hidden"});await tick(4);
     await snap("preview");await click("#home");await click("#expand");await snap("island");
     await click("#expand");
     await preset("transfer",0);

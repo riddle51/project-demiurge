@@ -8,7 +8,49 @@
     t:"#69eff4", T:"#ccfffa", p:"#9d8dfb", P:"#dbc7ff", h:"#256859", H:"#16846a", g:"#59b875",
     G:"#a4de77", l:"#d5ff8a", d:"#854c31", D:"#592e28", C:"#5bddb2", c:"#219587"
   };
+  // The selected 16px pawn from 24af343. Two bands identify the two parts
+  // in the illustrated scene. Neither is an entity kind or a rover skin.
+  const ceramic={"#":"#233c46",w:"#fffef1",i:"#f2ead3",s:"#c1c9bd",d:"#829899",
+    t:"#99c9bf",g:"#508980",b:"#365e64"};
+  const ochre={...ceramic,t:"#ffdfa2",g:"#d18c49",b:"#995839"};
+  const berry={...ink,"#":"#4e3131",r:"#da504e",o:"#f27e60",O:"#af363d",D:"#7d303b",h:"#366253"};
   const sprites={
+    pawn:[
+      "......####......",
+      ".....#wwwi#.....",
+      "....#wwiiis#....",
+      "....#wiiiis#....",
+      "....#iiiiss#....",
+      ".....#sssd#.....",
+      "....########....",
+      "...#tttggggb#...",
+      "....########....",
+      ".....#wiis#.....",
+      ".....#wiis#.....",
+      "....#wiiiss#....",
+      "...#wwiiiiss#...",
+      "..#sssssssssd#..",
+      ".#wwiiiiiiissd#.",
+      ".##############."
+    ],
+    berry:[
+      "          ##    ",
+      "     ##  #Gg#   ",
+      "    #lG##Ggh#   ",
+      "    #ggh#h##    ",
+      "     ###D#      ",
+      "   ##rrrhrr##   ",
+      "  #roorryrrrO#  ",
+      "  #rWWrrrrrrO#  ",
+      "  #rWyrrrOrOO#  ",
+      "  #rrrOrrrrOD#  ",
+      "   #rrrOrOOD#   ",
+      "   #OrrrOOOD#   ",
+      "    #OOOOOD#    ",
+      "     #ODDD#     ",
+      "      ####      ",
+      "                "
+    ],
     lamp:[
       "       ###      ",
       "      #yYo#     ",
@@ -181,11 +223,12 @@
     if(cache.has(id))return cache.get(id);
     const [kind,mode]=id.split("-");
     const rows=sprites[kind]||sprites.cube;
+    const palette=kind==="pawn"?(mode==="ochre"?ochre:ceramic):kind==="berry"?berry:ink;
     const image=document.createElement("canvas");image.width=16;image.height=16;
     const ctx=image.getContext("2d");
     rows.forEach((row,y)=>[...row].forEach((c,x)=>{
-      if(c===" ")return;
-      let color=ink[c];
+      if(c===" "||c===".")return;
+      let color=palette[c];
       if(mode==="off"){
         if(kind==="lamp"&&y>=5&&y<=8)color=({y:ink.s,Y:ink.K,W:ink.S,O:ink.k,o:ink.K})[c]||color;
         if(kind!=="lamp"&&"TCct".includes(c))color=ink.s;

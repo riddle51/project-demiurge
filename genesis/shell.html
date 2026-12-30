@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<title>Genesis · LOGOS 体素世界工作台</title>
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Genesis · 河岸采集与 LOGOS 工作台</title>
 <style>/* @style */</style>
 </head>
 <body class="collapsed">
-<header>
+<header id="mast">
   <div class="brand">
     <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
       <path fill="#58b994" d="M2 14v12l15 8V22z"/>
@@ -19,23 +20,28 @@
     </svg>
     <b>GENESIS</b>
   </div>
+  <div id="deskTitle">河岸 · 最后一颗浆果</div>
+  <button id="glossary" data-icon="book" aria-label="术语对照草案" title="术语对照草案"><span>术语</span></button>
+  <button id="switchDesk" title="进入 LOGOS/0 工作台，查看灯光回归、历史实验与分支">工作台</button>
+</header>
+<div id="bench" hidden>
+<div id="labBar" role="group" aria-label="会话工具">
   <div class="session">
     <span data-icon="branch"></span>
     <select id="branches" title="切换世界分支" aria-label="切换世界分支"></select>
-    <button id="fresh" title="新世界与内置实验" aria-label="新世界与内置实验" data-icon="plus"><span>新世界</span></button>
+    <button id="fresh" title="新世界与内置实验" aria-label="新世界与内置实验" data-icon="plus"><span>实验与新世界</span></button>
   </div>
-  <button id="worldStatus" class="daylight" title="世界状态 [O]" aria-label="世界状态"><span id="dayIcon" aria-hidden="true"></span><span id="sun"></span><span id="seed"></span><span data-icon="down"></span></button>
+  <button id="worldStatus" class="daylight" title="全局观察 · 世界状态 [O]" aria-label="全局观察 · 世界状态"><strong>全局观察</strong><span id="dayIcon" aria-hidden="true"></span><span id="sun"></span><span id="seed"></span><span data-icon="down"></span></button>
   <div class="files">
     <button id="load" title="导入世界" aria-label="导入世界" data-icon="folder"><span>导入</span></button>
     <input type="file" id="file" accept=".json" hidden>
     <button id="save" title="导出当前分支完整存档" aria-label="导出存档" data-icon="save"><span>导出</span></button>
     <button id="help" title="操作说明 [?]" aria-label="操作说明" data-icon="help"></button>
   </div>
-</header>
+</div>
 <div id="layout">
   <main id="scene" aria-label="世界地图">
     <canvas id="canvas" tabindex="0" aria-label="全局地图。拖动旋转，右键平移，滚轮缩放。方向键逐格移动，回车选择或使用工具。" aria-describedby="mapReadout"></canvas>
-    <div class="vignette"></div>
     <div id="mapReadout" class="sr" role="status" aria-live="polite"></div>
     <div id="tags" aria-hidden="true"></div>
     <div class="hud">
@@ -49,7 +55,7 @@
         <button id="home" data-icon="home" title="全图 [H]" aria-label="全图"></button>
         <button id="expand" data-icon="expand" title="专注视图 [V]" aria-label="专注视图" aria-pressed="false"></button>
       </div>
-      <button id="showInspector" data-icon="panel" title="所选对象 [I]" aria-label="所选对象" aria-controls="inspector"></button>
+      <button id="showInspector" data-icon="panel" title="所选对象 [I]" aria-label="所选对象" aria-controls="inspector"><span>对象窗</span></button>
     </div>
     <div id="overlayLegend" hidden></div>
     <div id="history" hidden>历史只读</div>
@@ -78,10 +84,10 @@
     <button id="quickSelection" aria-label="查看选中对象"></button>
     <div class="tools" role="group" aria-label="编辑工具">
       <button data-mode="select" data-icon="cursor" title="选择 [Esc]" aria-label="选择" aria-pressed="true"><span>选择</span></button>
-      <button data-mode="move" data-icon="move" title="移动所选实体 [2]" aria-label="移动所选实体"><span>移动</span></button>
-      <button data-mode="add" data-icon="cube" title="放置实体 [3]" aria-label="放置实体"><span>放置</span></button>
-      <button data-mode="terrain" data-icon="layers" title="修改体素 [4]" aria-label="修改体素"><span>地形</span></button>
-      <button data-mode="remove" data-icon="trash" aria-label="移除实体" title="点击实体后确认移除 [5]"><span>移除</span></button>
+      <button data-mode="move" data-icon="move" title="研究者干预 · 重定位所选实体 [2]" aria-label="研究者移动所选实体"><span>重定位</span></button>
+      <button data-mode="add" data-icon="cube" title="研究者干预 · 放置实体 [3]" aria-label="放置实体"><span>放置</span></button>
+      <button data-mode="terrain" data-icon="layers" title="研究者干预 · 修改体素 [4]" aria-label="修改体素"><span>地形</span></button>
+      <button data-mode="remove" data-icon="trash" aria-label="移除实体" title="研究者干预 · 点击实体后确认移除 [5]"><span>移除</span></button>
     </div>
     <div id="palette" hidden></div>
     <div id="loading">初始化 LOGOS…</div>
@@ -105,13 +111,14 @@
   <aside id="inspector" aria-label="对象检查器">
     <div class="heading"><span data-icon="scope"></span><span>对象检查器</span>
       <button id="pin" data-icon="pin" title="固定当前状态，用于跨时刻或分支对照 [P]" aria-label="固定对照" aria-pressed="false"></button>
+      <button id="floatPanel" data-icon="float" title="浮动对象窗" aria-label="浮动对象窗" aria-pressed="false"></button>
       <button id="panelSize" data-icon="down" title="展开检查器" aria-label="展开检查器" aria-expanded="false" aria-controls="details"></button>
-      <button class="close-panel" data-icon="panel" aria-label="收起检查器" title="收起检查器 [I]"></button>
+      <button class="close-panel" data-icon="close" aria-label="收起检查器" title="收起检查器 [I]"></button>
     </div>
     <div id="identity"></div>
     <div class="tabs" id="detailTabs" role="group" aria-label="对象信息">
       <button data-tab="state" class="active">状态</button>
-      <button data-tab="ports">感知</button>
+      <button data-tab="ports">端口</button>
       <button data-tab="process">程序</button>
       <button data-tab="log">记录</button>
     </div>
@@ -121,6 +128,10 @@
   </aside>
 </div>
 <footer>
+  <div id="observationBar">
+    <span id="scope">全局观察</span>
+    <button id="latest" title="查看事件关联"></button>
+  </div>
   <div class="transport">
     <div class="world-id">
       <button id="goto" title="精确跳转到某一拍 [T]" aria-label="精确跳转"><strong id="clock">T 000004</strong></button>
@@ -154,7 +165,6 @@
     <button data-pane="processes" data-icon="chip">进程</button>
     <button data-pane="edits" data-icon="edit">干预</button>
     <button data-pane="inspect" data-icon="code">LOGOS</button>
-    <button id="latest" title="查看最近事件"></button>
     <span id="engine"></span>
     <button id="collapse" data-icon="down" aria-expanded="false" aria-label="收起或展开日志"></button>
   </div>
@@ -179,6 +189,49 @@
     </div>
   </div>
 </footer>
+</div>
+<div id="river">
+  <div id="riverBar" role="group" aria-label="示例地图工具">
+    <strong id="illustration"><span data-icon="script"></span>脚本示例<span> · 未接入模型</span></strong>
+    <div id="cast" role="group" aria-label="查看示例对象">
+      <button data-subject="a" aria-label="棋子甲">甲</button>
+      <button data-subject="bush" aria-label="浆果丛">浆果丛</button>
+      <button data-subject="b" aria-label="棋子乙">乙</button>
+    </div>
+    <button id="riverGrid" data-icon="grid" title="网格 [G]" aria-label="网格" aria-pressed="true"><span>网格</span></button>
+    <button id="riverHome" data-icon="home" title="初始视角 [R]" aria-label="初始视角"><span>归位</span></button>
+    <button id="riverHelp" data-icon="help" title="示例说明 [?]" aria-label="示例说明"></button>
+  </div>
+  <main id="bank" aria-label="河岸采集 · 脚本示例">
+    <canvas id="meadow" tabindex="0" aria-label="河岸地图。点棋子或浆果丛查看，拖动平移。用 Tab 在对象按钮间切换。" aria-describedby="narration"></canvas>
+    <div id="captions" aria-hidden="true"></div>
+    <div id="riverScale" role="group" aria-label="示例缩放">
+      <button id="riverIn" data-icon="plus" aria-label="放大示例" title="放大 [+]"></button>
+      <button id="riverZoom" aria-label="恢复默认缩放" title="恢复默认缩放">1×</button>
+      <button id="riverOut" data-icon="minus" aria-label="缩小示例" title="缩小 [−]"></button>
+    </div>
+    <aside id="fieldWindow" aria-label="示例对象" hidden>
+      <div class="heading"><span data-icon="scope"></span><span>对象 · 脚本示例</span>
+        <button id="fieldClose" data-icon="close" aria-label="关闭对象窗" title="关闭 [Esc]"></button>
+      </div>
+      <div id="fieldBody"></div>
+      <button id="fieldJump"></button>
+    </aside>
+  </main>
+  <div id="storyFoot">
+    <div id="storyLine" role="status"><span id="chapter"></span><span id="narration"></span></div>
+    <div id="storyControls">
+      <div class="stepper" role="group" aria-label="脚本播放">
+        <button id="storyReset" data-icon="first" title="回到开头" aria-label="回到开头"></button>
+        <button id="storyBack" data-icon="back" title="上一幕 [←]" aria-label="上一幕"></button>
+        <button id="storyPlay" class="primary" title="播放或暂停脚本 [空格]">播放</button>
+        <button id="storyNext" data-icon="step" title="下一幕 [→]" aria-label="下一幕"></button>
+      </div>
+      <div id="chapters" role="group" aria-label="跳到指定一幕"></div>
+      <span id="scriptNote">画面演示 · 不写入存档</span>
+    </div>
+  </div>
+</div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <dialog id="modal" aria-labelledby="modalTitle">
   <form id="form">

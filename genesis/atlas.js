@@ -3,7 +3,7 @@
 (function(G){
   "use strict";
   const {W,D,top,surface,noise,inside,get,index}=G.World;
-  const swatch=["#35464a","#84b974","#b38868","#8b9ca1","#e8c489","#34b9c3","#e3f5ef","#ca7353"];
+  const swatch=["#35464a","#98bf80","#b59670","#8b9ca1","#e4cb9a","#64babe","#e3f5ef","#c8876e"];
   const operational=a=>a.proc||a.kind==="card"||a.kind==="cell";
   const dirs=[["north",0,-1],["east",1,0],["south",0,1],["west",-1,0]];
   function baseMap(s,heights){
@@ -16,7 +16,7 @@
       const deep=m===5&&s.voxels[index(x,y-1,z)]===5;
       const n=noise(s.seed,x,z),q=noise(s.seed+1,x,z);
       const col=heights?"hsl("+(191-y*11)+" 38% "+(30+y*3.3)+"%)":
-        deep?"#1b869f":m===1&&y>=5?"#639d75":swatch[m];
+        deep?"#4098a4":m===1&&y>=5?"#75a780":swatch[m];
       paint(col,l,t,tile,tile);
       if(!heights){
         paint("rgba(25,73,68,"+(.14*n)+")",l,t,tile,tile);
@@ -41,7 +41,7 @@
     const c=r.ctx,u=r.unit,w=r.w,h=r.h;
     const left=r.cx-r.tx*u,upper=r.my-r.tz*u;
     c.save();c.imageSmoothingEnabled=false;
-    c.fillStyle="#142629";c.fillRect(0,0,w,h);
+    c.fillStyle="#badbdc";c.fillRect(0,0,w,h);
     c.drawImage(terrain(r,s,r.heightMap),left,upper,u*W,u*D);
     const line=(a,b,x,y,major)=>{
       c.strokeStyle=major?"#142e365e":"#17334532";
@@ -69,7 +69,7 @@
       const x=left+u*obj.x,y=upper+u*obj.z;
       if(x+u<0||y+u<0||x>w||y>h)continue;
       if(operational(obj)){
-        c.fillStyle=obj.id===selected?"#805525df":"#0d2737ce";c.fillRect(x,y,u,u);
+        c.fillStyle=obj.id===selected?"#ffe5a0ef":"#e0e6cb99";c.fillRect(x,y,u,u);
       }
       const inset=operational(obj)?0.07:0.03;
       c.drawImage(G.Art.portrait(obj).image,Math.round(x+inset*u),Math.round(y+inset*u),

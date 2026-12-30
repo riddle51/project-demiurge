@@ -10,7 +10,7 @@
   const {esc,icon,tag,sprite,section,row,jump}=U;
   all("[data-icon]").forEach(b=>b.insertAdjacentHTML("afterbegin",icon(b.dataset.icon)));
   const canvas=el("canvas"),r=new Renderer(canvas),modal=el("modal"),body=document.body;
-  const controls=all("header,footer,#tree,#inspector,#scene button");
+  const controls=all("#labBar,footer,#tree,#inspector,#scene button");
   controls.forEach(node=>{node.inert=true;});
   const compact=matchMedia("(max-width: 850px), (max-height: 535px)");
   const stacked=matchMedia("(max-width: 619px) and (min-height: 536px)");
@@ -66,7 +66,7 @@
   let lastPaint="",toastTimer,transport,applyForm,clock,redraw=false,editTarget=null;
   let pin=null,condition=null,watchHit=null,relatedOnly=false,keyboardCell=null,pointerCell=null,showLinks=false;
   let miniClosed=true,miniOverride=null;
-  let treeOpen=false,inspectorOpen=!compact.matches;
+  let treeOpen=false,inspectorOpen=false,river;
   const current=()=>typeof selected==="string"&&s?W.get(s,selected):null;
   const target=()=>current()||(selected&&typeof selected==="object"?{...selected,y:W.top(s,selected.x,selected.z)}:null);
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -77,14 +77,14 @@
   }
   function paintTags({width,height}){
     const a=current(),box=el("tags");
-    if(!a||r.plan||mode!=="select"){box.toggleAttribute("hidden",true);return;}
+    const cue=a&&O.cue(s,a.id);
+    if(!a||r.plan&&!cue||mode!=="select"){box.toggleAttribute("hidden",true);return;}
     const [x,y]=r.project(a.x+.5,a.y+W.HEIGHT[a.kind],a.z+.5);
     // Reuse this frame's bounds instead of forcing layout after the SVG updates.
-    const left=x*width/r.w,top=y*height/r.h-17;
+    const left=x*width/r.w,top=y*height/r.h-(r.plan?r.unit*height/r.h/2+9:17);
     if(box.toggleAttribute("hidden",left<55||left>width-55||top<34||top>height))return;
-    const cue=O.cue(s,a.id);
     const state=cue?'<b class="'+(O.groups.attention.includes(cue.kind)?"warn":"good")+'">'+
-      esc(cue.kind==="light"?cue.message.replace("信标灯",""):O.eventNames[cue.kind])+'</b>':"";
+      esc(cue.kind==="edit"?"干预 · "+O.edits[cue.op]:cue.kind==="light"?cue.message.replace("信标灯",""):O.eventNames[cue.kind])+'</b>':"";
     html("tags",'<span class="tag '+a.kind+'">'+U.symbol(a.kind)+tag(a)+state+'</span>');
     box.style.left=Math.round(left)+"px";box.style.top=Math.round(top)+"px";
   }
@@ -107,7 +107,7 @@
     showLinks=visible;pressed(el("links"),visible);draw();
   }
   function draw(){
-    if(redraw||!s)return;
+    if(redraw||!s||el("bench").hidden)return;
     redraw=true;requestAnimationFrame(()=>{
       redraw=false;
       const rect=canvas.getBoundingClientRect();
@@ -342,7 +342,7 @@
       '<p class="note">'+Object.keys(O.variables(s,a)).map(k=>'<code>'+esc(k)+'</code>').join("　")+'</p></div>'+
       '<div id="byEvent" hidden><label>事件范围<select id="eventSubject"><option value="">整个世界</option>'+
       (a?'<option value="'+a.id+'">仅 '+a.id+'</option>':"")+'</select></label>'+
-      '<p class="note">按事件中的对象或卡 ID 匹配。耗尽记录归属耗能的电池或漫游体。单拍超出可见窗口而未找到匹配时，会暂停提示。</p></div>'+
+      '<p class="note">按事件中的对象或卡 ID 匹配。耗尽记录归属耗能的电池或移动装置。单拍超出可见窗口而未找到匹配时，会暂停提示。</p></div>'+
       '<p class="note">从下一拍起逐拍检查。更换选中项不改变条件。手动暂停、查阅历史或回放到末端时取消。</p>',"开始运行",()=>{
         const kind=el("conditionType").value,expression=el("condition").value;
         if(!kind)O.testCondition(s,a?.id,expression);
@@ -404,8 +404,8 @@
       lastPaint=signature;
       const old=new Set(all("#objects details[open]").map(n=>n.dataset.key));
       let content="";
-      for(const [key,label,kinds] of [["live","运行装置",["lamp","cell","rover","card"]],["flora","植被",["pine","maple"]],["rock","岩矿",["rock","crystal"]]]){
-        const group=s.entities.filter(a=>kinds.includes(a.kind)&&(!q||(W.NAMES[a.kind]+" "+a.id).includes(q)));
+      for(const [key,label,kinds] of [["live","装置与程序卡",["lamp","cell","rover","card"]],["flora","植被",["pine","maple"]],["rock","岩矿",["rock","crystal"]]]){
+        const group=s.entities.filter(a=>kinds.includes(a.kind)&&(!q||(O.names[a.kind]+" "+W.NAMES[a.kind]+" "+a.id).includes(q)));
         if(!group.length)continue;
         const active=key==="live";
         if(!active)content+='<details data-key="'+key+'" '+(q||old.has(key)||group.some(a=>a.id===selected)?"open":"")+
@@ -413,7 +413,7 @@
         for(const a of group){
           content+='<button class="item '+a.kind+(selected===a.id?' current':'')+'" data-jump="'+a.id+
             '" aria-pressed="'+(selected===a.id)+'"><span class="thumb">'+sprite(a)+'</span><span class="item-text">'+
-            W.NAMES[a.kind]+' <span class="index">'+U.idNum(a.id)+'</span>'+
+            O.names[a.kind]+' <span class="index">'+U.idNum(a.id)+'</span>'+
             (active?'<small id="state-'+a.id+'"></small>':'')+'</span>'+
             (active?'<i id="led-'+a.id+'" class="led"></i>':'')+'</button>';
         }
@@ -488,7 +488,7 @@
     }
     html("actions",a?(a.proc?'<button id="editor" aria-label="编辑程序" title="编辑程序">'+icon("code")+'编辑</button>':"")+
       '<button id="follow" aria-pressed="'+follow+'">'+icon("scope")+(follow?"取消":"跟随")+
-      '</button><button id="move">'+icon("move")+'移动</button><button id="delete" aria-label="移除" title="移除所选实体">'+icon("trash")+'</button>':"");
+      '</button><button id="move" title="研究者干预 · 移动此对象">'+icon("move")+'重定位</button><button id="delete" aria-label="移除" title="移除所选实体">'+icon("trash")+'</button>':"");
     for(const id of ["power","editor","restart","move","delete"])el(id)?.toggleAttribute("disabled",!view.live);
     document.querySelector('[data-mode="move"]').toggleAttribute("disabled",!a||!view.live);
     if(a){
@@ -532,10 +532,18 @@
       const active=b.dataset.pane===pane&&!collapsed;
       b.classList.toggle("active",active);pressed(b,active);
     }
-    const latest=watchHit||s.events.at(-1);
-    attr(el("latest"),"title",watchHit?"查看暂停事件":"查看最近事件");
+    const {event:latest,scope,light,others}=O.report(s,current()?.id,watchHit);
+    set("scope",scope);
+    attr(el("scope"),"class",latest?.kind==="edit"?"intervention":"");
+    const subject=latest?.id&&W.get(s,latest.id);
+    attr(el("latest"),"title",latest?"查看事件关联":"查看事件流");
     el("latest").classList.toggle("matched",!!watchHit);
-    if(latest)html("latest",'<span>T'+latest.tick+'</span> '+(latest.id||"world")+' · '+esc(latest.message));
+    const result=light?"耗尽，同拍"+light.message:latest?.kind==="blocked"?"移动受阻，原因未记录":
+      latest?.kind==="light"&&subject?latest.message.replace("信标灯",""):latest?.message.replaceAll("漫游体","移动装置");
+    html("latest",latest?'<span>T'+latest.tick+'</span><strong>'+esc(subject?tag(subject):latest.id||"世界")+
+      '</strong><span class="outcome">'+esc(result)+'</span>'+
+      (others?'<small>同拍另 '+others+' 条</small>':"")+icon("next"):
+      '<span>T'+s.tick+'</span>本拍没有事件记录'+icon("next"));
     if(collapsed)return;
     el("filters").hidden=pane!=="events";
     el("evaluation").hidden=pane!=="inspect";el("console").hidden=pane==="inspect";
@@ -565,7 +573,10 @@
     if(!e){toast("此事件已离开最近 90 条记录");return;}
     const {transfers,sameTick,preceding}=O.related(s.events,e);
     const eventLine=ev=>'<div class="relation">'+U.ticks(ev.tick)+'<span>'+(ev.id||"world")+' · '+esc(ev.message)+'</span></div>';
-    let content='<div class="relationTitle">'+icon("pulse")+'T'+e.tick+" · "+(e.id||"world")+"</div><h3>"+esc(e.message)+"</h3>";
+    const source=e.kind==="edit"?"研究者干预":e.kind==="origin"?"世界初始化":"装置结算";
+    let content='<div class="relationTitle">'+icon("pulse")+source+" · T"+e.tick+" · "+(e.id||"world")+"</div><h3>"+esc(e.message)+"</h3>";
+    if(e.kind==="edit")content+='<p class="note">此项由研究者直接修改，计入分支干预记录。</p>';
+    if(e.kind==="blocked")content+='<p class="note">本次位移未成功。记录未给出具体原因，可能涉及格位、同拍冲突或能量。</p>';
     if(e.card){
       content+=section("同一程序卡 · "+e.card)+
         (transfers.length?transfers.map(eventLine).join(""):'<p class="note">当前窗口内没有其他读写记录。</p>');
@@ -590,25 +601,26 @@
     paintTime();paintTree();inspect();paintLog();draw();
   }
   function show(title,body,ok,fn,cls=""){
-    pause();applyForm=fn;
+    if(!el("bench").hidden)pause();else river?.pause();
+    applyForm=fn;
     el("error").textContent="";modal.className=cls;el("modalTitle").textContent=title;
     el("modalBody").innerHTML=body;
     el("cancel").hidden=!fn;el("confirm").textContent=ok;el("confirm").classList.toggle("danger",cls==="dangerous");
     el("modalBody").scrollTop=0;modal.showModal();
   }
   function remove(a){
-    show("移除 "+a.id,"该实体及其进程将从当前分支移除。若要保留原状态，请先分叉。","移除",async()=>{
+    show("研究者干预 · 移除 "+a.id,"该实体及其进程将从当前分支移除。若要保留原状态，请先分叉。","移除",async()=>{
       const ok=await applyEdit({op:"remove",id:a.id});if(ok)setMode("select");return ok;
     },"dangerous");
   }
   function editPower(a){
     show("研究者干预 · "+a.id,'<label>当前能量 E<input type="number" required id="energy" min="0" max="9999" value="'+a.energy+'"></label>'+
-      '<label>可变上限 C<input type="number" required id="capacity" min="1" max="9999" value="'+a.capacity+'"></label><p class="note">每拍执行耗费 1 E，漫游体成功移动再消耗 1 E。修改计入干预记录。</p>',
+      '<label>可变上限 C<input type="number" required id="capacity" min="1" max="9999" value="'+a.capacity+'"></label><p class="note">每拍执行耗费 1 E，移动装置成功移动再消耗 1 E。修改计入干预记录。</p>',
       "应用",()=>applyEdit({op:"power",id:a.id,energy:Number(el("energy").value),capacity:Number(el("capacity").value)}));
   }
   function editProgram(a){
     const fields=VM.fields(a.kind);
-    show("LOGOS / 0 · "+a.id,
+    show("干预 · 安装程序 · "+a.id,
       '<p class="note">JS 生成器函数体子集 · 每拍最多 48 条指令。yield; 提交并让出，进程断电后等待恢复。安装将重置局部变量。</p>'+
       '<button type="button" id="example">默认程序</button><button type="button" id="alt">'+(a.kind==="lamp"?"双拍闪烁":"沿 Z 轴巡航")+'</button>'+
       '<button type="button" id="saveCard">写入自身程序</button><button type="button" id="loadCard">等待并读卡</button>'+
@@ -647,15 +659,15 @@
     });
   }
   function help(){
-    show("Genesis · 操作指南",'<h3>从 T4 到灯光熄灭</h3><p>选择信标灯，在时间轴旁点击“条件暂停”，用 <code>cell.energy === 0</code> 运行。默认世界在 T100 断电。点时间跳至 T40，分叉后修改程序，按 P 固定状态，再切回原分支对照。</p>'+
+    show("Genesis · 操作指南",'<h3>工作台与示例</h3><p>这里查看 LOGOS/0 会话。移动装置 rover 按预写程序运行。工具栏的重定位、放置、地形与移除会记为研究者干预。左上角 + 可重新打开“历史回归 · 灯与电池”。</p><h3>从 T4 到灯光熄灭</h3><p>选择信标灯，在时间轴旁点击“条件暂停”，用 <code>cell.energy === 0</code> 运行。默认世界在 T100 断电。点时间跳至 T40，分叉后修改程序，按 P 固定状态，再切回原分支对照。</p>'+
       '<h3>用程序卡追踪因果</h3><p>点左上角 +，选择程序传递实验。按 → 观察 T1 写卡、T2 安装和 T3 起步。点事件正文查看关联。在 T1 分叉移除程序卡，对照接收者的累计步数。重要分支请先逐个导出。</p>'+
-      '<h3>地图与选择</h3><p>立体地图拖动旋转，右键或 Shift 拖动平移。俯视地图直接拖动平移。滚轮或双指缩放。单击选择，双击聚焦。点击小地图定位。Y 层只显示地表高度，8 × 8 粗网格仅供定位。</p>'+
+      '<h3>地图与选择</h3><p>点选对象展开详情。桌面点标题栏的叠窗图标，可拖动标题栏或拉伸右下角，再点一次停靠。手机用标题栏箭头展开或收起。</p><p>立体地图拖动旋转，右键或 Shift 拖动平移。俯视地图直接拖动平移。滚轮或双指缩放。单击选择，双击聚焦。点击小地图定位。Y 层只显示地表高度，8 × 8 粗网格仅供定位。</p>'+
       '<p>按 L 显示全局连接。实线是灯选定的电池，虚线是该进程唯一相邻的程序卡。连线只代表当前连接，供电余量和实际读写请看状态与记录。</p>'+
       '<h3>键盘</h3><dl class="keys">'+[
-        ["空格 · ← →","运行 / 暂停 · 退一拍 / 前进一拍"],["T · P","跳转时刻 · 固定或清除对照"],["/ · F · I","查找实体 · 聚焦 · 检查器"],["M · G · Y","地图切换 · 网格 · 俯视高度"],["H · R · N","全图 · 初始视角 · 小地图"],["W A S D · + −","平移 · 缩放"],["V · Esc","专注视图 · 取消操作或关闭"],["1 2 3 4 5","选择 · 移动 · 放置 · 地形 · 移除"],
+        ["空格 · ← →","运行 / 暂停 · 退一拍 / 前进一拍"],["T · P","跳转时刻 · 固定或清除对照"],["/ · F · I","查找实体 · 聚焦 · 检查器"],["M · G · Y","地图切换 · 网格 · 俯视高度"],["H · R · N","全图 · 初始视角 · 小地图"],["W A S D · + −","平移 · 缩放"],["V · Esc","专注视图 · 取消操作或关闭"],["1 2 3 4 5","选择 · 重定位 · 放置 · 地形 · 移除"],
         ["[　] · O","上一个 / 下一个装置 · 世界状态"],["地图焦点","方向键逐格定位，Enter 选择或应用工具。按 Esc 退出逐格操作。"],["按钮焦点","空格和 Enter 激活按钮。输入框内不触发全局快捷键。"]
       ].map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join("")+'</dl>'+
-      '<h3>数据边界</h3><p>地图、事件与 LOGOS 求值供研究者使用。感知页只列下一拍可读端口与可写输出。灯和漫游体执行 LOGOS/0，没有接入模型或 Creature 生命周期。昼夜只影响表现。</p>'+
+      '<h3>数据边界</h3><p>地图、事件与 LOGOS 求值供研究者使用。端口页只列下一拍可读输入与可写输出。灯和移动装置执行 LOGOS/0，没有接入模型或 Creature 生命周期。昼夜只影响表现。</p>'+
       '<p>历史只读，回放到最新拍即停。导出保存当前分支完整历史，离线刷新会重置。每分支最多 12,000 拍、256 次干预，每会话最多 8 条分支。</p>',"知道了",null);
   }
   async function applyEdit(command){
@@ -665,18 +677,18 @@
     const box=el("palette");box.hidden=mode==="select";
     if(mode==="add"||mode==="terrain"){
       const add=mode==="add",values=add?W.KINDS:[1,3,4,5,7,0],active=add?kind:material;
-      const label=v=>add?W.NAMES[v]:v?"垒高 · "+O.mats[v]:"移除顶层";
+      const label=v=>add?O.names[v]:v?"垒高 · "+O.mats[v]:"移除顶层";
       box.innerHTML='<div class="brushes">'+values.map(v=>'<button data-brush="'+v+'" aria-label="'+label(v)+'" title="'+label(v)+
         '" aria-pressed="'+(v===active)+'">'+(add?sprite(v):v?'<i style="background:'+Atlas.swatch[v]+'"></i>':icon("minus"))+'</button>').join("")+
         '</div><div class="brushInfo"><select id="brush" aria-label="工具类型">'+
         values.map(v=>'<option value="'+v+'" '+(v===active?"selected":"")+'>'+label(v)+'</option>').join("")+
-        '</select><span>点击空地</span><button id="exitMode" data-icon="close" aria-label="退出工具">'+icon("close")+'</button></div>';
+        '</select><span>干预 · 点空地</span><button id="exitMode" data-icon="close" aria-label="退出工具">'+icon("close")+'</button></div>';
       el("brush").onchange=e=>{
         if(add)kind=e.target.value;else material=Number(e.target.value);
         for(const b of all("[data-brush]"))pressed(b,b.dataset.brush===e.target.value);
       };
       for(const b of all("[data-brush]"))b.onclick=()=>{el("brush").value=b.dataset.brush;el("brush").onchange({target:el("brush")});};
-    }else box.innerHTML=(mode==="remove"?"选择要移除的实体":mode==="move"?"移动 "+editTarget+" · 点击目标格":"")+
+    }else box.innerHTML=(mode==="remove"?"研究者干预 · 选择移除对象":mode==="move"?"研究者重定位 "+editTarget+" · 点目标格":"")+
       '<button id="exitMode" aria-label="退出工具">'+icon("close")+'</button>';
     on("exitMode",()=>setMode("select"));
   }
@@ -864,7 +876,8 @@
     else{body.classList.add("collapsed");paintLog();draw();}
   });
   on("latest",()=>{
-    if(watchHit){eventDetail(watchHit.seq);return;}
+    const {event}=O.report(s,current()?.id,watchHit);
+    if(event){eventDetail(event.seq);return;}
     paneTo("events");el("eventSearch").value="";el("eventType").value="all";relatedOnly=false;paintLog();
   });
   el("eventType").onchange=el("eventSearch").oninput=()=>{el("console").scrollTop=0;paintLog();};
@@ -875,13 +888,17 @@
     const key=e.target.closest("[data-watch]")?.dataset.watch;
     if(key){el("expression").value=key;evaluate();}
   };
-  compact.addEventListener("change",()=>{treeOpen=false;inspectorOpen=!compact.matches;miniOverride=null;syncPanels();});
+  compact.addEventListener("change",()=>{treeOpen=false;inspectorOpen=false;miniOverride=null;dock();});
   stacked.addEventListener("change",()=>{miniOverride=null;syncPanels();});
   syncPanels();
-  on("fresh",()=>{show("生成新世界",'<label>启动方式<select id="preset"><option value="new">新种子 · 空白历史</option><option value="g2">Qwen3.7 · 三步东行（真实回执）</option><option value="g2Control">Qwen3.7 · 第二格受阻（离线对照）</option><option value="transfer">实验 · 程序传递（T0 到 T6）</option><option value="pulse">实验 · 断电与恢复（T39 到 T172）</option><option value="model">模型错例 · 常亮失败（T4）</option></select></label><label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
+  on("fresh",()=>{show("生成新世界",'<label>启动方式<select id="preset"><option value="new">新种子 · 空白历史</option><option value="lamp">历史回归 · 灯与电池（T4）</option><option value="g2">Qwen3.7 · 三步东行（真实回执）</option><option value="g2Control">Qwen3.7 · 第二格受阻（离线对照）</option><option value="transfer">实验 · 程序传递（T0 到 T6）</option><option value="pulse">实验 · 断电与恢复（T39 到 T172）</option><option value="model">模型错例 · 常亮失败（T4）</option></select></label><label>种子<input type="number" required id="newSeed" min="0" max="999999" value="'+((s.seed+1)%1000000)+'"></label>'+
     '<p id="presetNote">新种子从 T0 开始。</p><p class="warn">当前会话的全部分支会被替换，重要分支请先逐个导出。</p>',"生成世界",
     async ()=>{
       setMode("select");
+      if(el("preset").value==="lamp"){
+        if(!await ask({type:"new",seed:42}))return false;
+        return ask({type:"step",count:4});
+      }
       if(["g2","g2Control"].includes(el("preset").value)){
         const control=el("preset").value==="g2Control";
         if(!await ask({type:"load",file:control?g2Control:g2Actual}))return false;
@@ -921,7 +938,7 @@
       el("newSeed").disabled=key!=="new";
       el("newSeed").parentElement.hidden=key!=="new";
       set("confirm",key==="new"?"生成世界":"打开实验");
-      set("presetNote",({new:"新种子从 T0 开始。",transfer:"逐拍看写入、读卡与起步。可在 T1 分叉移除程序卡。",pulse:"从 T39 回看改码、断开和重新连接电池。",g2:"离线记录。沿 X 轴前进，观察每拍位置。",g2Control:"同一段程序，第二格放置岩石作对照。",model:"离线记录。检查灯控条件为什么一直为假。"})[key]);};
+      set("presetNote",({new:"新种子从 T0 开始。",lamp:"种子 42，回到灯光回归的 T4。可用条件暂停检查 T100 断电。",transfer:"逐拍看写入、读卡与起步。可在 T1 分叉移除程序卡。",pulse:"从 T39 回看改码、断开和重新连接电池。",g2:"离线记录。沿 X 轴前进，观察每拍位置。",g2Control:"同一段程序，第二格放置岩石作对照。",model:"离线记录。检查灯控条件为什么一直为假。"})[key]);};
   });
   on("save",()=>{pause();void ask({type:"save"});});
   on("load",()=>{pause();el("file").click();});
@@ -942,7 +959,7 @@
     finally{el("confirm").disabled=false;}
   };
   document.addEventListener("click",e=>{
-    if(!s)return;
+    if(!s||el("bench").hidden)return;
     const t=e.target.closest("[data-tick]");
     if(t){if(modal.open)modal.close();seek(+t.dataset.tick);return;}
     const jump=e.target.closest("[data-jump]");
@@ -968,7 +985,7 @@
     if(open)openTab(open.dataset.open);
   });
   document.addEventListener("keydown",e=>{
-    if(!s||modal.open||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+    if(!s||el("bench").hidden||modal.open||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
     const key=e.key.toLowerCase();
     if(key==="escape"){
       if(keyboardCell){clearHover();canvas.blur();draw();return;}
@@ -1017,7 +1034,7 @@
       if(!e.repeat||["arrowright","arrowleft","+","-","="].includes(key))el(keys[key]).click();
     }
   });
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&!el("bench").hidden)pause();});
   new ResizeObserver(()=>{syncMini();draw();}).observe(canvas);
   async function boot(){
     transport=connect();
@@ -1028,5 +1045,76 @@
       el("loading").textContent="引擎连接失败，请检查服务后刷新";
     }
   }
-  void boot();
+  // The floating object windows only own screen coordinates. On a phone
+  // the workbench retains its bottom sheet and the example docks at the edge.
+  function movable(node,enabled){
+    const handle=node.querySelector(".heading");
+    let drag=null;
+    function place(x,y){
+      const area=node.parentElement;
+      node.style.left=clamp(x,0,Math.max(0,area.clientWidth-node.offsetWidth))+"px";
+      node.style.top=clamp(y,0,Math.max(0,area.clientHeight-node.offsetHeight))+"px";
+    }
+    handle.onpointerdown=e=>{
+      if(!enabled()||e.button!==0||e.target.closest("button"))return;
+      drag={x:e.clientX-node.offsetLeft,y:e.clientY-node.offsetTop};
+      handle.setPointerCapture(e.pointerId);
+    };
+    handle.onpointermove=e=>{
+      if(drag&&enabled())place(e.clientX-drag.x,e.clientY-drag.y);
+    };
+    handle.onpointercancel=handle.onlostpointercapture=handle.onpointerup=()=>{drag=null;};
+    const observer=new ResizeObserver(()=>{
+      if(!enabled()){
+        node.style.left=node.style.top="";
+      }else if(node.style.left&&node.offsetWidth)place(node.offsetLeft,node.offsetTop);
+    });
+    observer.observe(node.parentElement);
+    observer.observe(node);
+  }
+  function dock(floating=false){
+    const panel=el("inspector"),button=el("floatPanel");
+    body.classList.toggle("floating",floating);
+    panel.style.left=panel.style.top=panel.style.width=panel.style.height="";
+    pressed(button,floating);
+    button.title=floating?"停靠对象窗":"浮动对象窗";
+    attr(button,"aria-label",button.title);
+    syncPanels();
+  }
+  on("floatPanel",()=>dock(!body.classList.contains("floating")));
+  movable(el("inspector"),()=>body.classList.contains("floating")&&!compact.matches);
+  movable(el("fieldWindow"),()=>!compact.matches);
+  on("glossary",()=>show("术语对照 · 草案",U.glossary(),"知道了",null));
+
+  // Deep links use only the fragment. Never replace a session to switch
+  // workspaces. The river player cannot dispatch commands to the workbench.
+  let started=false;
+  function route(){
+    const lab=location.hash==="#workbench";
+    if(modal.open)modal.close();
+    if(!lab&&started){
+      if(running)pause();
+      if(mode!=="select")setMode("select");
+      clearHover();
+    }
+    el("bench").hidden=!lab;
+    el("river").hidden=lab;
+    el("toast").hidden=true;
+    set("deskTitle",lab?"装置工作台 · LOGOS/0":"河岸 · 最后一颗浆果");
+    document.title="Genesis · "+el("deskTitle").textContent;
+    html("switchDesk",sprite(lab?"berry":"lamp")+(lab?"河岸示例":"工作台"));
+    el("switchDesk").title=lab?"返回独立脚本示例，保留当前会话":"进入 LOGOS/0 工作台，查看灯光回归、历史实验与分支";
+    if(!lab&&!river)river=globalThis.Logos.River.player(show);
+    river?.display(!lab);
+    if(lab){
+      syncPanels();
+      if(!started){started=true;void boot();}
+    }
+  }
+  on("switchDesk",()=>{
+    if(busy){if(running)pause();toast("本次操作完成后即可切换");return;}
+    location.hash=el("bench").hidden?"workbench":"river";
+  });
+  window.addEventListener("hashchange",route);
+  route();
 })();

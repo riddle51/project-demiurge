@@ -4,7 +4,7 @@
   "use strict";
   const {W,D,DAY,top,noise,index}=G.World;
   const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
-  const palette=[0,0x8ebd68,0xa67554,0x81949d,0xf3cc88,0x35b6ce,0xe4f4fa,0xbf674d];
+  const palette=[0,0x98bf80,0xb38a65,0x8d9f9c,0xe7ca94,0x5db7bd,0xe2f0f3,0xb97b60];
   const mix=(a,b,t)=>(((a>>16)*(1-t)+(b>>16)*t)<<16)|
     ((((a>>8)&255)*(1-t)+((b>>8)&255)*t)<<8)|(((a&255)*(1-t)+(b&255)*t)|0);
   const rgb=(hex,k,sun)=>{
@@ -120,18 +120,18 @@
           if(mat===1) {
             // Low-frequency meadow patches, with cooler slopes above the plain.
             const patch=Math.sin(x*0.63+z*0.41)+Math.cos(z*0.89-x*0.23);
-            hex=hi>=5?0x69a969:mix(0x65b277,0xafd36c,0.54+patch*0.20);
+            hex=hi>=5?0x7aaa7a:mix(0x79b782,0xb0cd7d,0.54+patch*0.20);
           }
-          if(water)hex=s.voxels[index(x,y-1,z)]===5?0x1686ac:0x35c8c1;
+          if(water)hex=s.voxels[index(x,y-1,z)]===5?0x459bb0:0x65c8c5;
           const k=(0.963+n*0.068+(y%2)*0.018)*(y===hi?1-shadow:0.74+0.24*y/Math.max(hi,1));
           if(mat===1&&mask&3){
-            this.box(x,y,z,1,0.76,1,0xa57854,id,k,false,mask&3);
+            this.box(x,y,z,1,0.76,1,0xb58e69,id,k,false,mask&3);
             this.box(x,y+0.76,z,1,0.24,1,hex,id,k,false,mask);
           }else this.box(x,y,z,1,1,1,hex,id,k,false,mask);
           if(y!==hi)continue;
           if(this.unit>=15) this.surfaceDetail(x,y+1,z,id,mat,n,m,k,read,s);
           if(water&&m<0.41){
-            this.box(x+0.1,y+1,z+0.17+n*0.61,0.2+m,0.014,0.064,0x98edf0,id,k);
+            this.box(x+0.1,y+1,z+0.17+n*0.61,0.2+m,0.014,0.064,0xb0ebdd,id,k);
           } else if(mat===1&&m>0.77&&shade[j]<0.16) {
             this.box(x+0.24,y+1,z+0.28,0.10,0.13,0.10,0x61984e,id,k);
             this.box(x+0.39,y+1,z+0.35,0.08,0.21,0.10,0x62944d,id,k);
@@ -214,7 +214,7 @@
       if(a.kind==="pine"){
         const k=0.88+0.12*n;
         cube(0,0.39,2,0x855039);
-        const leaves=[0x11544f,0x157660,0x309268,0x63b766];
+        const leaves=[0x295f56,0x39765f,0x558e68,0x80b269];
         for(let i=0;i<4;i++) {
           const w=(2.45-i*0.56)*k;
           cube(0.88+i*0.86,w,0.88,leaves[i],0,0,w,false,k);
@@ -232,7 +232,7 @@
         }
         cube(4.34,0.36,0.52,0x99d37b);
       } else if(a.kind==="maple"){
-        const c=n>0.48?[0xb44639,0xdb5732,0xfa883b,0xffbf57]:[0xc47123,0xe39928,0xf5b734,0xffdf76];
+        const c=n>0.48?[0xa55c44,0xc47748,0xda9952,0xf3c86c]:[0xae753c,0xcb9844,0xe6b854,0xf6db80];
         cube(0,0.48,2.3,0x734831);cube(1.32,2.12,1.3,c[0]);
         cube(1.65,2.94,1.03,c[1],0,0,1.64);cube(1.73,1.6,1.14,c[2],0,0,2.81);
         cube(2.5,2.1,0.85,c[2],-0.1);cube(3.32,1.15,0.56,c[3],0.12,0);
@@ -379,19 +379,19 @@
     background(s) {
       const w=this.w,h=this.h;
       if(this.zoom>1.4){
-        this.col.fill(this.sun>0.5?0xff32281b:0xff241911);
+        this.col.fill(0xffdfd3ac);
         return;
       }
       const sky=this.ctx.createRadialGradient(w*0.52,h*0.36,0,w*0.52,h*0.42,Math.max(w,h)*0.76);
-      sky.addColorStop(0,this.sun>0.5?"#31495a":"#202f55");
-      sky.addColorStop(0.64,this.sun>0.5?"#182735":"#131e32");
-      sky.addColorStop(1,"#0d151f");
+      sky.addColorStop(0,"#eef0db");
+      sky.addColorStop(0.64,"#badbdf");
+      sky.addColorStop(1,"#91becd");
       const c=this.ctx;c.fillStyle=sky;c.fillRect(0,0,w,h);
-      c.fillStyle="rgba(184,221,244,0.145)";
+      c.fillStyle="rgba(64,106,137,0.14)";
       for(let i=12;i<w;i+=24)for(let j=12;j<h;j+=24)c.fillRect(i,j,1,1);
       c.save();c.translate(this.cx,this.my+this.unit*4);c.scale(this.unit*20,this.unit*(13*this.sp+3));
       const shade=c.createRadialGradient(0,0,0,0,0,1);
-      shade.addColorStop(0,"#020809d9");shade.addColorStop(0.73,"#060c12c9");shade.addColorStop(1,"#07101600");
+      shade.addColorStop(0,"#29475584");shade.addColorStop(0.73,"#34656859");shade.addColorStop(1,"#34656800");
       c.fillStyle=shade;c.fillRect(-1,-1,2,2);c.restore();
       this.col.set(new Uint32Array(c.getImageData(0,0,w,h).data.buffer));
     }

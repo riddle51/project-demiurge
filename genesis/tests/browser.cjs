@@ -15,17 +15,19 @@ async function verify(browser,url,local){
   const click=id=>page.locator("#"+id).click();
   const waitTick=async n=>page.waitForFunction(n=>document.querySelector("#clock").textContent==="T "+String(n).padStart(6,"0"),n);
   await page.goto(url);
+  await click("switchDesk");
+  await page.locator("#bench").waitFor({state:"visible"});
   await page.waitForSelector("#loading",{state:"hidden"});
   assert.equal(await text("engine"),local?"LOGOS/0 · WORKER":"LOGOS/0 · LOCAL SERVICE");
   await waitTick(4);
   assert.match(await text("details"),/96 \/ 100/);
-  const canvas=page.locator("canvas");
-  await page.waitForFunction(()=>document.querySelector("canvas").width>400);
+  const canvas=page.locator("#canvas");
+  await page.waitForFunction(()=>document.querySelector("#canvas").width>400);
   if(process.env.GENESIS_SHOTS)await page.screenshot({path:path.join(process.env.GENESIS_SHOTS,mode+"-default.png")});
   // Click via projection in a detached renderer at the same camera, without reading app internals.
   async function pick(x,y,z) {
     const pt=await page.evaluate(([x,y,z])=>{
-      const c=document.querySelector("canvas");
+      const c=document.querySelector("#canvas");
       const r=new Logos.Renderer(document.createElement("canvas"));
       r.resize(c.width,c.height);r.start();
       const s=new Logos.Session();s.step(4);r.draw(s.cursor,null);

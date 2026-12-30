@@ -12,7 +12,7 @@ async function measure(browser,url,mode){
   const errors=[];
   p.on("pageerror",e=>errors.push(e.message));
   try{
-    await p.goto(url);
+    await p.goto(url+"#workbench");
     await p.waitForSelector("#loading",{state:"hidden"});
     await p.waitForFunction(()=>document.querySelector("#canvas").width>400);
     const stats=await p.evaluate(async()=>{
