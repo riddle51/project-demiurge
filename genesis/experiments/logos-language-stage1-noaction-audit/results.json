@@ -1,0 +1,1174 @@
+{
+  "study": "LOGOS-STAGE1-NOACTION-OFFLINE",
+  "network_calls": 0,
+  "audit_failures": [
+    {
+      "slot": 1,
+      "task_id": "T1",
+      "arm": "py_fence",
+      "lang": "py",
+      "repair_fingerprint": "b8cb27d9",
+      "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+      "events_summary": [
+        {
+          "tick": 0,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 1,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 2,
+          "kind": "wait",
+          "reason": null
+        }
+      ],
+      "events_all_wait": true
+    },
+    {
+      "slot": 2,
+      "task_id": "T1",
+      "arm": "js_fence",
+      "lang": "js",
+      "repair_fingerprint": "b8cb27d9",
+      "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+      "events_summary": [
+        {
+          "tick": 0,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 1,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 2,
+          "kind": "wait",
+          "reason": null
+        }
+      ],
+      "events_all_wait": true
+    },
+    {
+      "slot": 4,
+      "task_id": "T1",
+      "arm": "js_json",
+      "lang": "js",
+      "repair_fingerprint": "b8cb27d9",
+      "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+      "events_summary": [
+        {
+          "tick": 0,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 1,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 2,
+          "kind": "wait",
+          "reason": null
+        }
+      ],
+      "events_all_wait": true
+    },
+    {
+      "slot": 8,
+      "task_id": "T2",
+      "arm": "py_fence",
+      "lang": "py",
+      "repair_fingerprint": "c19cd7dd",
+      "full_state_digest": "4ddc23a9c58772f0d0760aea8dc53787691bf50f46235199541de6ec24bb7f20",
+      "events_summary": [
+        {
+          "tick": 0,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 1,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 2,
+          "kind": "wait",
+          "reason": null
+        }
+      ],
+      "events_all_wait": true
+    },
+    {
+      "slot": 9,
+      "task_id": "T3",
+      "arm": "py_json",
+      "lang": "py",
+      "repair_fingerprint": "2a1e8b53",
+      "full_state_digest": "5713558e903313ca96c08b437403e757301312a737d0868fc1e5154d511650b1",
+      "events_summary": [
+        {
+          "tick": 0,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 1,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 2,
+          "kind": "wait",
+          "reason": null
+        },
+        {
+          "tick": 3,
+          "kind": "wait",
+          "reason": null
+        }
+      ],
+      "events_all_wait": true
+    }
+  ],
+  "controls": [
+    {
+      "id": "py_T1_entry_not_called",
+      "mechanism": "entry_defined_but_not_called",
+      "task_id": "T1",
+      "lang": "py",
+      "input_code": "def act():\n    self.move(\"east\")",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": null,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "done",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "js_T1_entry_not_called",
+      "mechanism": "entry_defined_but_not_called",
+      "task_id": "T1",
+      "lang": "js",
+      "input_code": "function act() {\n  self.move(\"east\");\n}",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": true,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "done",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "py_T1_early_return",
+      "mechanism": "called_function_returns_before_action",
+      "task_id": "T1",
+      "lang": "py",
+      "input_code": "def act():\n    return\nact()",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": null,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "done",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "js_T1_early_return",
+      "mechanism": "called_function_returns_before_action",
+      "task_id": "T1",
+      "lang": "js",
+      "input_code": "function act() {\n  return;\n}\nact();",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": true,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "done",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "py_T1_condition_false",
+      "mechanism": "dynamic_condition_false_empty_view",
+      "task_id": "T1",
+      "lang": "py",
+      "input_code": "v = self.sense()\nif len(v.nearby) > 0:\n    self.move(\"east\")",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": null,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "done",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "js_T1_condition_false",
+      "mechanism": "dynamic_condition_false_empty_view",
+      "task_id": "T1",
+      "lang": "js",
+      "input_code": "let v = self.sense();\nif (len(v.nearby) > 0) {\n  self.move(\"east\");\n}",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": true,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "done",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "py_T1_explicit_wait",
+      "mechanism": "explicit_wait_every_tick",
+      "task_id": "T1",
+      "lang": "py",
+      "input_code": "while True:\n    self.wait()",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": null,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "horizon",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "js_T1_explicit_wait",
+      "mechanism": "explicit_wait_every_tick",
+      "task_id": "T1",
+      "lang": "js",
+      "input_code": "while (true) {\n  self.wait();\n}",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": true,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "horizon",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "js_T1_top_level_return",
+      "mechanism": "top_level_return_js_only",
+      "task_id": "T1",
+      "lang": "js",
+      "input_code": "return;",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": true,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "return",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "py_T1_top_level_return",
+      "mechanism": "top_level_return_frozen_ast_parse_accepts",
+      "task_id": "T1",
+      "lang": "py",
+      "input_code": "return",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": null,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "return",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repairFingerprint": "b8cb27d9",
+        "fullStateDigest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "py_T2_entry_not_called",
+      "mechanism": "entry_defined_but_not_called",
+      "task_id": "T2",
+      "lang": "py",
+      "input_code": "def act():\n    v = self.sense()\n    for o in v.nearby:\n        if o.kind == \"stick\":\n            return self.take(o)",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": null,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "done",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "bag": [],
+          "bushBerries": 1,
+          "fiberLoc": "ground"
+        },
+        "repairFingerprint": "c19cd7dd",
+        "fullStateDigest": "4ddc23a9c58772f0d0760aea8dc53787691bf50f46235199541de6ec24bb7f20",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        8
+      ]
+    },
+    {
+      "id": "py_T3_entry_not_called",
+      "mechanism": "entry_defined_but_not_called",
+      "task_id": "T3",
+      "lang": "py",
+      "input_code": "def act():\n    v = self.sense()\n    for o in v.nearby:\n        if o.kind == \"bush\" and o.takeable:\n            b = self.take(o)\n            if b.ok:\n                return self.eat(b)",
+      "evaluator": {
+        "logosParseOk": true,
+        "parseError": null,
+        "stdJsSyntaxOk": null,
+        "stdJsSyntaxError": null,
+        "execClean": true,
+        "preemptedCount": 0,
+        "faultError": null,
+        "stdlibGap": false,
+        "procStatus": "done",
+        "returnValue": null,
+        "oracleOk": false,
+        "oraclePass": false,
+        "oracleDetail": {
+          "alive": true,
+          "harvested": 0,
+          "consumed": 0,
+          "bag": [],
+          "S": 26.525
+        },
+        "repairFingerprint": "2a1e8b53",
+        "fullStateDigest": "5713558e903313ca96c08b437403e757301312a737d0868fc1e5154d511650b1",
+        "replayMatch": true,
+        "eventsSummary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ],
+        "eventsAllWait": true
+      },
+      "stage1_classification": {
+        "outcome": "logic_fail",
+        "reason": null,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      "audit_failed_slots_with_identical_world_state": [
+        9
+      ]
+    }
+  ]
+}
