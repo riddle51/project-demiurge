@@ -1,7 +1,7 @@
 {
-  "dateUTC": "2026-12-29",
+  "dateUTC": "2026-12-30",
   "baseCommit": "41af6538934616f09b1cee6750bcd629a2b58ed5",
-  "newCommit": "e59da8d1df0f517f694426087468ae1d77bf0212",
+  "newCommit": "f8edb64d39f25c26be43fdbf33cd30de2446e088",
   "script": "genesis/tests/console-profile.cjs",
   "order": [
     "base-1",
@@ -18,22 +18,22 @@
         "height": 686,
         "areaPct": 45.5,
         "pointerAreaPct": 44.1,
-        "stepPaintMsP50": 33.3,
-        "stepPaintMsP95": 46.4,
-        "ticksPerSecond": 37.26,
-        "frameGapMsP95": 40.8,
-        "orbitFrameGapMsP95": 54.7
+        "stepPaintMsP50": 33.4,
+        "stepPaintMsP95": 41.5,
+        "ticksPerSecond": 38.34,
+        "frameGapMsP95": 47.8,
+        "orbitFrameGapMsP95": 40.6
       },
       "service": {
         "width": 878,
         "height": 686,
         "areaPct": 45.5,
         "pointerAreaPct": 44.1,
-        "stepPaintMsP50": 34,
-        "stepPaintMsP95": 60,
-        "ticksPerSecond": 34.97,
-        "frameGapMsP95": 34.5,
-        "orbitFrameGapMsP95": 47.6
+        "stepPaintMsP50": 41.1,
+        "stepPaintMsP95": 66.4,
+        "ticksPerSecond": 36.92,
+        "frameGapMsP95": 44.1,
+        "orbitFrameGapMsP95": 58.4
       }
     },
     "new": {
@@ -42,22 +42,22 @@
         "height": 749,
         "areaPct": 62.3,
         "pointerAreaPct": 53.9,
-        "stepPaintMsP50": 33.3,
-        "stepPaintMsP95": 54.9,
-        "ticksPerSecond": 39.82,
-        "frameGapMsP95": 27.6,
-        "orbitFrameGapMsP95": 44.3
+        "stepPaintMsP50": 39.4,
+        "stepPaintMsP95": 88.5,
+        "ticksPerSecond": 39.34,
+        "frameGapMsP95": 36.4,
+        "orbitFrameGapMsP95": 53.1
       },
       "service": {
         "width": 1102,
         "height": 749,
         "areaPct": 62.3,
         "pointerAreaPct": 53.9,
-        "stepPaintMsP50": 40.5,
-        "stepPaintMsP95": 69.9,
-        "ticksPerSecond": 39.49,
-        "frameGapMsP95": 27.4,
-        "orbitFrameGapMsP95": 46.8
+        "stepPaintMsP50": 36.9,
+        "stepPaintMsP95": 52.5,
+        "ticksPerSecond": 38.41,
+        "frameGapMsP95": 32.2,
+        "orbitFrameGapMsP95": 43.1
       }
     }
   },
@@ -82,27 +82,27 @@
             },
             "stepPaintMs": {
               "samples": 30,
-              "p50": 33.3,
-              "p95": 46.4,
-              "max": 74.7
+              "p50": 33.4,
+              "p95": 46,
+              "max": 264.9
             },
             "fast": {
               "begin": 5,
-              "end": 163,
-              "elapsedMs": 4017,
-              "ticksPerSecond": 39.33,
+              "end": 153,
+              "elapsedMs": 4011,
+              "ticksPerSecond": 36.9,
               "frameGapMs": {
-                "samples": 214,
-                "p50": 16.9,
-                "p95": 38.9,
-                "max": 59.8
+                "samples": 187,
+                "p50": 17,
+                "p95": 47.8,
+                "max": 170.6
               }
             },
             "orbitFrameGapMs": {
-              "samples": 111,
-              "p50": 16.7,
-              "p95": 54.7,
-              "max": 64
+              "samples": 121,
+              "p50": 17.3,
+              "p95": 40.6,
+              "max": 187.8
             }
           },
           {
@@ -115,27 +115,27 @@
             },
             "stepPaintMs": {
               "samples": 30,
-              "p50": 36.8,
-              "p95": 65.3,
-              "max": 73.6
+              "p50": 44,
+              "p95": 68,
+              "max": 83.3
             },
             "fast": {
               "begin": 5,
-              "end": 145,
-              "elapsedMs": 4004,
-              "ticksPerSecond": 34.97,
+              "end": 135,
+              "elapsedMs": 4002,
+              "ticksPerSecond": 32.48,
               "frameGapMs": {
-                "samples": 201,
-                "p50": 16.7,
-                "p95": 34.5,
-                "max": 147.5
+                "samples": 172,
+                "p50": 17.6,
+                "p95": 50.2,
+                "max": 146.5
               }
             },
             "orbitFrameGapMs": {
-              "samples": 108,
-              "p50": 16.9,
-              "p95": 45.7,
-              "max": 53.7
+              "samples": 113,
+              "p50": 17.1,
+              "p95": 65.3,
+              "max": 111.9
             }
           }
         ]
@@ -160,26 +160,26 @@
             "stepPaintMs": {
               "samples": 30,
               "p50": 33.2,
-              "p95": 37.3,
-              "max": 44.1
+              "p95": 41.2,
+              "max": 45.7
             },
             "fast": {
               "begin": 5,
-              "end": 147,
-              "elapsedMs": 4012,
-              "ticksPerSecond": 35.39,
+              "end": 159,
+              "elapsedMs": 4017,
+              "ticksPerSecond": 38.34,
               "frameGapMs": {
-                "samples": 157,
-                "p50": 19.1,
-                "p95": 67.1,
-                "max": 117.7
+                "samples": 196,
+                "p50": 16.6,
+                "p95": 52.7,
+                "max": 96
               }
             },
             "orbitFrameGapMs": {
-              "samples": 112,
-              "p50": 17.5,
-              "p95": 35.1,
-              "max": 53.6
+              "samples": 106,
+              "p50": 17.3,
+              "p95": 47.8,
+              "max": 62.3
             }
           },
           {
@@ -192,27 +192,27 @@
             },
             "stepPaintMs": {
               "samples": 30,
-              "p50": 34,
-              "p95": 45,
-              "max": 55.2
+              "p50": 41.1,
+              "p95": 54.7,
+              "max": 60.5
             },
             "fast": {
               "begin": 5,
-              "end": 165,
-              "elapsedMs": 4003,
-              "ticksPerSecond": 39.97,
+              "end": 157,
+              "elapsedMs": 4016,
+              "ticksPerSecond": 37.85,
               "frameGapMs": {
-                "samples": 226,
-                "p50": 16.8,
-                "p95": 32.9,
-                "max": 55.2
+                "samples": 205,
+                "p50": 17.1,
+                "p95": 37.7,
+                "max": 70.6
               }
             },
             "orbitFrameGapMs": {
-              "samples": 98,
-              "p50": 17.2,
-              "p95": 47.6,
-              "max": 85.1
+              "samples": 119,
+              "p50": 14.7,
+              "p95": 58.4,
+              "max": 65
             }
           }
         ]
@@ -236,27 +236,27 @@
             },
             "stepPaintMs": {
               "samples": 30,
-              "p50": 33.8,
-              "p95": 47.9,
-              "max": 109.3
+              "p50": 33.6,
+              "p95": 41.5,
+              "max": 41.8
             },
             "fast": {
               "begin": 5,
-              "end": 155,
-              "elapsedMs": 4026,
-              "ticksPerSecond": 37.26,
+              "end": 161,
+              "elapsedMs": 4000,
+              "ticksPerSecond": 39,
               "frameGapMs": {
-                "samples": 191,
-                "p50": 17.1,
-                "p95": 40.8,
-                "max": 141.6
+                "samples": 205,
+                "p50": 16.9,
+                "p95": 38.5,
+                "max": 114.8
               }
             },
             "orbitFrameGapMs": {
-              "samples": 124,
-              "p50": 17.6,
-              "p95": 56.3,
-              "max": 147
+              "samples": 110,
+              "p50": 16,
+              "p95": 37.8,
+              "max": 92.1
             }
           },
           {
@@ -269,27 +269,27 @@
             },
             "stepPaintMs": {
               "samples": 30,
-              "p50": 33.5,
-              "p95": 60,
-              "max": 70.9
+              "p50": 34.4,
+              "p95": 66.4,
+              "max": 67
             },
             "fast": {
               "begin": 5,
-              "end": 125,
-              "elapsedMs": 4003,
-              "ticksPerSecond": 29.98,
+              "end": 153,
+              "elapsedMs": 4009,
+              "ticksPerSecond": 36.92,
               "frameGapMs": {
-                "samples": 162,
-                "p50": 18.7,
-                "p95": 63.4,
-                "max": 108.2
+                "samples": 197,
+                "p50": 17.3,
+                "p95": 44.1,
+                "max": 120.1
               }
             },
             "orbitFrameGapMs": {
-              "samples": 111,
-              "p50": 17.2,
-              "p95": 52.9,
-              "max": 81.7
+              "samples": 98,
+              "p50": 17,
+              "p95": 27.6,
+              "max": 32.5
             }
           }
         ]
@@ -315,27 +315,27 @@
             },
             "stepPaintMs": {
               "samples": 30,
-              "p50": 33.3,
-              "p95": 41.5,
-              "max": 46.5
+              "p50": 39.4,
+              "p95": 96.6,
+              "max": 173.6
             },
             "fast": {
               "begin": 5,
-              "end": 165,
-              "elapsedMs": 4018,
-              "ticksPerSecond": 39.82,
+              "end": 155,
+              "elapsedMs": 4016,
+              "ticksPerSecond": 37.35,
               "frameGapMs": {
-                "samples": 234,
-                "p50": 16.6,
-                "p95": 27.5,
-                "max": 75.8
+                "samples": 189,
+                "p50": 17.4,
+                "p95": 37.7,
+                "max": 181
               }
             },
             "orbitFrameGapMs": {
-              "samples": 105,
-              "p50": 16,
-              "p95": 40.4,
-              "max": 62.5
+              "samples": 124,
+              "p50": 19,
+              "p95": 53.1,
+              "max": 136.1
             }
           },
           {
@@ -348,27 +348,27 @@
             },
             "stepPaintMs": {
               "samples": 30,
-              "p50": 34.7,
-              "p95": 56.6,
-              "max": 72.3
+              "p50": 39.3,
+              "p95": 52.5,
+              "max": 64.1
             },
             "fast": {
               "begin": 5,
               "end": 163,
-              "elapsedMs": 4001,
-              "ticksPerSecond": 39.49,
+              "elapsedMs": 4011,
+              "ticksPerSecond": 39.39,
               "frameGapMs": {
-                "samples": 238,
-                "p50": 16.6,
-                "p95": 25.7,
-                "max": 42.9
+                "samples": 228,
+                "p50": 17,
+                "p95": 27.3,
+                "max": 101.6
               }
             },
             "orbitFrameGapMs": {
-              "samples": 104,
-              "p50": 18.5,
-              "p95": 39.9,
-              "max": 58.4
+              "samples": 121,
+              "p50": 17.7,
+              "p95": 52.8,
+              "max": 78
             }
           }
         ]
@@ -392,27 +392,104 @@
             },
             "stepPaintMs": {
               "samples": 30,
-              "p50": 36.4,
-              "p95": 55.8,
-              "max": 63.5
+              "p50": 40.1,
+              "p95": 88.5,
+              "max": 91.3
+            },
+            "fast": {
+              "begin": 5,
+              "end": 163,
+              "elapsedMs": 4016,
+              "ticksPerSecond": 39.34,
+              "frameGapMs": {
+                "samples": 211,
+                "p50": 16.8,
+                "p95": 36.4,
+                "max": 102.5
+              }
+            },
+            "orbitFrameGapMs": {
+              "samples": 129,
+              "p50": 17.2,
+              "p95": 58.9,
+              "max": 92.5
+            }
+          },
+          {
+            "mode": "service",
+            "scene": {
+              "width": 1102,
+              "height": 749,
+              "areaPct": 62.3,
+              "pointerAreaPct": 53.9
+            },
+            "stepPaintMs": {
+              "samples": 30,
+              "p50": 36.9,
+              "p95": 84.2,
+              "max": 88
+            },
+            "fast": {
+              "begin": 5,
+              "end": 155,
+              "elapsedMs": 4008,
+              "ticksPerSecond": 37.42,
+              "frameGapMs": {
+                "samples": 205,
+                "p50": 16.7,
+                "p95": 37.7,
+                "max": 82.7
+              }
+            },
+            "orbitFrameGapMs": {
+              "samples": 114,
+              "p50": 16.5,
+              "p95": 43.1,
+              "max": 57.2
+            }
+          }
+        ]
+      },
+      {
+        "chromium": "156.0.8078.79",
+        "node": "v24.22.3",
+        "viewport": [
+          1440,
+          920
+        ],
+        "dpr": 1,
+        "measurements": [
+          {
+            "mode": "standalone:index.html",
+            "scene": {
+              "width": 1102,
+              "height": 749,
+              "areaPct": 62.3,
+              "pointerAreaPct": 53.9
+            },
+            "stepPaintMs": {
+              "samples": 30,
+              "p50": 33.5,
+              "p95": 43.3,
+              "max": 54.1
             },
             "fast": {
               "begin": 5,
               "end": 165,
-              "elapsedMs": 4017,
-              "ticksPerSecond": 39.83,
+              "elapsedMs": 4014,
+              "ticksPerSecond": 39.86,
               "frameGapMs": {
                 "samples": 235,
                 "p50": 16.7,
-                "p95": 27.6,
-                "max": 38.7
+                "p95": 25.8,
+                "max": 47.8
               }
             },
             "orbitFrameGapMs": {
-              "samples": 130,
-              "p50": 23.1,
-              "p95": 76.7,
-              "max": 96.6
+              "samples": 121,
+              "p50": 17.3,
+              "p95": 45.7,
+              "max": 101.1
             }
           },
           {
@@ -425,104 +502,27 @@
             },
             "stepPaintMs": {
               "samples": 30,
-              "p50": 40.5,
-              "p95": 69.9,
-              "max": 82.7
-            },
-            "fast": {
-              "begin": 5,
-              "end": 165,
-              "elapsedMs": 4013,
-              "ticksPerSecond": 39.88,
-              "frameGapMs": {
-                "samples": 235,
-                "p50": 16.9,
-                "p95": 27.4,
-                "max": 38
-              }
-            },
-            "orbitFrameGapMs": {
-              "samples": 108,
-              "p50": 17.5,
-              "p95": 46.8,
-              "max": 61.9
-            }
-          }
-        ]
-      },
-      {
-        "chromium": "156.0.8078.79",
-        "node": "v24.22.3",
-        "viewport": [
-          1440,
-          920
-        ],
-        "dpr": 1,
-        "measurements": [
-          {
-            "mode": "standalone:index.html",
-            "scene": {
-              "width": 1102,
-              "height": 749,
-              "areaPct": 62.3,
-              "pointerAreaPct": 53.9
-            },
-            "stepPaintMs": {
-              "samples": 30,
-              "p50": 33.3,
-              "p95": 54.9,
-              "max": 80
-            },
-            "fast": {
-              "begin": 5,
-              "end": 163,
-              "elapsedMs": 4017,
-              "ticksPerSecond": 39.34,
-              "frameGapMs": {
-                "samples": 229,
-                "p50": 16.6,
-                "p95": 28.3,
-                "max": 86.5
-              }
-            },
-            "orbitFrameGapMs": {
-              "samples": 116,
-              "p50": 17.1,
-              "p95": 44.3,
-              "max": 148.8
-            }
-          },
-          {
-            "mode": "service",
-            "scene": {
-              "width": 1102,
-              "height": 749,
-              "areaPct": 62.3,
-              "pointerAreaPct": 53.9
-            },
-            "stepPaintMs": {
-              "samples": 30,
-              "p50": 51.8,
-              "p95": 86.1,
-              "max": 143.9
+              "p50": 36.7,
+              "p95": 50.9,
+              "max": 92.3
             },
             "fast": {
               "begin": 5,
               "end": 159,
-              "elapsedMs": 4019,
-              "ticksPerSecond": 38.32,
+              "elapsedMs": 4010,
+              "ticksPerSecond": 38.41,
               "frameGapMs": {
-                "samples": 209,
-                "p50": 17.2,
-                "p95": 31.8,
-                "max": 105.4
+                "samples": 208,
+                "p50": 16.8,
+                "p95": 32.2,
+                "max": 120.9
               }
             },
             "orbitFrameGapMs": {
-              "samples": 117,
-              "p50": 17.3,
-              "p95": 61,
-              "max": 88.9
+              "samples": 105,
+              "p50": 16.5,
+              "p95": 38.8,
+              "max": 58
             }
           }
         ]
