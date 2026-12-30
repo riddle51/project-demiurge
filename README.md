@@ -1,16 +1,16 @@
 # Project Demiurge · Genesis
 
-本分支从空白执行模型开始实现 LOGOS/0 和 Genesis 体素工作台。首版可以直接在浏览器里运行、修改和回放。无需 API 密钥、安装包或构建步骤。
+在浏览器里观察 LOGOS/0 程序怎样改变世界。点选灯、电池、漫游体或地形，在同一张地图上运行、回放和分叉实验。下载单文件即可离线使用，无需密钥或安装包。
 
-**[打开 Genesis 使用说明](genesis/README.md)** · [下载单文件（点击 Download raw file）](genesis/index.html) · [程序传递实验](genesis/README.md#程序传递) · [断电再接通实验](genesis/examples/pulse.json) · [模型生成记录](genesis/experiments/REPORT.md)
+**[下载工作台（点击 Download raw file）](genesis/index.html)** · [操作指南](genesis/README.md) · [新旧版本与验收记录](genesis/console/README.md) · [程序传递实验](genesis/README.md#程序传递) · [断电再接通实验](genesis/examples/pulse.json) · [模型生成记录](genesis/experiments/REPORT.md)
 
 ![种子 42，T4 的真实世界渲染](genesis/preview.png)
 
-从 T4 单步观察信标灯，到 T100 电池耗尽。拖到 T40 后分叉，再试着修改灯的程序。需要本机服务时，在仓库根目录执行 `node genesis/server.cjs`，浏览器打开 [本机工作台](http://127.0.0.1:4380/)。
+选中信标灯，按 **L** 看电池连接。用底部的**条件暂停**运行到 `cell.energy === 0`，默认世界会停在 T100。按 **T** 跳回 T40，按 **P** 固定状态。分叉后改用“双拍闪烁”，查看源码变化和运行差异。需要本机服务时，在仓库根目录执行 `node genesis/server.cjs`，浏览器打开 [本机工作台](http://127.0.0.1:4380/)。
 
 点左上角 **+ → 实验 · 程序传递**。两台漫游体通过一张程序卡传递源码。T1 写卡，T2 安装，T3 接收者开始移动。可在 T1 分叉，分别移除写入者或程序卡，观察接收者还能不能走。
 
-新引擎使用独立存档格式。原有 Valley、实验数据及主线代码未改动。
+这个分支只更新 Genesis 观察与操作界面。沿用 `genesis.logos.1` 存档，原有 Valley、实验数据和模拟规则保持不变。
 
 ---
 
