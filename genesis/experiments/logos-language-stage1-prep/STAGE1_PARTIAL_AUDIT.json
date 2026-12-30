@@ -1,0 +1,1539 @@
+{
+  "audit_note": "Stage1 interrupted; do not resume or retry reserved slot. Export is verbatim redacted runner state, not modified. Runner status pending_reserved_CNY=0 is not evidence of zero exposure: final journal entry reserves slot 11 and the execution tool reported network access blocked by policy before durable receipt; manually account for one max-slot conservative exposure separately. Slots 12–24 have no reservation or receipt.",
+  "confirmed_spend_CNY": "0.0046360",
+  "known_cumulative_CNY": "0.28792780",
+  "conservative_slot11_exposure_CNY": "0.0080384",
+  "prior_historical_unresolved_exposure_CNY": "3.6582912",
+  "prior_flight_reserve_CNY": "1.8291456",
+  "status": "interrupted_unresolved",
+  "source_commit": "fd37d843012ef3208d700b4f3adca09c44e51f5b",
+  "export": {
+    "plan": {
+      "study": "LOGOS-STAGE1",
+      "profile": "s1_2x2",
+      "arms": [
+        "py_fence",
+        "js_fence",
+        "py_json",
+        "js_json"
+      ],
+      "wake_config": {
+        "model": "qwen3.7-flash",
+        "endpoint": "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions",
+        "temperature": 0,
+        "seed": 42,
+        "stream": false,
+        "max_completion_tokens": 2048,
+        "enable_thinking": true,
+        "preserve_thinking": false,
+        "thinking_budget": 256,
+        "max_request_bytes": 24000,
+        "fuel": 512
+      },
+      "budget": {
+        "slots": 24,
+        "per_call_cap_CNY": "0.0080384",
+        "cap_CNY": "0.1929216",
+        "prior_CNY": "0.28329180",
+        "historical_reserve_CNY": "3.6582912",
+        "flight_reserve_CNY": "1.8291456",
+        "risk_covered_CNY": "5.96365020"
+      },
+      "frozen_files": {
+        "genesis/experiments/creature-bootstrap-repair/sim.cjs": "5b8f5c8f349b8209bc87f3947f5614166754b53a26999fc4fabd931a6914adff",
+        "genesis/experiments/creature-logos-integration-audit/adapter.cjs": "afcf6ae631f2517c6b8fa65ed42f339c1534b256b4845d52b115d39e9ac1226c",
+        "genesis/experiments/logos-creature-boundary/vm.cjs": "4f4d9a523cf97af0643c6e0bc0ddd191fceeae496c2e278794785da7d6b5e434",
+        "genesis/experiments/logos-creature-boundary/parse_py.cjs": "3ba3f281d8a3633439c98fdbcded538c28897a95dc673d2d8316c95fa7ab8032",
+        "genesis/experiments/logos-creature-boundary/parse_js.cjs": "aa2b5cc03471ff849ef56277e70f81f4046b5aa5e400a15f9630eb7b3c481b61",
+        "genesis/experiments/flash.py": "3bc0c6396b89bc89bba318bf5bf7ce10cefe1cfe1e0d207e4cd3c56c1ed06995",
+        "genesis/experiments/g6/diagnostics.py": "391dc9daa0ef5fe0f309228ce1b59e3ee7fe5764145ffc27ad5d0a69468b3b02",
+        "genesis/experiments/logos-language-stage1-prep/eval_world.cjs": "1d4d0814197b080288a35000f35b07896e087a69154f757183c208b12c6d4ee7",
+        "genesis/experiments/logos-language-stage1-prep/stage1.py": "83b4bc49666976355a85b0e85d018cd0da37257c757866ef668f6e5b744715fc"
+      },
+      "tasks": [
+        {
+          "id": "T1",
+          "name": "blind_step_wait",
+          "horizon": 3,
+          "initialRepairFingerprint": "0f1448be",
+          "initialFullStateDigest": "7b9d2623e0282c8b0aad34d03ce8ecee009192108d0ae8e1cdd576bf147ad68c",
+          "witnessChecks": {
+            "pyPass": true,
+            "pyReplayMatch": true,
+            "pyFullStateDigest": "364a780629ee16890aa001a320e85a0581dcb0e54dc8363bf3b44131dad0f8d6",
+            "jsPass": true,
+            "jsReplayMatch": true,
+            "jsFullStateDigest": "364a780629ee16890aa001a320e85a0581dcb0e54dc8363bf3b44131dad0f8d6"
+          },
+          "witnessDigests": {
+            "pySha256": "66121374bf61fcd1767b14be052e26e156b533adb5c115325bc7842c1a6bac79",
+            "jsSha256": "f3218e93d6ce9f89bf28cc8cfb7298bc250a313f122ff0c7189e5deb7a08ba6f"
+          }
+        },
+        {
+          "id": "T2",
+          "name": "select_material",
+          "horizon": 3,
+          "initialRepairFingerprint": "375d93c8",
+          "initialFullStateDigest": "1a6dd09ee93038f3eebc0c2f6da3b73cfd8103cac5e09cf25afeb4d3dbe65994",
+          "witnessChecks": {
+            "pyPass": true,
+            "pyReplayMatch": true,
+            "pyFullStateDigest": "9ef5660699eb42c4fa5f21a25630cd312f938092e5218ce9ffb08a1e4ab75950",
+            "jsPass": true,
+            "jsReplayMatch": true,
+            "jsFullStateDigest": "9ef5660699eb42c4fa5f21a25630cd312f938092e5218ce9ffb08a1e4ab75950"
+          },
+          "witnessDigests": {
+            "pySha256": "b218ffeba4a9da66548b963e4ceb898d73ac602a7426f42c9443353f7e85e0ca",
+            "jsSha256": "4d898011ab8e39756d9219a647bfef4ce24a99cd93cfd1bf7a3c89e413df5f82"
+          }
+        },
+        {
+          "id": "T3",
+          "name": "harvest_and_eat",
+          "horizon": 4,
+          "initialRepairFingerprint": "0d5de887",
+          "initialFullStateDigest": "a9975b229ecd1b25f77b9acbfd4b10e514a74273d42d649c2e4353aaf1bc920e",
+          "witnessChecks": {
+            "pyPass": true,
+            "pyReplayMatch": true,
+            "pyFullStateDigest": "d0f38f90021866f3e2f73c94a24e035908bd673bb0efc84c1a577a404037d27c",
+            "jsPass": true,
+            "jsReplayMatch": true,
+            "jsFullStateDigest": "d0f38f90021866f3e2f73c94a24e035908bd673bb0efc84c1a577a404037d27c"
+          },
+          "witnessDigests": {
+            "pySha256": "19645a6a1940f826c2610f1e6f010b5d7a6ca00272b159e708990aff8a8ea128",
+            "jsSha256": "66f4b095ba7b88f6a31d80fed7b689f9e07ce505591d98b0d490bd35e6b7b465"
+          }
+        },
+        {
+          "id": "T4",
+          "name": "walk_harvest_loop",
+          "horizon": 8,
+          "initialRepairFingerprint": "c270cd86",
+          "initialFullStateDigest": "9852378d5c24148e35aa4f6558dcd7316b9c5fe8279008f2bb023716bae30c62",
+          "witnessChecks": {
+            "pyPass": true,
+            "pyReplayMatch": true,
+            "pyFullStateDigest": "a5b3c5a30c3472c819cd16415441b0b30fada7460db5d3c7f71c40e02bd1ed62",
+            "jsPass": true,
+            "jsReplayMatch": true,
+            "jsFullStateDigest": "a5b3c5a30c3472c819cd16415441b0b30fada7460db5d3c7f71c40e02bd1ed62"
+          },
+          "witnessDigests": {
+            "pySha256": "38db068ea5e5b1057f248f1384d6753fbe0a18d30ff3114a889eb735a989f0a5",
+            "jsSha256": "b4fd57df7c5a72b29ed274dd57aded42e873363f8965d548d1474cfdf6ce8ecc"
+          }
+        },
+        {
+          "id": "T5",
+          "name": "depleted_fallback",
+          "horizon": 4,
+          "initialRepairFingerprint": "fb4ba26a",
+          "initialFullStateDigest": "22cbe5366e92aa31db3189796225d077f2cb613fd05c29626446327a4d50f4f2",
+          "witnessChecks": {
+            "pyPass": true,
+            "pyReplayMatch": true,
+            "pyFullStateDigest": "963f4082f49571c28ec8cf7c5d1cbf2f2e421e9f3bb7e5c2941cb6a50b467031",
+            "jsPass": true,
+            "jsReplayMatch": true,
+            "jsFullStateDigest": "963f4082f49571c28ec8cf7c5d1cbf2f2e421e9f3bb7e5c2941cb6a50b467031"
+          },
+          "witnessDigests": {
+            "pySha256": "147179c76707e820fee8d8a086e863d92f5d06de8fbc4ab8e6f753513c3cebd1",
+            "jsSha256": "22435d7fcd208b0244ab27944c22c18f93a2e6f8de053f8904178a40385b5bcc"
+          }
+        },
+        {
+          "id": "T6",
+          "name": "conditional_peer_contention",
+          "horizon": 4,
+          "initialRepairFingerprint": "23077cec",
+          "initialFullStateDigest": "8a5bb195a45742eee3d78c2a072f83133838b5de1201a84760b511fa98ef9e6a",
+          "witnessChecks": {
+            "pyPass": true,
+            "pyReplayMatch": true,
+            "pyFullStateDigest": "e91ef3196ba35f78ddf17c6bc1521145805d51263c9234e541d524fe75330269",
+            "jsPass": true,
+            "jsReplayMatch": true,
+            "jsFullStateDigest": "e91ef3196ba35f78ddf17c6bc1521145805d51263c9234e541d524fe75330269"
+          },
+          "witnessDigests": {
+            "pySha256": "82070d33d68aa89d2e338a1856c2b5f977f06797903e8df4b45494c62702b800",
+            "jsSha256": "9ab829fc3ebad520a2fc9b50366cb476f9150484d0bc5a27feeb2cd8dd6ee221"
+          }
+        }
+      ],
+      "schedule": [
+        {
+          "slot": 1,
+          "task_id": "T1",
+          "task_name": "blind_step_wait",
+          "arm": "py_fence",
+          "lang": "py",
+          "transport": "fence",
+          "bytes": 2793,
+          "sha256": "80065afba5b4fae36ca2c7b90b778c3f7c4df7c932e05e1698e4676016a6541a"
+        },
+        {
+          "slot": 2,
+          "task_id": "T1",
+          "task_name": "blind_step_wait",
+          "arm": "js_fence",
+          "lang": "js",
+          "transport": "fence",
+          "bytes": 2868,
+          "sha256": "3de9dec63949992231e66a3c43f82f30f4988118a4224d2dcc3b55d65c1e25e5"
+        },
+        {
+          "slot": 3,
+          "task_id": "T1",
+          "task_name": "blind_step_wait",
+          "arm": "py_json",
+          "lang": "py",
+          "transport": "json_tool",
+          "bytes": 3116,
+          "sha256": "1a72887a78a326d854befc9cb2e854e5b21d26fccd0620f209dde14b7fb0d38f"
+        },
+        {
+          "slot": 4,
+          "task_id": "T1",
+          "task_name": "blind_step_wait",
+          "arm": "js_json",
+          "lang": "js",
+          "transport": "json_tool",
+          "bytes": 3187,
+          "sha256": "683b9ecbaba409205b3faa75b83b61f81eedef8484ca3563f090ddd2a6cca8d3"
+        },
+        {
+          "slot": 5,
+          "task_id": "T2",
+          "task_name": "select_material",
+          "arm": "js_fence",
+          "lang": "js",
+          "transport": "fence",
+          "bytes": 3836,
+          "sha256": "012890e23cdfbba43ecb8df5ccb43625fd3f6f1d4315b47e9d47aa382b0dddb0"
+        },
+        {
+          "slot": 6,
+          "task_id": "T2",
+          "task_name": "select_material",
+          "arm": "py_json",
+          "lang": "py",
+          "transport": "json_tool",
+          "bytes": 4084,
+          "sha256": "7344d2232a7f5f20a26886650245b00bbd57f351294926ae101514c96f96ed71"
+        },
+        {
+          "slot": 7,
+          "task_id": "T2",
+          "task_name": "select_material",
+          "arm": "js_json",
+          "lang": "js",
+          "transport": "json_tool",
+          "bytes": 4155,
+          "sha256": "37653bf5e225697babf39d78d21c5816d42a1c84f5154b6c730be33f259b426b"
+        },
+        {
+          "slot": 8,
+          "task_id": "T2",
+          "task_name": "select_material",
+          "arm": "py_fence",
+          "lang": "py",
+          "transport": "fence",
+          "bytes": 3761,
+          "sha256": "ff44590bdecb10e95a08a35a56cd634384d1bbeb477e61afd6a2cb1938cf0874"
+        },
+        {
+          "slot": 9,
+          "task_id": "T3",
+          "task_name": "harvest_and_eat",
+          "arm": "py_json",
+          "lang": "py",
+          "transport": "json_tool",
+          "bytes": 3729,
+          "sha256": "2356ca3b9b5f5827c372b565177a4c1a65ef2e3b1737ba2c3faca9804602a9c1"
+        },
+        {
+          "slot": 10,
+          "task_id": "T3",
+          "task_name": "harvest_and_eat",
+          "arm": "js_json",
+          "lang": "js",
+          "transport": "json_tool",
+          "bytes": 3800,
+          "sha256": "3105b573b08aa5441dfd4f23774fb434baba68e27b01e286fa3a121ace80724e"
+        },
+        {
+          "slot": 11,
+          "task_id": "T3",
+          "task_name": "harvest_and_eat",
+          "arm": "py_fence",
+          "lang": "py",
+          "transport": "fence",
+          "bytes": 3406,
+          "sha256": "3adb84ad28ff9ae8fd79b15ae69c19be0b51161dca417a5ac87631b9987226f0"
+        },
+        {
+          "slot": 12,
+          "task_id": "T3",
+          "task_name": "harvest_and_eat",
+          "arm": "js_fence",
+          "lang": "js",
+          "transport": "fence",
+          "bytes": 3481,
+          "sha256": "ef4a8e7ac7444631c593384c9c839e36eeff670918ca35308fff523b58d8c2d7"
+        },
+        {
+          "slot": 13,
+          "task_id": "T4",
+          "task_name": "walk_harvest_loop",
+          "arm": "js_json",
+          "lang": "js",
+          "transport": "json_tool",
+          "bytes": 4246,
+          "sha256": "e0b826de20640b263c19ab7354f31852e96d87b61a36c62359f781b40e04efa7"
+        },
+        {
+          "slot": 14,
+          "task_id": "T4",
+          "task_name": "walk_harvest_loop",
+          "arm": "py_fence",
+          "lang": "py",
+          "transport": "fence",
+          "bytes": 3852,
+          "sha256": "84f3ad555ba8dc787178b99c4b107fc68acd26e7e5ef7a1940c87f4e4a5216ae"
+        },
+        {
+          "slot": 15,
+          "task_id": "T4",
+          "task_name": "walk_harvest_loop",
+          "arm": "js_fence",
+          "lang": "js",
+          "transport": "fence",
+          "bytes": 3927,
+          "sha256": "92d5358b98fe5389f535f515c656e05ea330e3a4dab6998bfcd52fa657387a2b"
+        },
+        {
+          "slot": 16,
+          "task_id": "T4",
+          "task_name": "walk_harvest_loop",
+          "arm": "py_json",
+          "lang": "py",
+          "transport": "json_tool",
+          "bytes": 4175,
+          "sha256": "b3e1f7f0f8aac0a8db40ec16fc61c366bc880cd2411c6180752202fa35be8142"
+        },
+        {
+          "slot": 17,
+          "task_id": "T5",
+          "task_name": "depleted_fallback",
+          "arm": "py_fence",
+          "lang": "py",
+          "transport": "fence",
+          "bytes": 3631,
+          "sha256": "4986b008aadffb29d0ff181a7cffdb4e40cfeb82b47196193283837f44b2d387"
+        },
+        {
+          "slot": 18,
+          "task_id": "T5",
+          "task_name": "depleted_fallback",
+          "arm": "js_fence",
+          "lang": "js",
+          "transport": "fence",
+          "bytes": 3706,
+          "sha256": "dfb3e29ffdb2657dbfe371fe8b194cb77198643098c5c4804e818a62e42af9da"
+        },
+        {
+          "slot": 19,
+          "task_id": "T5",
+          "task_name": "depleted_fallback",
+          "arm": "py_json",
+          "lang": "py",
+          "transport": "json_tool",
+          "bytes": 3954,
+          "sha256": "b703012cce1a9d41805489fddcdcc4b4f5529e80ecc093540b0de28fd228580c"
+        },
+        {
+          "slot": 20,
+          "task_id": "T5",
+          "task_name": "depleted_fallback",
+          "arm": "js_json",
+          "lang": "js",
+          "transport": "json_tool",
+          "bytes": 4025,
+          "sha256": "8e5d5aae9645b7ffcf828bc067938f61861647470fccf82d255d4e0779008401"
+        },
+        {
+          "slot": 21,
+          "task_id": "T6",
+          "task_name": "conditional_peer_contention",
+          "arm": "js_fence",
+          "lang": "js",
+          "transport": "fence",
+          "bytes": 4137,
+          "sha256": "ad11246b4629690119b6f91ee71721f3de27638f983e65ebc4af74b48fba814e"
+        },
+        {
+          "slot": 22,
+          "task_id": "T6",
+          "task_name": "conditional_peer_contention",
+          "arm": "py_json",
+          "lang": "py",
+          "transport": "json_tool",
+          "bytes": 4385,
+          "sha256": "7d8a01eabcd41bb5737366335e26cda014ac51767f107356ce8fbc95aa6d14dc"
+        },
+        {
+          "slot": 23,
+          "task_id": "T6",
+          "task_name": "conditional_peer_contention",
+          "arm": "js_json",
+          "lang": "js",
+          "transport": "json_tool",
+          "bytes": 4456,
+          "sha256": "8f6ee8fc2f56db394af9c90a4457ab372af5dac98e7263eb911134c8dfe2e9c7"
+        },
+        {
+          "slot": 24,
+          "task_id": "T6",
+          "task_name": "conditional_peer_contention",
+          "arm": "py_fence",
+          "lang": "py",
+          "transport": "fence",
+          "bytes": 4062,
+          "sha256": "1d4fe172dd1005b9c80fffab2bb14e981c55f246fdd82cc2b7c5942d9a373b19"
+        }
+      ]
+    },
+    "plan_sha256": "135ac67339e788c7aa5f1e1e917901e1c098e92fa9d14162af156c0757f9d5a4",
+    "status": {
+      "study": "LOGOS-STAGE1",
+      "profile": "s1_2x2",
+      "phase": "flash_reserved",
+      "completed_slots": 10,
+      "total_slots": 24,
+      "spent_CNY": "0.0046360",
+      "pending_reserved_CNY": "0",
+      "effective_reserved_CNY": "0.0046360",
+      "cumulative_CNY": "0.28792780",
+      "cap_CNY": "0.1929216",
+      "pending_slot": null,
+      "manifest_sha256": "65c8ad7be4c8ff6ed856c834577eb50be4aad656a22ff6b2a97b4e6b58da72e5",
+      "model": "qwen3.7-flash"
+    },
+    "summary": {
+      "per_arm": {
+        "py_fence": {
+          "n": 2,
+          "pass": 0,
+          "outcomes": {
+            "logic_fail": 2
+          },
+          "literal_backslash_n": 0
+        },
+        "js_fence": {
+          "n": 2,
+          "pass": 1,
+          "outcomes": {
+            "logic_fail": 1,
+            "pass": 1
+          },
+          "literal_backslash_n": 0
+        },
+        "py_json": {
+          "n": 3,
+          "pass": 2,
+          "outcomes": {
+            "pass": 2,
+            "logic_fail": 1
+          },
+          "literal_backslash_n": 0
+        },
+        "js_json": {
+          "n": 3,
+          "pass": 2,
+          "outcomes": {
+            "logic_fail": 1,
+            "pass": 2
+          },
+          "literal_backslash_n": 0
+        }
+      },
+      "contrasts": [
+        {
+          "arm_a": "py_fence",
+          "arm_b": "js_fence",
+          "n_pairs": 2,
+          "both_pass": 0,
+          "a_only": 0,
+          "b_only": 1,
+          "neither": 1,
+          "exact_mcnemar_p": 1
+        },
+        {
+          "arm_a": "py_json",
+          "arm_b": "js_json",
+          "n_pairs": 3,
+          "both_pass": 1,
+          "a_only": 1,
+          "b_only": 1,
+          "neither": 0,
+          "exact_mcnemar_p": 1
+        },
+        {
+          "arm_a": "py_fence",
+          "arm_b": "py_json",
+          "n_pairs": 2,
+          "both_pass": 0,
+          "a_only": 0,
+          "b_only": 2,
+          "neither": 0,
+          "exact_mcnemar_p": 0.5
+        },
+        {
+          "arm_a": "js_fence",
+          "arm_b": "js_json",
+          "n_pairs": 2,
+          "both_pass": 1,
+          "a_only": 0,
+          "b_only": 0,
+          "neither": 1,
+          "exact_mcnemar_p": 1
+        }
+      ]
+    },
+    "results": [
+      {
+        "slot": 1,
+        "task_id": "T1",
+        "arm": "py_fence",
+        "lang": "py",
+        "transport": "fence",
+        "sha256": "80065afba5b4fae36ca2c7b90b778c3f7c4df7c932e05e1698e4676016a6541a",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 752,
+        "H": 0,
+        "O": 295,
+        "R": 256,
+        "T": 1047,
+        "CNY": "0.0003864",
+        "outcome": "logic_fail",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      {
+        "slot": 2,
+        "task_id": "T1",
+        "arm": "js_fence",
+        "lang": "js",
+        "transport": "fence",
+        "sha256": "3de9dec63949992231e66a3c43f82f30f4988118a4224d2dcc3b55d65c1e25e5",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 774,
+        "H": 0,
+        "O": 351,
+        "R": 256,
+        "T": 1125,
+        "CNY": "0.0004356",
+        "outcome": "logic_fail",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      {
+        "slot": 3,
+        "task_id": "T1",
+        "arm": "py_json",
+        "lang": "py",
+        "transport": "json_tool",
+        "sha256": "1a72887a78a326d854befc9cb2e854e5b21d26fccd0620f209dde14b7fb0d38f",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 1027,
+        "H": 0,
+        "O": 337,
+        "R": 256,
+        "T": 1364,
+        "CNY": "0.000475",
+        "outcome": "pass",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            2,
+            1
+          ],
+          "moves": 1,
+          "bad": 0,
+          "E": 48
+        },
+        "repair_fingerprint": "7a4d7679",
+        "full_state_digest": "364a780629ee16890aa001a320e85a0581dcb0e54dc8363bf3b44131dad0f8d6",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "moved",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      {
+        "slot": 4,
+        "task_id": "T1",
+        "arm": "js_json",
+        "lang": "js",
+        "transport": "json_tool",
+        "sha256": "683b9ecbaba409205b3faa75b83b61f81eedef8484ca3563f090ddd2a6cca8d3",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 1049,
+        "H": 0,
+        "O": 306,
+        "R": 256,
+        "T": 1355,
+        "CNY": "0.0004546",
+        "outcome": "logic_fail",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "pos": [
+            1,
+            1
+          ],
+          "moves": 0,
+          "bad": 0,
+          "E": 50
+        },
+        "repair_fingerprint": "b8cb27d9",
+        "full_state_digest": "fba0eba9780a5b95fee12052d2a69a453a862b935bedd2df9559a0ee70d196b5",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      {
+        "slot": 5,
+        "task_id": "T2",
+        "arm": "js_fence",
+        "lang": "js",
+        "transport": "fence",
+        "sha256": "012890e23cdfbba43ecb8df5ccb43625fd3f6f1d4315b47e9d47aa382b0dddb0",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 1063,
+        "H": 0,
+        "O": 271,
+        "R": 256,
+        "T": 1334,
+        "CNY": "0.0004294",
+        "outcome": "pass",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "bag": [
+            "stick"
+          ],
+          "bushBerries": 1,
+          "fiberLoc": "ground"
+        },
+        "repair_fingerprint": "b529fca4",
+        "full_state_digest": "9ef5660699eb42c4fa5f21a25630cd312f938092e5218ce9ffb08a1e4ab75950",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "picked_up",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      {
+        "slot": 6,
+        "task_id": "T2",
+        "arm": "py_json",
+        "lang": "py",
+        "transport": "json_tool",
+        "sha256": "7344d2232a7f5f20a26886650245b00bbd57f351294926ae101514c96f96ed71",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 1316,
+        "H": 0,
+        "O": 290,
+        "R": 256,
+        "T": 1606,
+        "CNY": "0.0004952",
+        "outcome": "pass",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "bag": [
+            "stick"
+          ],
+          "bushBerries": 1,
+          "fiberLoc": "ground"
+        },
+        "repair_fingerprint": "b529fca4",
+        "full_state_digest": "9ef5660699eb42c4fa5f21a25630cd312f938092e5218ce9ffb08a1e4ab75950",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "picked_up",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      {
+        "slot": 7,
+        "task_id": "T2",
+        "arm": "js_json",
+        "lang": "js",
+        "transport": "json_tool",
+        "sha256": "37653bf5e225697babf39d78d21c5816d42a1c84f5154b6c730be33f259b426b",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 1338,
+        "H": 0,
+        "O": 290,
+        "R": 256,
+        "T": 1628,
+        "CNY": "0.0004996",
+        "outcome": "pass",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "bag": [
+            "stick"
+          ],
+          "bushBerries": 1,
+          "fiberLoc": "ground"
+        },
+        "repair_fingerprint": "b529fca4",
+        "full_state_digest": "9ef5660699eb42c4fa5f21a25630cd312f938092e5218ce9ffb08a1e4ab75950",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "picked_up",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      {
+        "slot": 8,
+        "task_id": "T2",
+        "arm": "py_fence",
+        "lang": "py",
+        "transport": "fence",
+        "sha256": "ff44590bdecb10e95a08a35a56cd634384d1bbeb477e61afd6a2cb1938cf0874",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 1041,
+        "H": 0,
+        "O": 342,
+        "R": 256,
+        "T": 1383,
+        "CNY": "0.0004818",
+        "outcome": "logic_fail",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "bag": [],
+          "bushBerries": 1,
+          "fiberLoc": "ground"
+        },
+        "repair_fingerprint": "c19cd7dd",
+        "full_state_digest": "4ddc23a9c58772f0d0760aea8dc53787691bf50f46235199541de6ec24bb7f20",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      {
+        "slot": 9,
+        "task_id": "T3",
+        "arm": "py_json",
+        "lang": "py",
+        "transport": "json_tool",
+        "sha256": "2356ca3b9b5f5827c372b565177a4c1a65ef2e3b1737ba2c3faca9804602a9c1",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 1219,
+        "H": 0,
+        "O": 305,
+        "R": 256,
+        "T": 1524,
+        "CNY": "0.0004878",
+        "outcome": "logic_fail",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": false,
+        "oracle_pass": false,
+        "oracle_detail": {
+          "alive": true,
+          "harvested": 0,
+          "consumed": 0,
+          "bag": [],
+          "S": 26.525
+        },
+        "repair_fingerprint": "2a1e8b53",
+        "full_state_digest": "5713558e903313ca96c08b437403e757301312a737d0868fc1e5154d511650b1",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      },
+      {
+        "slot": 10,
+        "task_id": "T3",
+        "arm": "js_json",
+        "lang": "js",
+        "transport": "json_tool",
+        "sha256": "3105b573b08aa5441dfd4f23774fb434baba68e27b01e286fa3a121ace80724e",
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "billing_status": "billed",
+        "P": 1241,
+        "H": 0,
+        "O": 303,
+        "R": 256,
+        "T": 1544,
+        "CNY": "0.0004906",
+        "outcome": "pass",
+        "reason": null,
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "std_syntax_ok": true,
+        "std_syntax_error": null,
+        "logos_parse_ok": true,
+        "exec_clean": true,
+        "preempted_count": 0,
+        "stdlib_gap": false,
+        "oracle_ok": true,
+        "oracle_pass": true,
+        "oracle_detail": {
+          "alive": true,
+          "harvested": 1,
+          "consumed": 1,
+          "bag": [],
+          "S": 70.053
+        },
+        "repair_fingerprint": "1c18cbf8",
+        "full_state_digest": "d0f38f90021866f3e2f73c94a24e035908bd673bb0efc84c1a577a404037d27c",
+        "replay_match": true,
+        "events_summary": [
+          {
+            "tick": 0,
+            "kind": "harvested",
+            "reason": null
+          },
+          {
+            "tick": 1,
+            "kind": "ate",
+            "reason": null
+          },
+          {
+            "tick": 2,
+            "kind": "wait",
+            "reason": null
+          },
+          {
+            "tick": 3,
+            "kind": "wait",
+            "reason": null
+          }
+        ]
+      }
+    ],
+    "journal": [
+      {
+        "utc": "2026-12-30T14:14:35.575325+00:00",
+        "kind": "flash_reserved",
+        "slot": 1,
+        "task_id": "T1",
+        "arm": "py_fence",
+        "lang": "py",
+        "transport_mode": "fence",
+        "bytes": 2793,
+        "sha256": "80065afba5b4fae36ca2c7b90b778c3f7c4df7c932e05e1698e4676016a6541a",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:14:42.375092+00:00",
+        "kind": "flash_response",
+        "slot": 1,
+        "task_id": "T1",
+        "arm": "py_fence",
+        "lang": "py",
+        "transport_mode": "fence",
+        "bytes": 2793,
+        "sha256": "80065afba5b4fae36ca2c7b90b778c3f7c4df7c932e05e1698e4676016a6541a",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 752,
+        "H": 0,
+        "O": 295,
+        "R": 256,
+        "T": 1047,
+        "CNY": "0.0003864",
+        "finish": "stop",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "logic_fail"
+      },
+      {
+        "utc": "2026-12-30T14:15:05.972617+00:00",
+        "kind": "flash_reserved",
+        "slot": 2,
+        "task_id": "T1",
+        "arm": "js_fence",
+        "lang": "js",
+        "transport_mode": "fence",
+        "bytes": 2868,
+        "sha256": "3de9dec63949992231e66a3c43f82f30f4988118a4224d2dcc3b55d65c1e25e5",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:15:11.763102+00:00",
+        "kind": "flash_response",
+        "slot": 2,
+        "task_id": "T1",
+        "arm": "js_fence",
+        "lang": "js",
+        "transport_mode": "fence",
+        "bytes": 2868,
+        "sha256": "3de9dec63949992231e66a3c43f82f30f4988118a4224d2dcc3b55d65c1e25e5",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 774,
+        "H": 0,
+        "O": 351,
+        "R": 256,
+        "T": 1125,
+        "CNY": "0.0004356",
+        "finish": "stop",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "logic_fail"
+      },
+      {
+        "utc": "2026-12-30T14:15:11.766851+00:00",
+        "kind": "flash_reserved",
+        "slot": 3,
+        "task_id": "T1",
+        "arm": "py_json",
+        "lang": "py",
+        "transport_mode": "json_tool",
+        "bytes": 3116,
+        "sha256": "1a72887a78a326d854befc9cb2e854e5b21d26fccd0620f209dde14b7fb0d38f",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:15:18.914314+00:00",
+        "kind": "flash_response",
+        "slot": 3,
+        "task_id": "T1",
+        "arm": "py_json",
+        "lang": "py",
+        "transport_mode": "json_tool",
+        "bytes": 3116,
+        "sha256": "1a72887a78a326d854befc9cb2e854e5b21d26fccd0620f209dde14b7fb0d38f",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 1027,
+        "H": 0,
+        "O": 337,
+        "R": 256,
+        "T": 1364,
+        "CNY": "0.000475",
+        "finish": "tool_calls",
+        "decision": "run",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "pass"
+      },
+      {
+        "utc": "2026-12-30T14:15:18.921090+00:00",
+        "kind": "flash_reserved",
+        "slot": 4,
+        "task_id": "T1",
+        "arm": "js_json",
+        "lang": "js",
+        "transport_mode": "json_tool",
+        "bytes": 3187,
+        "sha256": "683b9ecbaba409205b3faa75b83b61f81eedef8484ca3563f090ddd2a6cca8d3",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:15:24.093576+00:00",
+        "kind": "flash_response",
+        "slot": 4,
+        "task_id": "T1",
+        "arm": "js_json",
+        "lang": "js",
+        "transport_mode": "json_tool",
+        "bytes": 3187,
+        "sha256": "683b9ecbaba409205b3faa75b83b61f81eedef8484ca3563f090ddd2a6cca8d3",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 1049,
+        "H": 0,
+        "O": 306,
+        "R": 256,
+        "T": 1355,
+        "CNY": "0.0004546",
+        "finish": "tool_calls",
+        "decision": "run",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "logic_fail"
+      },
+      {
+        "utc": "2026-12-30T14:15:24.099935+00:00",
+        "kind": "flash_reserved",
+        "slot": 5,
+        "task_id": "T2",
+        "arm": "js_fence",
+        "lang": "js",
+        "transport_mode": "fence",
+        "bytes": 3836,
+        "sha256": "012890e23cdfbba43ecb8df5ccb43625fd3f6f1d4315b47e9d47aa382b0dddb0",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:15:30.866062+00:00",
+        "kind": "flash_response",
+        "slot": 5,
+        "task_id": "T2",
+        "arm": "js_fence",
+        "lang": "js",
+        "transport_mode": "fence",
+        "bytes": 3836,
+        "sha256": "012890e23cdfbba43ecb8df5ccb43625fd3f6f1d4315b47e9d47aa382b0dddb0",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 1063,
+        "H": 0,
+        "O": 271,
+        "R": 256,
+        "T": 1334,
+        "CNY": "0.0004294",
+        "finish": "stop",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "pass"
+      },
+      {
+        "utc": "2026-12-30T14:15:30.869847+00:00",
+        "kind": "flash_reserved",
+        "slot": 6,
+        "task_id": "T2",
+        "arm": "py_json",
+        "lang": "py",
+        "transport_mode": "json_tool",
+        "bytes": 4084,
+        "sha256": "7344d2232a7f5f20a26886650245b00bbd57f351294926ae101514c96f96ed71",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:15:36.661078+00:00",
+        "kind": "flash_response",
+        "slot": 6,
+        "task_id": "T2",
+        "arm": "py_json",
+        "lang": "py",
+        "transport_mode": "json_tool",
+        "bytes": 4084,
+        "sha256": "7344d2232a7f5f20a26886650245b00bbd57f351294926ae101514c96f96ed71",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 1316,
+        "H": 0,
+        "O": 290,
+        "R": 256,
+        "T": 1606,
+        "CNY": "0.0004952",
+        "finish": "tool_calls",
+        "decision": "run",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "pass"
+      },
+      {
+        "utc": "2026-12-30T14:15:36.665097+00:00",
+        "kind": "flash_reserved",
+        "slot": 7,
+        "task_id": "T2",
+        "arm": "js_json",
+        "lang": "js",
+        "transport_mode": "json_tool",
+        "bytes": 4155,
+        "sha256": "37653bf5e225697babf39d78d21c5816d42a1c84f5154b6c730be33f259b426b",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:15:42.083541+00:00",
+        "kind": "flash_response",
+        "slot": 7,
+        "task_id": "T2",
+        "arm": "js_json",
+        "lang": "js",
+        "transport_mode": "json_tool",
+        "bytes": 4155,
+        "sha256": "37653bf5e225697babf39d78d21c5816d42a1c84f5154b6c730be33f259b426b",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 1338,
+        "H": 0,
+        "O": 290,
+        "R": 256,
+        "T": 1628,
+        "CNY": "0.0004996",
+        "finish": "tool_calls",
+        "decision": "run",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "pass"
+      },
+      {
+        "utc": "2026-12-30T14:15:42.087524+00:00",
+        "kind": "flash_reserved",
+        "slot": 8,
+        "task_id": "T2",
+        "arm": "py_fence",
+        "lang": "py",
+        "transport_mode": "fence",
+        "bytes": 3761,
+        "sha256": "ff44590bdecb10e95a08a35a56cd634384d1bbeb477e61afd6a2cb1938cf0874",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:15:47.128355+00:00",
+        "kind": "flash_response",
+        "slot": 8,
+        "task_id": "T2",
+        "arm": "py_fence",
+        "lang": "py",
+        "transport_mode": "fence",
+        "bytes": 3761,
+        "sha256": "ff44590bdecb10e95a08a35a56cd634384d1bbeb477e61afd6a2cb1938cf0874",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 1041,
+        "H": 0,
+        "O": 342,
+        "R": 256,
+        "T": 1383,
+        "CNY": "0.0004818",
+        "finish": "stop",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "logic_fail"
+      },
+      {
+        "utc": "2026-12-30T14:15:47.132352+00:00",
+        "kind": "flash_reserved",
+        "slot": 9,
+        "task_id": "T3",
+        "arm": "py_json",
+        "lang": "py",
+        "transport_mode": "json_tool",
+        "bytes": 3729,
+        "sha256": "2356ca3b9b5f5827c372b565177a4c1a65ef2e3b1737ba2c3faca9804602a9c1",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:15:52.611974+00:00",
+        "kind": "flash_response",
+        "slot": 9,
+        "task_id": "T3",
+        "arm": "py_json",
+        "lang": "py",
+        "transport_mode": "json_tool",
+        "bytes": 3729,
+        "sha256": "2356ca3b9b5f5827c372b565177a4c1a65ef2e3b1737ba2c3faca9804602a9c1",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 1219,
+        "H": 0,
+        "O": 305,
+        "R": 256,
+        "T": 1524,
+        "CNY": "0.0004878",
+        "finish": "tool_calls",
+        "decision": "run",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "logic_fail"
+      },
+      {
+        "utc": "2026-12-30T14:15:52.616249+00:00",
+        "kind": "flash_reserved",
+        "slot": 10,
+        "task_id": "T3",
+        "arm": "js_json",
+        "lang": "js",
+        "transport_mode": "json_tool",
+        "bytes": 3800,
+        "sha256": "3105b573b08aa5441dfd4f23774fb434baba68e27b01e286fa3a121ace80724e",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      },
+      {
+        "utc": "2026-12-30T14:15:58.181666+00:00",
+        "kind": "flash_response",
+        "slot": 10,
+        "task_id": "T3",
+        "arm": "js_json",
+        "lang": "js",
+        "transport_mode": "json_tool",
+        "bytes": 3800,
+        "sha256": "3105b573b08aa5441dfd4f23774fb434baba68e27b01e286fa3a121ace80724e",
+        "transport": "response",
+        "billing_status": "billed",
+        "protocol": true,
+        "thinking_budget": 256,
+        "http": 200,
+        "model": "qwen3.7-flash",
+        "P": 1241,
+        "H": 0,
+        "O": 303,
+        "R": 256,
+        "T": 1544,
+        "CNY": "0.0004906",
+        "finish": "tool_calls",
+        "decision": "run",
+        "has_literal_backslash_n": false,
+        "has_markdown_fence": false,
+        "outcome": "pass"
+      },
+      {
+        "utc": "2026-12-30T14:15:58.185834+00:00",
+        "kind": "flash_reserved",
+        "slot": 11,
+        "task_id": "T3",
+        "arm": "py_fence",
+        "lang": "py",
+        "transport_mode": "fence",
+        "bytes": 3406,
+        "sha256": "3adb84ad28ff9ae8fd79b15ae69c19be0b51161dca417a5ac87631b9987226f0",
+        "transport": "reserved",
+        "billing_status": "reserved",
+        "protocol": null,
+        "thinking_budget": 256
+      }
+    ]
+  }
+}
