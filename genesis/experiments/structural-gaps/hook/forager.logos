@@ -1,0 +1,25 @@
+def find(objects, kind):
+    for obj in objects:
+        if obj.kind == kind:
+            return obj
+    return None
+
+self.take(find(self.sense().nearby, "stick"))
+self.take(find(self.sense().nearby, "fiber"))
+bag = self.sense().self.items
+stick = find(bag, "stick")
+cord = find(bag, "fiber")
+made = stick.bind(cord)
+if not made.ok:
+    return made
+hook = find(self.sense().self.items, "stick")
+bush = find(self.sense().nearby, "bush")
+first = hook.reap(bush)
+if first.ok:
+    self.eat(find(self.sense().self.items, "berry"))
+else:
+    self.wait()
+second = hook.reap(bush)
+if second.ok:
+    self.eat(find(self.sense().self.items, "berry"))
+return second

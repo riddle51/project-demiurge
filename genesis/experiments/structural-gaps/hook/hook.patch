@@ -1,0 +1,82 @@
+--- sim.cjs
++++ sim.cjs
+@@ -345,0 +346 @@
++    ...(it.hook ? { uses: it.hook.uses } : {}),
+@@ -434,0 +436,7 @@
++  // Optional test intervention after collection, replayed from the fixture.
++  const cut = state.config.revoke;
++  if (cut && cut.tick === state.tick) {
++    state.bodies.get(cut.actor).grants[cut.grant] = false;
++    recordEvent(state, "revoked", cut.actor, { grant: cut.grant });
++  }
++
+@@ -453 +461,4 @@
+-    if (!["move", "harvest", "pickup", "eat"].includes(intent.op)) {
++    const call = intent.op === "invoke" && Array.isArray(intent.args) && intent.args.length === 1;
++    const bind = call && intent.method === "bind";
++    const reach = call && intent.method === "reap";
++    if (!bind && !reach && !["move", "harvest", "pickup", "eat"].includes(intent.op)) {
+@@ -466 +477,3 @@
+-    if (!body.grants[intent.op]) {
++    const allowed = bind ? body.grants.make === true :
++      reach ? body.grants.use === true && body.grants.harvest : body.grants[intent.op];
++    if (!allowed) {
+@@ -479,0 +493,22 @@
++    const local = ref => state.items.get(resolveLocalRef(refTable, "item", ref));
++    const held = (it, type) => it?.type === type && it.loc.kind === "body" && it.loc.id === id;
++    const rod = (bind || reach) && local(intent.carrier);
++    if (bind) {
++      const cord = local(intent.args[0]);
++      if (!held(rod, "stick") || rod.hook || !held(cord, "fiber")) {
++        body.lastResult = { ok:false, op:"invoke", reason:"unavailable" };
++        recordEvent(state, "refused", id, body.lastResult);
++        continue;
++      }
++      // Exclusive possession + one action per body. No free-standing part remains.
++      cord.loc = { kind:"bound", id:rod.id };
++      rod.hook = { fiber:cord.id, uses:0 };
++      body.lastResult = { ok:true, op:"invoke", itemRef:intent.carrier };
++      recordEvent(state, "bound", id, { item:rod.id, fiber:cord.id });
++      continue;
++    }
++    if (reach && (!held(rod, "stick") || !rod.hook)) {
++      body.lastResult = { ok:false, op:"invoke", reason:"unavailable" };
++      recordEvent(state, "refused", id, body.lastResult);
++      continue;
++    }
+@@ -503 +538 @@
+-    } else if (intent.op === "harvest") {
++    } else if (intent.op === "harvest" || reach) {
+@@ -506 +541,3 @@
+-      if (typeof intent.dir === "string") {
++      if (reach) {
++        bush = state.bushes.get(resolveLocalRef(refTable, "bush", intent.args[0]));
++      } else if (typeof intent.dir === "string") {
+@@ -518 +555,5 @@
+-      if (manhattan([startX, startZ], [bush.x, bush.z]) > state.contact) {
++      const distance = manhattan([startX, startZ], [bush.x, bush.z]);
++      const mx = (startX + bush.x)/2, mz = (startZ + bush.z)/2;
++      const extended = reach && distance === 2 && (startX === bush.x || startZ === bush.z)
++        && passable(state, mx, mz) && !startOccupied.has(posKey(mx, mz));
++      if (distance > state.contact && !extended) {
+@@ -524 +565 @@
+-      harvestGroups.get(bush.id).push({ body, intent, bush, startX, startZ });
++      harvestGroups.get(bush.id).push({ body, intent, bush, startX, startZ, rod });
+@@ -604,0 +646,4 @@
++      if (entry.rod) {
++        entry.rod.hook.uses++;
++        recordEvent(state, "reaped", body.id, { item:entry.rod.id, bush:bush.id });
++      }
+@@ -764 +809,11 @@
+-    if (it.loc.kind === "body") {
++    if (it.hook) {
++      const cord = state.items.get(it.hook.fiber);
++      if (it.type !== "stick" || cord?.type !== "fiber" ||
++          cord.loc.kind !== "bound" || cord.loc.id !== it.id ||
++          !Number.isSafeInteger(it.hook.uses) || it.hook.uses < 0)
++        throw new Error("Invalid hook");
++    }
++    if (it.loc.kind === "bound") {
++      if (it.type !== "fiber" || state.items.get(it.loc.id)?.hook?.fiber !== it.id)
++        throw new Error("Invalid binding");
++    } else if (it.loc.kind === "body") {
