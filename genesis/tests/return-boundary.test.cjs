@@ -31,18 +31,19 @@ function store(t, options) {
     fs.rmSync(dir, { recursive:true, force:true });
   });
   return {
+    file,
     get db() { return db; },
     reopen() { db.close(); db = d.openStore(file); d.recover(db); },
     read() { return d.inspectStore(db); },
   };
 }
 
-function send(db, id, code, actor = "A") {
+function send(db, id, code, actor = "A", options = {}) {
   return d.dispatchNativeWake(db, actor, () => ({
     finish_reason: "tool_calls", message: { role: "assistant", tool_calls: [
       { id, type: "function", function: { name: "run", arguments: JSON.stringify({ code }) } },
     ] },
-  }));
+  }), options);
 }
 
 const helpers = `def find_kind(objs, kind):
@@ -197,4 +198,424 @@ test("receipt tail respects exhausted fuel and horizon", t => {
       assert.equal(results(s.read().head)[0].value.tick, 1);
     } else assert.equal(results(s.read().head)[0].status, "horizon");
   }
+});
+
+// General pure computation, compared against the unmodified default schedule.
+function admit(s, code, actor = "A", id = actor) {
+  const rec = send(s.db, id, code, actor);
+  assert.equal(d.deliverNativeWakeReply(s.db, rec).accepted, true);
+  return rec;
+}
+
+const nested = `def report(r):
+    values = []
+    for n in range(3):
+        values.append(n + r.get("tick"))
+    if r.ok and values[2] == 3:
+        return r
+    return None
+def act():
+    return report(self.wait())
+return act()`;
+
+test("equivalent receipt expressions and nested returns have one physical cost", t => {
+  for (const mode of [{}, fast]) {
+    for (const code of ["return self.wait()", "r = self.wait()\nif r.tick + 1 == 2:\n    return r", nested]) {
+      const s = store(t);
+      admit(s, code);
+      d.tick(s.db, mode);
+      if (mode !== fast) d.tick(s.db);
+      const { head, runtime } = s.read();
+      assert.equal(runtime.actions.get("A"), 1);
+      assert.equal(head.settledLog.length, 1);
+      assert.equal(results(head)[0].completedTick, mode === fast ? 1 : 2);
+      assert.deepEqual(results(head)[0].value, { ok:true, op:"wait", tick:1 });
+    }
+  }
+});
+
+test("exact fuel fits, one less defers the full continuation without an implicit wait", t => {
+  const code = "r = self.wait()\nreturn r.tick + 1";
+  const probe = store(t);
+  admit(probe, code);
+  d.tick(probe.db, fast);
+  const steps = probe.read().runtime.procs.get("A").steps;
+  for (const fuel of [steps, steps - 1]) {
+    const s = store(t, { fuel });
+    admit(s, code);
+    d.tick(s.db, fast);
+    if (fuel < steps) {
+      const p = s.read().runtime.procs.get("A");
+      assert.equal(p.status, "ready");
+      assert.equal(p.steps, 2);
+      s.reopen();
+      d.tick(s.db, fast);
+    }
+    const { head, runtime } = s.read();
+    assert.equal(runtime.actions.get("A"), 1);
+    assert.equal(runtime.procs.get("A").steps, steps);
+    assert.equal(results(head)[0].value, 2);
+    assert.equal(results(head)[0].completedTick, fuel === steps ? 1 : 2);
+  }
+});
+
+test("no speculative append, snapshot, target or second intent survives the boundary", t => {
+  const s = store(t);
+  admit(s, helpers + `xs = []
+old = self.wait()
+xs.append(old.tick)
+v = self.sense()
+r = self.take(find_kind(v.nearby, "stick"))
+return [xs, old.tick, v.tick, r.tick, r.ok]`);
+  d.tick(s.db, fast);
+  const first = s.read().runtime.procs.get("A");
+  assert.deepEqual(first.frames[0].locals.xs, []);
+  assert.equal(first.pendingIntent, null);
+  assert.equal(first.yields, 1);
+  s.reopen();
+  d.tick(s.db, fast);
+  assert.deepEqual(results(s.read().head)[0].value, [[1],1,1,2,true]);
+  assert.deepEqual(s.read().head.settledLog.map(row => row.tick), [1,2]);
+
+  const direct = store(t);
+  admit(direct, "self.wait()\nreturn self.move('east')");
+  d.tick(direct.db, fast);
+  assert.equal(direct.read().runtime.state.bodies.get("A").x, 4);
+  assert.equal(direct.read().runtime.procs.get("A").pendingIntent, null);
+  d.tick(direct.db, fast);
+  assert.equal(direct.read().runtime.state.bodies.get("A").x, 5);
+  assert.equal(results(direct.read().head)[0].value.tick, 2);
+});
+
+test("faults before or after tail projection preserve prior return and peer settlement", t => {
+  const big = `x = "x"
+for i in range(22):
+    x = x + x
+`;
+  for (const code of ["self.wait()\nreturn 1 / 0", "self.wait()\nreturn [self]",
+    "self.wait()\nx = [1]\nfor i in range(26):\n    x = [x,x]\nreturn x",
+    big + "self.wait()\nreturn 1", "self.wait()\n" + big + "return x"]) {
+    const s = store(t);
+    admit(s, "return 42", "A", "prior");
+    d.tick(s.db, fast);
+    admit(s, code);
+    admit(s, nested.replace("== 3", "== 4"), "B");
+    d.tick(s.db, fast);
+    s.reopen();
+    const { head, runtime } = s.read();
+    assert.equal(runtime.returns.get("A"), 42);
+    assert.deepEqual(results(head).map(r => r.status), ["return","fault","return"]);
+    assert.equal(results(head)[2].value.tick, 2);
+    assert.equal(head.settledLog.length, 2);
+    assert.deepEqual(world.replay(cross, runtime.state.journal), runtime.state);
+  }
+});
+
+test("newly sent Wake is interruptible, with a single replacement and no stale delivery", t => {
+  const s = store(t);
+  const first = admit(s, nested);
+  admit(s, helpers + 'self.move("east")\nreturn self.take(find_bush(self.sense(), 1, 0))', "B");
+  d.tick(s.db, fast);
+  const pending = send(s.db, "pending", "return 99");
+  assert.throws(() => send(s.db, "duplicate", "return 0"), /occupied/);
+  const out = d.tick(s.db, { ...fast, stimulus:{ strength:3, senseThreshold:1, interruptThreshold:3 } });
+  assert.ok(out.sensedNow.some(e => e.actor === "A" && e.count === 0));
+  s.reopen();
+  assert.equal(s.read().head.wakes.A.superseded, true);
+  const replacement = send(s.db, "replacement", "return self.sense().tick", "A", { replace:true });
+  for (const stale of [first,pending]) assert.throws(() => d.deliverNativeWakeReply(s.db, stale), /inactive/);
+  assert.throws(() => send(s.db, "again", "return 1", "A", { replace:true }), /interruption/);
+  assert.ok(d.deliverNativeWakeReply(s.db, replacement).accepted);
+  d.tick(s.db, fast);
+  const { head, runtime } = s.read();
+  assert.equal(runtime.wakes.get("A"), 2);
+  assert.equal(runtime.actions.get("A"), 1);
+  assert.equal(results(head).at(-1).value, 2);
+  assert.deepEqual(head.nativeHistory.map(h => h.messages[2].tool_call_id), ["A","B","replacement"]);
+});
+
+// Same Windows cut technique as persistent-runtime.test.cjs, applied to the
+// actual native tick transaction on both sides of the SQLite commit.
+async function killAt(file, side) {
+  const { spawn } = require("node:child_process");
+  const { once } = require("node:events");
+  const child = spawn(process.execPath, ["-e", `
+    const d = require("./creature-dispatcher.cjs");
+    const db = d.openStore(process.argv[1]);
+    d.recover(db);
+    function arm() {
+      require("node:fs").writeSync(1, "ARMED");
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+    }
+    const before = process.argv[2] === "before";
+    d.tick(db, { finishReceiptTail:true, onBeforeCommit: before ? arm : null });
+    if (!before) arm();
+  `, file, side], { cwd:path.join(__dirname,".."), env:{ SystemRoot:process.env.SystemRoot },
+    stdio:["ignore","pipe","inherit"] });
+  const timer = setTimeout(() => child.kill("SIGKILL"), 15000);
+  let output = "";
+  let killed = false;
+  child.stdout.on("data", chunk => {
+    output += chunk;
+    if (!killed && output.includes("ARMED")) killed = child.kill("SIGKILL");
+  });
+  try {
+    const [,signal] = await once(child, "close");
+    assert.equal(killed, true);
+    assert.equal(signal, "SIGKILL");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+test("native nested receipt survives real SIGKILL before and after commit once", async t => {
+  const s = store(t);
+  const rec = admit(s, nested);
+  const before = s.read().head;
+  await killAt(s.file, "before");
+  s.reopen();
+  assert.deepEqual(s.read().head, before);
+  await killAt(s.file, "after");
+  s.reopen();
+  d.recover(s.db);
+  assert.throws(() => d.deliverNativeWakeReply(s.db, rec), /inactive/);
+  const { head, runtime } = s.read();
+  assert.equal(runtime.state.tick, 1);
+  assert.equal(runtime.wakes.get("A"), 1);
+  assert.equal(runtime.actions.get("A"), 1);
+  assert.equal(head.settledLog.length, 1);
+  assert.equal(d.listMockAcceptances(s.db).length, 1);
+  assert.deepEqual(results(head).map(r => [r.status,r.value.tick,r.completedTick]), [["return",1,1]]);
+  assert.deepEqual(world.replay(cross, runtime.state.journal), runtime.state);
+  admit(s, "return 0", "A", "next");
+  const next = d.listMockAcceptances(s.db).find(row => row.receipt.key.epoch === 2);
+  assert.deepEqual(structuredClone(next.request.messages.slice(0,-1)), head.nativeHistory[0].messages);
+});
+
+test("JS arithmetic, implicit HALT, alias preservation and frozen observations", t => {
+  for (const [lang, code, status, value] of [
+    ["js", "let r = self.wait(); return r.tick * 3;", "return", 3],
+    ["py", "self.wait()\nx = 2 + 3", "done", undefined],
+    ["py", "a = []\nb = a\nself.wait()\nb.append(1)\nreturn len(a)", "return", 1],
+    ["py", "v = self.sense()\nself.wait()\nv.nearby.append(1)\nreturn 0", "fault", undefined],
+  ]) {
+    const s = store(t);
+    const rec = send(s.db, "shape", code, "A", { lang });
+    assert.ok(d.deliverNativeWakeReply(s.db, rec).accepted);
+    d.tick(s.db, fast);
+    const [result] = results(s.read().head);
+    assert.deepEqual([result.status, result.value, result.completedTick], [status, value, 1]);
+  }
+});
+
+const logos = require("../creature-logos.cjs");
+const identityCases = [
+  ["a = []\nb = a\nself.wait()\nb.append(1)\nreturn len(a)", 15, "return", 1],
+  ["v = self.sense()\nself.wait()\nv.nearby.append(1)\nreturn 0", 10, "fault", undefined],
+];
+
+test("v2 matches live guest semantics across normal saves, fuel cuts and committed SIGKILL", async t => {
+  for (const [code, steps, status, value] of identityCases) {
+    for (const [mode, fuel, kill] of [[fast,steps,false], [{},steps,false], [fast,steps-1,true]]) {
+      const s = store(t, { preserveIdentity:true, fuel });
+      const old = admit(s, code);
+      admit(s, 'return self.move("east")', "B");
+      if (kill) await killAt(s.file, "after");
+      else d.tick(s.db, mode);
+      s.reopen();
+      const first = s.read();
+      assert.equal(JSON.parse(first.head.runtimeCheckpoint).payload.format, logos.IDENTITY_FORMAT);
+      assert.equal(first.runtime.state.bodies.get("B").x, 3);
+      const deferred = mode !== fast || fuel < steps;
+      if (deferred) {
+        const p = first.runtime.procs.get("A");
+        assert.equal(p.status, "ready");
+        assert.ok(Object.isFrozen(p.stack.at(-1)));
+        const locals = p.frames[0].locals;
+        if (status === "fault") assert.ok(Object.isFrozen(locals.v.nearby));
+        else assert.equal(locals.a, locals.b);
+        d.tick(s.db, mode);
+        s.reopen();
+      }
+      assert.throws(() => d.deliverNativeWakeReply(s.db, old), /inactive/);
+      const { runtime, head } = s.read();
+      const byActor = new Map(head.nativeHistory.map((turn,i) => [turn.key.actorId, results(head)[i]]));
+      const a = byActor.get("A");
+      assert.deepEqual([a.status, a.value, a.completedTick], [status,value,deferred ? 2 : 1]);
+      assert.equal(byActor.get("B").value.ok, true);
+      assert.equal(head.nativeHistory.length, 2);
+      assert.equal(head.settledLog.length, 2);
+      assert.equal(runtime.procs.get("A").steps, steps);
+      assert.equal(runtime.actions.get("A"), 1);
+      assert.equal(runtime.actions.get("B"), 1);
+      assert.deepEqual(world.replay(cross, runtime.state.journal), runtime.state);
+    }
+  }
+});
+
+test("v1 remains readable and does not infer missing identity or frozen flags", t => {
+  // Historical observations from a861876, confined to legacy stores.
+  for (const [code] of identityCases) {
+    const s = store(t);
+    admit(s, code);
+    d.tick(s.db);
+    s.reopen();
+    const { runtime, head } = s.read();
+    assert.equal(JSON.parse(head.runtimeCheckpoint).payload.format, logos.RUNTIME_CHECKPOINT_FORMAT);
+    assert.equal(logos.saveRuntimeCheckpoint(runtime), head.runtimeCheckpoint);
+    d.tick(s.db);
+    assert.equal(results(s.read().head)[0].value, 0);
+  }
+});
+
+test("v2 keeps aliases across call frames, iterator items, stack and result without interning", t => {
+  const s = store(t, { preserveIdentity:true });
+  admit(s, [
+    "def helper(arg):",
+    "    for x in [arg, arg]:",
+    "        self.wait()",
+    "        x.append(7)",
+    "    return arg",
+    "a = []",
+    "b = []",
+    "return [a, helper(a), b]",
+  ].join("\n"));
+  d.tick(s.db);
+  const checkpoint = s.read().head.runtimeCheckpoint;
+  const restored = logos.loadRuntimeCheckpoint(checkpoint);
+  assert.equal(logos.saveRuntimeCheckpoint(restored), checkpoint);
+  const p = restored.procs.get("A");
+  const [outer,inner] = p.frames;
+  const a = outer.locals.a;
+  assert.notEqual(a, outer.locals.b);
+  for (const ref of [p.stack[0], inner.locals.arg, inner.locals.x, ...inner.iters[0].items]) {
+    assert.equal(a, ref);
+  }
+  d.tick(s.db, fast);
+  s.reopen();
+  const { runtime, head } = s.read();
+  const value = runtime.returns.get("A");
+  assert.equal(value, runtime.procs.get("A").returnValue);
+  assert.equal(value[0], value[1]);
+  assert.notEqual(value[0], value[2]);
+  assert.deepEqual(results(head)[0].value, [[7,7],[7,7],[]]);
+});
+
+test("v2 rejects invalid references, inconsistent freezing, forbidden values and surplus data", t => {
+  const s = store(t, { preserveIdentity:true });
+  admit(s, "a = [[]]\nb = [1]\nself.wait()\nreturn a");
+  d.tick(s.db);
+  const checkpoint = s.read().head.runtimeCheckpoint;
+  const invalid = change => {
+    const raw = JSON.parse(checkpoint);
+    change(raw.payload.identities[0][1], raw.payload);
+    raw.digest = world.sha256Hex(world.canonicalJson(raw.payload));
+    assert.throws(() => logos.loadRuntimeCheckpoint(JSON.stringify(raw)), /identity|Sentinel|format/);
+  };
+  invalid(tokens => { tokens[1] = 1; }); // cycle
+  invalid(tokens => { tokens[0] = 2; }); // forward
+  invalid(tokens => { tokens[2] = 1; }); // unequal trees
+  invalid(tokens => { tokens[0] = -1; }); // mutable child
+  invalid(tokens => tokens.pop());
+  invalid(tokens => tokens.push(0));
+  invalid((_, payload) => { payload.identities[0][0] = "B"; });
+  invalid((_, payload) => { payload.procs[0].frames[0].locals.a = { __logos_self__:true }; });
+  invalid((_, payload) => { payload.format = logos.RUNTIME_CHECKPOINT_FORMAT; });
+});
+
+test("v2 expanded aliases still pay the runtime checkpoint limit with peer progress", t => {
+  const s = store(t, { preserveIdentity:true });
+  admit(s, 'x = "x"\nfor i in range(19):\n    x = x + x\na = [x]\nreturn [a,a,a,a]');
+  admit(s, 'return self.move("east")', "B");
+  d.tick(s.db, fast);
+  s.reopen();
+  const { head, runtime } = s.read();
+  assert.equal(head.wakes.A.vmError, "runtime_checkpoint_capacity");
+  assert.equal(runtime.state.bodies.get("B").x, 3);
+  assert.deepEqual(results(head).map(r => r.status), ["fault","return"]);
+});
+
+test("v2 retains values through real VM fuel preemption before the wait", t => {
+  for (const [code,, status, value] of identityCases) {
+    const s = store(t, { preserveIdentity:true, fuel:status === "fault" ? 3 : 4 });
+    admit(s, code);
+    d.tick(s.db, fast);
+    const p = s.read().runtime.procs.get("A");
+    assert.equal(p.ticksRun, 1);
+    assert.equal(p.status, "ready");
+    assert.equal(p.stack.length, 0);
+    assert.equal(s.read().head.nativeHistory.length, 0);
+    s.reopen();
+    for (let i = 0; i < 8 && d.isVmActive(s.read().runtime, "A"); i++) d.tick(s.db, fast);
+    const { head, runtime } = s.read();
+    const [out] = results(head);
+    assert.deepEqual([out.status, out.value], [status,value]);
+    assert.deepEqual(world.replay(cross, runtime.state.journal), runtime.state);
+  }
+});
+
+test("v2.1 str retains live receipt, view, literal dict and list semantics after reopening", async t => {
+  for (const [code, steps, expected, proto] of [
+    ["r = self.wait()\nreturn str(r)", 7, "[object Object]", Object.prototype],
+    ["v = self.sense()\nself.wait()\nreturn str(v)", 10, "[object Object]", Object.prototype],
+    ['v = {"ref":"self"}\nself.wait()\nreturn str(v)', 10, undefined, null],
+    ["v = [1,2]\nself.wait()\nreturn str(v)", 11, "1,2", Array.prototype],
+  ]) {
+    for (const [mode, fuel] of [[fast,steps], [{},steps], [fast,steps-1]]) {
+      const s = store(t, { preserveIdentity:true, fuel });
+      admit(s, code);
+      admit(s, 'return self.move("east")', "B");
+      if (fuel < steps) await killAt(s.file, "after");
+      else d.tick(s.db, mode);
+      s.reopen();
+      const deferred = mode !== fast || fuel < steps;
+      if (deferred) {
+        const { head, runtime } = s.read();
+        assert.equal(logos.saveRuntimeCheckpoint(runtime), head.runtimeCheckpoint);
+        const p = runtime.procs.get("A");
+        const item = p.frames[0].locals.v ?? p.stack.at(-1);
+        assert.equal(Object.getPrototypeOf(item), proto);
+        assert.equal(Object.isFrozen(item), proto === Object.prototype);
+        d.tick(s.db, mode);
+        s.reopen();
+      }
+      const { head, runtime } = s.read();
+      const pairs = results(head);
+      const a = pairs[head.nativeHistory.findIndex(turn => turn.key.actorId === "A")];
+      assert.equal(a.completedTick, deferred ? 2 : 1);
+      assert.equal(a.status, expected === undefined ? "fault" : "return");
+      assert.equal(a.value, expected);
+      if (!expected) assert.equal(a.error.line, 3);
+      assert.equal(runtime.procs.get("A").steps, steps);
+      assert.equal(runtime.state.bodies.get("B").x, 3);
+      assert.equal(head.settledLog.length, 2);
+      assert.deepEqual(world.replay(cross, runtime.state.journal), runtime.state);
+    }
+  }
+});
+
+test("v2.1 rejects unknown kinds, mismatched shapes, forbidden keys and pre-kind v2", t => {
+  const s = store(t, { preserveIdentity:true });
+  admit(s, 'a = []\nb = {"ref":"self"}\nself.wait()\nreturn 1');
+  d.tick(s.db);
+  const { head, runtime } = s.read();
+  const invalid = change => {
+    const raw = JSON.parse(head.runtimeCheckpoint);
+    change(raw.payload.identities[0][1], raw.payload);
+    raw.digest = world.sha256Hex(world.canonicalJson(raw.payload));
+    assert.throws(() => logos.loadRuntimeCheckpoint(raw), /identity|format|Forbidden/);
+  };
+  for (const token of [-6, -2, -4, "Object", { prototype:"Array" }]) {
+    invalid(tokens => { tokens[0] = token; });
+  }
+  invalid(tokens => { tokens[1] = 0; });
+  invalid((_, payload) => { payload.format = "genesis.creature.runtime_checkpoint.v2"; });
+  for (const key of ["__proto__", "constructor", "prototype"]) {
+    invalid((tokens, payload) => {
+      tokens[1] = -4;
+      payload.procs[0].frames[0].locals.b = { [key]:1 };
+    });
+  }
+  runtime.procs.get("A").frames[0].locals.b = new Date(0);
+  assert.throws(() => logos.saveRuntimeCheckpoint(runtime), /Unsupported VM object kind/);
 });

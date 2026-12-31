@@ -418,7 +418,7 @@ function archiveQuarantine(head, slot, { superseded = false, reason = "unknown" 
   }
 }
 
-function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAKE, fuel = DEFAULT_FUEL } = {}) {
+function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAKE, fuel = DEFAULT_FUEL, preserveIdentity = false } = {}) {
   const db = openStore(dbPath);
   try {
     db.exec(`
@@ -435,7 +435,7 @@ function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAK
         receipt TEXT NOT NULL
       );
     `);
-    const runtime = logos.createCreatureRuntime(config, { maxTicksPerWake, fuel });
+    const runtime = logos.createCreatureRuntime(config, { maxTicksPerWake, fuel, preserveIdentity });
     const actorIds = [...runtime.state.bodies.keys()].sort();
     const incarnationId = crypto.randomUUID();
     const runGeneration = 1;
@@ -792,9 +792,10 @@ function finishTick(head, runtime, changed, priorReturns) {
 }
 
 function vmSizes(checkpoint) {
-  const { procs, returns } = JSON.parse(checkpoint).payload;
+  const { procs, returns, identities = [] } = JSON.parse(checkpoint).payload;
   const sizes = new Map(procs.map(row => [row.id, Buffer.byteLength(JSON.stringify(row))]));
   for (const [id, value] of returns) sizes.set(id, (sizes.get(id) ?? 0) + Buffer.byteLength(JSON.stringify(value)));
+  for (const [id, tokens] of identities) sizes.set(id, (sizes.get(id) ?? 0) + Buffer.byteLength(JSON.stringify(tokens)));
   return sizes;
 }
 
@@ -930,12 +931,13 @@ function tick(db, { finishReceiptTail = false, interventions = null, stimulus = 
 
       const changed = new Set([...runtime.procs.keys()].filter(id => isVmActive(runtime, id)));
       const priorReturns = new Map(runtime.returns);
+      const receiptBudgets = finishReceiptTail === true ? new Map() : null;
       logos.stepRuntime(runtime, actorPrograms, {
         interventions,
         submitCompiler,
         compilerReplies,
         preserveIdle: true,
-        finishReceiptTail,
+        receiptBudgets,
       });
       if (stagingError) throw stagingError;
 
@@ -1031,6 +1033,12 @@ function tick(db, { finishReceiptTail = false, interventions = null, stimulus = 
         }
       }
 
+      if (receiptBudgets?.size) {
+        // Enforce the original checkpoint limit even if a return would drop
+        // large locals. This projection is private. Only the final one commits.
+        finishTick({ ...head }, runtime, changed, priorReturns);
+        logos.finishTails(runtime, receiptBudgets);
+      }
       finishTick(head, runtime, changed, priorReturns);
       return {
         tick: runtime.state.tick,

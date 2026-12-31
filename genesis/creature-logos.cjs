@@ -19,6 +19,7 @@ const { parsePy } = require("./experiments/logos-creature-boundary/parse_py.cjs"
 const { parseJs } = require("./experiments/logos-creature-boundary/parse_js.cjs");
 
 const RUNTIME_CHECKPOINT_FORMAT = "genesis.creature.runtime_checkpoint.v1";
+const IDENTITY_FORMAT = "genesis.creature.runtime_checkpoint.v2.1";
 const MAX_RUNTIME_BYTES = 4 * 1024 * 1024;
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype", "__logos_self__"]);
 
@@ -294,7 +295,7 @@ function compileSource(spec) {
   return { lang, source: spec.source, compiled: logosVm.compileProgram(ast) };
 }
 
-function createCreatureRuntime(config, { maxTicksPerWake = 20, fuel = 512 } = {}) {
+function createCreatureRuntime(config, { maxTicksPerWake = 20, fuel = 512, preserveIdentity = false } = {}) {
   const state = world.createWorld(config);
   const spawns = new Map(config.bodies.map((b) => [b.id, { x: b.x, z: b.z }]));
   const wakes = new Map(config.bodies.map((b) => [b.id, 0]));
@@ -302,6 +303,7 @@ function createCreatureRuntime(config, { maxTicksPerWake = 20, fuel = 512 } = {}
   return {
     state,
     spawns,
+    ...(preserveIdentity === true ? { preserveIdentity: true } : {}),
     procs: new Map(),
     programSpecs: new Map(),
     wakes,
@@ -312,29 +314,88 @@ function createCreatureRuntime(config, { maxTicksPerWake = 20, fuel = 512 } = {}
   };
 }
 
-// Opt-in experiment, see reports/genesis-return-boundary.md. Prove the entire
-// top-level suffix can terminate within this tick before touching the live VM.
-// No branches, calls (including sense), nested returns or fuel preemption.
-function canFinishReceiptTail(proc, remaining) {
-  if (proc.status !== "ready" || proc.frames.length !== 1) return false;
-  const [frame] = proc.frames;
-  if (frame.fnIdx !== -1) return false;
-  for (let i = 0; i < remaining; i++) {
-    const op = proc.compiled.main[frame.pc + i]?.op;
-    if (op === "RETURN" || op === "HALT") return true;
-    if (!["POP", "STORE", "LOAD", "PUSH"].includes(op)) return false;
+// Opt-in research, see reports/genesis-pure-tail.md. VM values are data only.
+// Preserve aliases and immutable observations. A discarded append must never
+// leak back to the continuation or mutate its actual receipt.
+function copyGuest(value, copies = new Map()) {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return value;
+  if (copies.has(value)) return copies.get(value);
+  const out = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));
+  copies.set(value, out);
+  for (const key of Object.keys(value)) out[key] = copyGuest(value[key], copies);
+  return out;
+}
+
+// The frozen VM stops on a missing instruction without advancing the PC.
+// Mask capability sites in the private code image only. The only guest-local
+// methods in this VM are list.append and dict.get. No host view is supplied.
+function localCode(code) {
+  return code.map(ins => ins.op === "CALL_METHOD" && !["append", "get"].includes(ins.name)
+    ? undefined : ins);
+}
+
+// A tail can build a small shared graph whose serialized tree exceeds the
+// checkpoint limit. Reject a proven overflow before sanitizeVmValue expands it.
+// Count only brackets, commas and a lower bound on scalar bytes. finishTick
+// still checks the exact aggregate. Stop at the serializer's depth boundary.
+function exceedsTailCapacity(proc) {
+  const sizes = new Map();
+  function measure(v, depth) {
+    if (depth > 32) throw new Error("VM value nesting too deep");
+    if (typeof v === "string") return v.length + 2;
+    if (!v || typeof v !== "object") return 1;
+    if (sizes.has(v)) return sizes.get(v);
+    let size = 2;
+    for (const child of Object.values(v)) {
+      size += measure(child, depth + 1) + (size === 2 ? 0 : 1);
+      if (size > MAX_RUNTIME_BYTES) break;
+    }
+    sizes.set(v, size);
+    return size;
   }
-  return false;
+  const roots = [proc.stack, proc.returnValue, ...proc.frames.flatMap(f => [f.locals, f.iters])];
+  return roots.some(v => measure(v, 0) > MAX_RUNTIME_BYTES);
+}
+
+function finishTails(runtime, budgets) {
+  for (const [id, fuel] of budgets) {
+    const proc = runtime.procs.get(id);
+    if (proc.status !== "ready" || fuel <= 0) continue;
+    const original = proc.compiled;
+    const compiled = {
+      ...original, main: localCode(original.main),
+      functions: original.functions.map(fn => ({ ...fn, code: localCode(fn.code) })),
+    };
+    const trial = { ...proc, ...copyGuest({ frames: proc.frames, stack: proc.stack }), compiled, fuel };
+    const step = logosVm.resume(trial, { allowInvent: false });
+    if (step.intent || !["done", "return", "fault"].includes(trial.status)) continue;
+    if (trial.status === "done") {
+      const frame = trial.frames.at(-1);
+      const code = frame.fnIdx === -1 ? compiled.main : compiled.functions[frame.fnIdx].code;
+      if (code[frame.pc]?.op !== "HALT") continue;
+    }
+    trial.compiled = original;
+    trial.fuel = proc.fuel;
+    try {
+      if (exceedsTailCapacity(trial)) confineProcFault(trial, "runtime_checkpoint_capacity");
+      else validateProcSerializable(trial);
+    } catch (err) {
+      confineProcFault(trial, `unsupported_vm_value: ${err.message}`);
+    }
+    runtime.procs.set(id, trial);
+    if (trial.status === "return") runtime.returns.set(id, trial.returnValue);
+  }
 }
 
 function stepRuntime(runtime, actorPrograms, {
-  compile = null, interventions = null, submitCompiler, compilerReplies, preserveIdle = false, finishReceiptTail = false,
+  compile = null, interventions = null, submitCompiler, compilerReplies, preserveIdle = false,
+  finishReceiptTail = false, receiptBudgets = null,
 } = {}) {
   const { state, spawns, procs, programSpecs, wakes, actions, returns, maxTicksPerWake, fuel } = runtime;
   const mfg = Boolean(state.manufacturing?.enabled);
   const idleIntent = mfg && preserveIdle ? { op: "__idle__" } : { op: "wait" };
   const policies = {};
-  const remaining = finishReceiptTail === true ? new Map() : null;
+  const remaining = receiptBudgets ?? (finishReceiptTail === true ? new Map() : null);
 
   for (const body of state.bodies.values()) {
     if (!body.alive) continue;
@@ -388,22 +449,20 @@ function stepRuntime(runtime, actorPrograms, {
   for (const body of state.bodies.values()) {
     const proc = procs.get(body.id);
     if (!proc || !["awaiting_settlement", "preempted"].includes(proc.status)) continue;
-    if (!body.alive) continue;
-    if (mfg && !world.isReady(state, body.id)) continue;
+    if (!body.alive || (mfg && !world.isReady(state, body.id))) {
+      remaining?.delete(body.id);
+      continue;
+    }
     const receiptDue = proc.status === "awaiting_settlement";
     logosVm.deliver(proc, normalizeReceipt(body.lastResult, state.tick));
     // A job settling after a busy tick has used no VM fuel this tick.
-    if (remaining && receiptDue && canFinishReceiptTail(proc, remaining.get(body.id) ?? proc.fuel)) {
-      logosVm.resume(proc, { allowInvent: false });
-      try {
-        validateProcSerializable(proc);
-        if (proc.status === "return") returns.set(body.id, proc.returnValue);
-      } catch (err) {
-        confineProcFault(proc, `unsupported_vm_value: ${err.message}`);
-      }
+    if (remaining) {
+      if (receiptDue && proc.status === "ready") {
+        if (!remaining.has(body.id)) remaining.set(body.id, proc.fuel);
+      } else remaining.delete(body.id);
     }
   }
-
+  if (finishReceiptTail === true && !receiptBudgets) finishTails(runtime, remaining);
   return runtime;
 }
 
@@ -515,6 +574,111 @@ function restoreNullProtoDict(obj) {
   return dict;
 }
 
+// Optional v2, see reports/genesis-vm-identity.md. Retain the expanded v1
+// trees so the same value checks and byte limits apply. Walk only guest
+// values, never frame, stack, iterator or world containers. Metadata is
+// actor-local and cannot be confused with keys in a guest dictionary.
+function visitGuestRoots(proc, returns, id, visit, restore) {
+  function slots(obj) {
+    for (const key of Object.keys(obj).sort()) {
+      const value = visit(obj[key]);
+      if (restore) obj[key] = value;
+    }
+  }
+  if (proc) {
+    for (const frame of proc.frames) {
+      slots(frame.locals);
+      for (const iter of frame.iters) slots(iter.items);
+    }
+    slots(proc.stack);
+    for (const key of ["pendingIntent", "returnValue"]) {
+      const value = visit(proc[key]);
+      if (restore) proc[key] = value;
+    }
+  }
+  if (returns.has(id)) {
+    const value = visit(returns.get(id));
+    if (restore) returns.set(id, value);
+  }
+}
+
+function identityActors(procs, returns) {
+  return [...new Set([...procs.keys(), ...returns.keys()])].sort();
+}
+
+// v2.1 records the live VM kind. Each base token minus one means frozen.
+// No prototype name, constructor or world lookup is accepted from a checkpoint.
+const ARRAY = 0, DICT = -2, RECORD = -4;
+function identityToken(value) {
+  const proto = Object.getPrototypeOf(value);
+  let kind;
+  if (Array.isArray(value) && proto === Array.prototype) kind = ARRAY;
+  else if (!Array.isArray(value) && proto === null) kind = DICT;
+  else if (!Array.isArray(value) && proto === Object.prototype) kind = RECORD;
+  else throw new Error("Unsupported VM object kind");
+  return kind - Number(Object.isFrozen(value));
+}
+
+function saveIdentities(procs, returns) {
+  return identityActors(procs, returns).map(id => {
+    const tokens = [];
+    const seen = new Map();
+    function visit(value) {
+      if (!value || typeof value !== "object") return;
+      if (seen.has(value)) {
+        tokens.push(seen.get(value));
+        return;
+      }
+      seen.set(value, seen.size + 1);
+      tokens.push(identityToken(value));
+      for (const key of Object.keys(value).sort()) visit(value[key]);
+    }
+    visitGuestRoots(procs.get(id), returns, id, visit, false);
+    return [id, tokens];
+  });
+}
+
+function restoreIdentities(procs, returns, rows) {
+  function check(ok) {
+    if (!ok) throw new Error("Invalid VM identity metadata");
+  }
+  const ids = identityActors(procs, returns);
+  check(Array.isArray(rows) && rows.length === ids.length);
+  for (const [i, id] of ids.entries()) {
+    const row = rows[i];
+    check(Array.isArray(row) && row.length === 2 && row[0] === id && Array.isArray(row[1]));
+    const tokens = row[1];
+    let cursor = 0;
+    const nodes = [];
+    function visit(value, frozenParent = false) {
+      if (!value || typeof value !== "object") return value;
+      const token = tokens[cursor++];
+      check(Number.isSafeInteger(token) && token >= RECORD - 1);
+      if (token > 0) {
+        // Only completed earlier trees with the same expanded data qualify.
+        // A parent is still null, so no token can create a cycle.
+        const ref = nodes[token - 1];
+        check(ref && (!frozenParent || Object.isFrozen(ref)) &&
+          JSON.stringify(ref) === JSON.stringify(value));
+        return ref;
+      }
+      const index = nodes.push(null) - 1;
+      const frozen = token % 2 !== 0;
+      const kind = token + Number(frozen);
+      check(Array.isArray(value) === (kind === ARRAY));
+      // restoreVmValue already checked every key and rebuilt null dictionaries.
+      // Only the record variant needs a fresh ordinary data object.
+      if (kind === RECORD) value = { ...value };
+      check(!frozenParent || frozen);
+      for (const key of Object.keys(value).sort()) value[key] = visit(value[key], frozen);
+      nodes[index] = frozen ? Object.freeze(value) : value;
+      return value;
+    }
+    visitGuestRoots(procs.get(id), returns, id, visit, true);
+    check(cursor === tokens.length);
+  }
+}
+
 function saveRuntimeCheckpoint(runtime) {
   const worldCheckpoint = JSON.parse(world.saveCheckpoint(runtime.state));
   const ids = [...runtime.procs.keys()].sort();
@@ -548,7 +712,8 @@ function saveRuntimeCheckpoint(runtime) {
   });
 
   const payload = {
-    format: RUNTIME_CHECKPOINT_FORMAT,
+    format: runtime.preserveIdentity === true ? IDENTITY_FORMAT : RUNTIME_CHECKPOINT_FORMAT,
+    ...(runtime.preserveIdentity === true ? { identities: saveIdentities(runtime.procs, runtime.returns) } : {}),
     worldCheckpoint,
     spawns: [...runtime.spawns.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
     wakes: [...runtime.wakes.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
@@ -572,13 +737,17 @@ function loadRuntimeCheckpoint(serialized) {
     throw new Error("Invalid runtime checkpoint envelope");
   }
   const { payload, digest } = raw;
-  if (!payload || typeof payload !== "object" || payload.format !== RUNTIME_CHECKPOINT_FORMAT) {
+  const preserveIdentity = payload?.format === IDENTITY_FORMAT;
+  if (!payload || (!preserveIdentity && (payload.format !== RUNTIME_CHECKPOINT_FORMAT ||
+      Object.hasOwn(payload, "identities")))) {
     throw new Error("Invalid runtime checkpoint format");
   }
   if (world.sha256Hex(world.canonicalJson(payload)) !== digest) {
     throw new Error("Runtime checkpoint digest mismatch");
   }
 
+  if (preserveIdentity && typeof serialized !== "string" &&
+      Buffer.byteLength(JSON.stringify(raw)) > MAX_RUNTIME_BYTES) throw new Error("Oversized runtime checkpoint");
   const state = world.loadCheckpoint(payload.worldCheckpoint);
   const procs = new Map();
   const programSpecs = new Map();
@@ -609,14 +778,17 @@ function loadRuntimeCheckpoint(serialized) {
     programSpecs.set(row.id, { source: row.spec.source, lang: row.spec.lang });
   }
 
+  const returns = new Map(payload.returns.map(([k, v]) => [k, restoreVmValue(v)]));
+  if (preserveIdentity) restoreIdentities(procs, returns, payload.identities);
   return {
+    ...(preserveIdentity ? { preserveIdentity: true } : {}),
     state,
     spawns: new Map(payload.spawns.map(([k, v]) => [k, { x: v.x, z: v.z }])),
     procs,
     programSpecs,
     wakes: new Map(payload.wakes),
     actions: new Map(payload.actions),
-    returns: new Map(payload.returns.map(([k, v]) => [k, restoreVmValue(v)])),
+    returns,
     maxTicksPerWake: payload.maxTicksPerWake,
     fuel: payload.fuel,
   };
@@ -624,6 +796,7 @@ function loadRuntimeCheckpoint(serialized) {
 
 module.exports = {
   RUNTIME_CHECKPOINT_FORMAT,
+  IDENTITY_FORMAT,
   MAX_RUNTIME_BYTES,
   confineProcFault,
   deepFreeze,
@@ -635,6 +808,7 @@ module.exports = {
   validateProcSerializable,
   createCreatureRuntime,
   stepRuntime,
+  finishTails,
   summarizeRuntime,
   runCreatureLogos,
   runAdapted,
