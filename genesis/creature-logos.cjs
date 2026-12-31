@@ -43,6 +43,26 @@ function deltaToDir(dir) {
   return null;
 }
 
+function projectLastResult(lastResult, spawn) {
+  if (!lastResult || typeof lastResult !== "object" || lastResult.op !== "move") {
+    return lastResult;
+  }
+  const out = { ...lastResult };
+  if (
+    Array.isArray(lastResult.from) && lastResult.from.length === 2 &&
+    typeof lastResult.from[0] === "number" && typeof lastResult.from[1] === "number"
+  ) {
+    out.from = [lastResult.from[0] - spawn.x, lastResult.from[1] - spawn.z];
+  }
+  if (
+    Array.isArray(lastResult.to) && lastResult.to.length === 2 &&
+    typeof lastResult.to[0] === "number" && typeof lastResult.to[1] === "number"
+  ) {
+    out.to = [lastResult.to[0] - spawn.x, lastResult.to[1] - spawn.z];
+  }
+  return out;
+}
+
 function projectView(simObs, spawn) {
   const mfg = simObs.manufacturing === true;
   const blockedLocal = new Set(["0,0"]);
@@ -138,7 +158,7 @@ function projectView(simObs, spawn) {
     bagUsed: simObs.self.load,
     bagLimit: simObs.self.capacity,
     items,
-    last: simObs.self.lastResult,
+    last: projectLastResult(simObs.self.lastResult, spawn),
   };
 
   if (mfg) {
@@ -292,10 +312,11 @@ function createCreatureRuntime(config, { maxTicksPerWake = 20, fuel = 512 } = {}
 }
 
 function stepRuntime(runtime, actorPrograms, {
-  compile = null, interventions = null, submitCompiler, compilerReplies,
+  compile = null, interventions = null, submitCompiler, compilerReplies, preserveIdle = false,
 } = {}) {
   const { state, spawns, procs, programSpecs, wakes, actions, returns, maxTicksPerWake, fuel } = runtime;
   const mfg = Boolean(state.manufacturing?.enabled);
+  const idleIntent = mfg && preserveIdle ? { op: "__idle__" } : { op: "wait" };
   const policies = {};
 
   for (const body of state.bodies.values()) {
@@ -310,15 +331,28 @@ function stepRuntime(runtime, actorPrograms, {
       if (!proc || ["done", "return", "horizon", "fault"].includes(proc.status)) {
         const rawSpec = actorPrograms(body.id, view, state.tick);
         // A null program leaves this cognitive Wake outstanding for another tick.
-        if (rawSpec === null) return { op: "wait" };
-        wakes.set(body.id, wakes.get(body.id) + 1);
+        if (rawSpec === null) return idleIntent;
         const spec = { source: rawSpec.source, lang: rawSpec.lang || "py" };
-        const { compiled } = compileSource(spec);
+        let compiled;
+        try {
+          ({ compiled } = compileSource(spec));
+        } catch {
+          procs.delete(body.id);
+          programSpecs.delete(body.id);
+          return idleIntent;
+        }
+        wakes.set(body.id, wakes.get(body.id) + 1);
         proc = logosVm.start(compiled, { maxTicks: maxTicksPerWake, fuel });
         procs.set(body.id, proc);
         programSpecs.set(body.id, spec);
       }
       const step = logosVm.resume(proc, { sense: () => view, allowInvent: false });
+      try {
+        validateProcSerializable(proc);
+      } catch (err) {
+        confineProcFault(proc, `unsupported_vm_value: ${err.message}`);
+        return idleIntent;
+      }
       if (proc.status === "return") {
         returns.set(body.id, proc.returnValue);
       }
@@ -326,7 +360,7 @@ function stepRuntime(runtime, actorPrograms, {
         actions.set(body.id, actions.get(body.id) + 1);
         return translateIntent(step.intent, { manufacturing: mfg });
       }
-      return { op: "wait" };
+      return idleIntent;
     };
   }
 
@@ -398,6 +432,25 @@ function sanitizeVmValue(value, depth = 0) {
     return out;
   }
   throw new Error(`Unsupported VM value type: ${typeof value}`);
+}
+
+function validateProcSerializable(proc) {
+  for (const f of proc.frames) {
+    sanitizeVmValue(f.locals);
+    sanitizeVmValue(f.iters);
+  }
+  sanitizeVmValue(proc.stack);
+  if (proc.returnValue !== undefined) sanitizeVmValue(proc.returnValue);
+  if (proc.pendingIntent !== null) sanitizeVmValue(proc.pendingIntent);
+}
+
+function confineProcFault(proc, reason) {
+  proc.frames = [];
+  proc.stack = [];
+  proc.returnValue = undefined;
+  proc.pendingIntent = null;
+  proc.status = "fault";
+  proc.error = reason;
 }
 
 function restoreVmValue(value, depth = 0) {
@@ -546,6 +599,8 @@ module.exports = {
   projectView,
   translateIntent,
   normalizeReceipt,
+  compileSource,
+  validateProcSerializable,
   createCreatureRuntime,
   stepRuntime,
   summarizeRuntime,

@@ -1185,6 +1185,10 @@ function stepTickImpl(state, policies = {}, options = {}) {
     const refTable = state.refs.get(id);
     const { x: startX, z: startZ } = startPos.get(id);
 
+    if (mfg && intent.op === "__idle__") {
+      continue;
+    }
+
     if (intent.op === "wait") {
       body.lastResult = { ok: true, op: "wait" };
       recordEvent(state, "wait", id);
@@ -2292,8 +2296,8 @@ function saveCheckpoint(state) {
     bodyId,
     {
       seq: deepClone(tbl.seq),
-      toLocal: mapEntriesSorted(tbl.toLocal),
-      toWorld: mapEntriesSorted(tbl.toWorld),
+      toLocal: [...tbl.toLocal.entries()],
+      toWorld: [...tbl.toWorld.entries()],
     },
   ]);
   const ledger = {
@@ -2328,9 +2332,9 @@ function saveCheckpoint(state) {
     berryNutrition: { e: state.berryNutrition.e, s: state.berryNutrition.s },
     initialConflictOffset: state.initialConflictOffset,
     manufacturing: deepClone(state.manufacturing),
-    bodies: mapEntriesSorted(state.bodies).map(([k, v]) => [k, deepClone(v)]),
-    bushes: mapEntriesSorted(state.bushes).map(([k, v]) => [k, deepClone(v)]),
-    items: mapEntriesSorted(state.items).map(([k, v]) => [k, deepClone(v)]),
+    bodies: [...state.bodies.entries()].map(([k, v]) => [k, deepClone(v)]),
+    bushes: [...state.bushes.entries()].map(([k, v]) => [k, deepClone(v)]),
+    items: [...state.items.entries()].map(([k, v]) => [k, deepClone(v)]),
     recipes: mfg ? mapEntriesSorted(state.recipes).map(([k, v]) => [k, deepClone(v)]) : [],
     craftOutcomes: mfg ? deepClone(state.craftOutcomes) : [],
     refs,
