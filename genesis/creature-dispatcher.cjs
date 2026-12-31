@@ -808,7 +808,7 @@ function exceedsStringBudget(proc) {
   return visit([proc.frames, proc.stack, proc.returnValue, proc.pendingIntent, proc.error]);
 }
 
-function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null } = {}) {
+function tick(db, { finishReceiptTail = false, interventions = null, stimulus = null, onBeforeCommit = null } = {}) {
   let stimulusActors = null;
   if (stimulus !== null) {
     requireCondition(isPlainObject(stimulus), "Invalid stimulus config");
@@ -935,6 +935,7 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
         submitCompiler,
         compilerReplies,
         preserveIdle: true,
+        finishReceiptTail,
       });
       if (stagingError) throw stagingError;
 

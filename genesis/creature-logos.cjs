@@ -312,13 +312,29 @@ function createCreatureRuntime(config, { maxTicksPerWake = 20, fuel = 512 } = {}
   };
 }
 
+// Opt-in experiment, see reports/genesis-return-boundary.md. Prove the entire
+// top-level suffix can terminate within this tick before touching the live VM.
+// No branches, calls (including sense), nested returns or fuel preemption.
+function canFinishReceiptTail(proc, remaining) {
+  if (proc.status !== "ready" || proc.frames.length !== 1) return false;
+  const [frame] = proc.frames;
+  if (frame.fnIdx !== -1) return false;
+  for (let i = 0; i < remaining; i++) {
+    const op = proc.compiled.main[frame.pc + i]?.op;
+    if (op === "RETURN" || op === "HALT") return true;
+    if (!["POP", "STORE", "LOAD", "PUSH"].includes(op)) return false;
+  }
+  return false;
+}
+
 function stepRuntime(runtime, actorPrograms, {
-  compile = null, interventions = null, submitCompiler, compilerReplies, preserveIdle = false,
+  compile = null, interventions = null, submitCompiler, compilerReplies, preserveIdle = false, finishReceiptTail = false,
 } = {}) {
   const { state, spawns, procs, programSpecs, wakes, actions, returns, maxTicksPerWake, fuel } = runtime;
   const mfg = Boolean(state.manufacturing?.enabled);
   const idleIntent = mfg && preserveIdle ? { op: "__idle__" } : { op: "wait" };
   const policies = {};
+  const remaining = finishReceiptTail === true ? new Map() : null;
 
   for (const body of state.bodies.values()) {
     if (!body.alive) continue;
@@ -347,6 +363,7 @@ function stepRuntime(runtime, actorPrograms, {
         procs.set(body.id, proc);
         programSpecs.set(body.id, spec);
       }
+      const startSteps = proc.steps;
       const step = logosVm.resume(proc, { sense: () => view, allowInvent: false });
       try {
         validateProcSerializable(proc);
@@ -358,6 +375,7 @@ function stepRuntime(runtime, actorPrograms, {
         returns.set(body.id, proc.returnValue);
       }
       if (step.intent) {
+        remaining?.set(body.id, proc.fuel - (proc.steps - startSteps));
         actions.set(body.id, actions.get(body.id) + 1);
         return translateIntent(step.intent, { manufacturing: mfg });
       }
@@ -372,7 +390,18 @@ function stepRuntime(runtime, actorPrograms, {
     if (!proc || !["awaiting_settlement", "preempted"].includes(proc.status)) continue;
     if (!body.alive) continue;
     if (mfg && !world.isReady(state, body.id)) continue;
+    const receiptDue = proc.status === "awaiting_settlement";
     logosVm.deliver(proc, normalizeReceipt(body.lastResult, state.tick));
+    // A job settling after a busy tick has used no VM fuel this tick.
+    if (remaining && receiptDue && canFinishReceiptTail(proc, remaining.get(body.id) ?? proc.fuel)) {
+      logosVm.resume(proc, { allowInvent: false });
+      try {
+        validateProcSerializable(proc);
+        if (proc.status === "return") returns.set(body.id, proc.returnValue);
+      } catch (err) {
+        confineProcFault(proc, `unsupported_vm_value: ${err.message}`);
+      }
+    }
   }
 
   return runtime;
