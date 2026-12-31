@@ -14,10 +14,10 @@
 }
 body{
   margin:0;display:grid;height:100vh;height:100dvh;min-width:0;
-  grid-template-rows:auto minmax(0,1fr);overflow:hidden;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
 }
-#bench,#river{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0;overflow:hidden}
+#bench,#river,#creatures{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0;overflow:hidden}
 [hidden]{display:none!important}
 button,input,select,textarea{font:inherit;color:var(--txt);border-radius:0}
 button,select{-webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-width:36px;padding:0 10px;cursor:pointer;white-space:nowrap}
@@ -53,9 +53,9 @@ code,.mono{font:12px/1.65 var(--mono)}
 .brand{gap:8px;line-height:1}
 .brand b{font:bold 17px var(--mono);letter-spacing:2px}
 .brand svg{width:27px;height:27px;shape-rendering:crispEdges}
-#deskTitle{margin:0 auto 0 9px;padding-left:14px;border-left:1px solid #d6e8f6a1;font-size:14px;font-weight:700;text-shadow:1px 1px #103960;overflow:hidden;text-overflow:ellipsis}
+#deskTitle{min-width:0;margin:0 auto 0 9px;padding-left:14px;border-left:1px solid #d6e8f6a1;font-size:14px;font-weight:700;text-shadow:1px 1px #103960;overflow:hidden;text-overflow:ellipsis}
 #mast button{height:28px;font-size:13px;padding:0 9px}
-#switchDesk .sprite{width:20px;height:20px}
+#switchDesk .sprite,#openCreatures .sprite{width:20px;height:20px}
 #labBar,#riverBar{height:43px;gap:8px;padding:0 10px;border-bottom:1px solid var(--edge);box-shadow:inset 0 1px white;position:relative;font-size:13px}
 .session{gap:6px;color:var(--dim)}
 .session select{font-weight:600;max-width:190px}
@@ -663,7 +663,7 @@ dialog .heading{justify-content:space-between;height:36px;padding-inline:10px 5p
   #latest span:first-child{font-size:11px}
 }
 @media(max-width:535px){
-  .brand b,#glossary span{display:none}
+  .brand b,#glossary span,#openCreatures span{display:none}
   #deskTitle{margin-left:0;border:none;padding:0}
   #mast button{font-size:12px;gap:4px}
   #labBar .session select{max-width:min(36vw,calc(100vw - 237px))}

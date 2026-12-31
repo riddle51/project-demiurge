@@ -4,10 +4,20 @@ const fs=require("node:fs");
 const path=require("node:path");
 function bundle(read=file=>fs.readFileSync(path.join(__dirname,file),"utf8")){
   const literal=file=>JSON.stringify(JSON.parse(read(file))).replaceAll("<","\\u003c");
+  const cjsShim=(file,globalName)=>`(function(G){const module={exports:{}};const exports=module.exports;\n${read(file)}\nG.${globalName}=module.exports;})(globalThis.Logos);`;
   const entries={
     logic:["vm.js","world.js","session.js"].map(read).join("\n"),
-    dispatch:read("worker.js"), style:["style.css","river.css"].map(read).join("\n"),
-    render:["art.js","atlas.js","renderer.js","observation.js","panels.js","meadow.js","river.js"].map(read).join("\n"),
+    dispatch:read("worker.js"),
+    style:["style.css","river.css","creatures.css"].map(read).join("\n"),
+    render:[
+      cjsShim("experiments/creature-bootstrap-repair/sim.cjs","CreatureSim"),
+      cjsShim("experiments/creature-bootstrap-repair/policies.cjs","CreaturePolicies"),
+      read("creature-contract.js"),
+      ...["art.js","atlas.js","renderer.js","observation.js","panels.js","meadow.js","river.js","creatures.js"].map(read)
+    ].join("\n")
+      .replace("null /* @creatureExp4LogosPy */",()=>literal("examples/creatures-exp4-logos-py.json"))
+      .replace("null /* @creatureBridge */",()=>literal("examples/creatures-bridge-contention.json"))
+      .replace("null /* @creatureStarvation */",()=>literal("examples/creatures-starvation-drop.json")),
     app:read("app.js")
       .replace("null /* @example */",()=>literal("examples/pulse.json"))
       .replace("null /* @modelCase */",()=>literal("examples/model-constant.json"))

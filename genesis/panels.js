@@ -244,6 +244,9 @@
       '<p><b>端口</b>　程序可以读取的输入和允许写入的字段。全局地图与研究者的记录不属于这些输入。</p>'+
       '<h3>Creature 用词 · 待审</h3>'+
       '<p><b>Creature 感知</b>　拟指个体能接收的信息。<b>Creature 动作结算</b>　拟指世界对个体动作请求的判定和结果。此工作台未接入这两项。</p>'+
+      '<h3>多 Creature 模拟观察台（#creatures）</h3>'+
+      '<p><b>Kernel / Creature / Soul / LOGOS</b>　Kernel（<code>repair/sim.cjs</code>）负责世界结算与守恒校验；Creature 为网格上的身体状态（E/C/S/L 与背包）；Soul / LOGOS 记录驱动该身体的程序来源与回执。</p>'+
+      '<p><b>scripted/offline vs live_model_redacted</b>　离线见证（如 Exp 4 LOGOS 探针、策略探针）明确标注 <code>autonomousCreature: false</code>，绝不冒充自主模型。真实模型脱敏快照必须标记 <code>live_model_redacted</code> 与 <code>redacted: true</code>。</p>'+
       '<p class="scopeNote">河岸棋子和采摘过程只演示画面。用词仅用于界面，存档键、事件原文和 LOGOS 语义不变。</p>';
   }
   G.Panels=Object.freeze({glossary,esc,idNum,icon,symbol,sprite,tag,brief,status,describe,processInfo,ports,

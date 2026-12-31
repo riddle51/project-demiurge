@@ -13,6 +13,8 @@
   const ceramic={"#":"#233c46",w:"#fffef1",i:"#f2ead3",s:"#c1c9bd",d:"#829899",
     t:"#99c9bf",g:"#508980",b:"#365e64"};
   const ochre={...ceramic,t:"#ffdfa2",g:"#d18c49",b:"#995839"};
+  const plum={...ceramic,t:"#e5c3f7",g:"#8e56a8",b:"#57336e"};
+  const dead={...ceramic,w:"#d3d8d4",i:"#b6beb9",s:"#8d9693",d:"#646f70",t:"#9ba3a0",g:"#737d7a",b:"#4e5756"};
   const berry={...ink,"#":"#4e3131",r:"#da504e",o:"#f27e60",O:"#af363d",D:"#7d303b",h:"#366253"};
   const sprites={
     pawn:[
@@ -208,6 +210,24 @@
       "  sssssKKKKKKK  ",
       "    sssKKKKK    ",
       "      sKKK      "
+    ],
+    stick:[
+      "                ",
+      "                ",
+      "           ###  ",
+      "          #ooO# ",
+      "         #oOd#  ",
+      "        #odD#   ",
+      "     ###odD#    ",
+      "    #ooood#     ",
+      "     ###dD#     ",
+      "      #odD#     ",
+      "     #oOd#      ",
+      "    #odD#       ",
+      "   #oOd#        ",
+      "  #dDD#         ",
+      "   ###          ",
+      "                "
     ]
   };
   function key(a){
@@ -223,7 +243,7 @@
     if(cache.has(id))return cache.get(id);
     const [kind,mode]=id.split("-");
     const rows=sprites[kind]||sprites.cube;
-    const palette=kind==="pawn"?(mode==="ochre"?ochre:ceramic):kind==="berry"?berry:ink;
+    const palette=kind==="pawn"?(mode==="ochre"?ochre:mode==="plum"?plum:mode==="dead"?dead:ceramic):kind==="berry"?berry:ink;
     const image=document.createElement("canvas");image.width=16;image.height=16;
     const ctx=image.getContext("2d");
     rows.forEach((row,y)=>[...row].forEach((c,x)=>{

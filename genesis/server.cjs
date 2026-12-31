@@ -21,8 +21,11 @@ function worldService(){
   };
 }
 
-function createServer(){
+const {createCreatureService}=require("./creature-witness.cjs");
+
+function createServer({watchWitness=process.env.GENESIS_CREATURE_WITNESS||null}={}){
   const handle=worldService();
+  const creatures=createCreatureService({watchPath:watchWitness});
   const html=bundle().replace('<html lang="zh-CN">','<html lang="zh-CN" data-transport="server">');
   const server=http.createServer(async(req,res)=>{
     const host="127.0.0.1:"+server.address().port;
@@ -35,6 +38,19 @@ function createServer(){
     if(req.headers.host!==host)return send(403,{ok:false,error:"仅允许本机回环主机"});
     if(req.method==="GET"&&req.url==="/")return send(200,html,"text/html; charset=utf-8");
     if(req.method==="GET"&&req.url==="/health")return send(200,{ok:true});
+    if(req.method==="GET"&&req.url==="/creatures/state")return send(200,creatures.getState());
+    if(req.method==="POST"&&req.url==="/creatures/command"){
+      if(req.headers.origin!=="http://"+host||req.headers["content-type"]!=="application/json")
+        return send(403,{ok:false,error:"请从同源面板操作"});
+      try{
+        const chunks=[];let bytes=0;
+        for await(const chunk of req){
+          bytes+=chunk.length;if(bytes>4000000)return send(413,{ok:false,error:"请求过大"});
+          chunks.push(chunk);
+        }
+        return send(200,creatures.handleCommand(Buffer.concat(chunks).toString("utf8")));
+      }catch(err){return send(400,{ok:false,error:err.message});}
+    }
     if(req.method!=="POST"||req.url!=="/session")return send(404,{ok:false,error:"未知请求"});
     if(req.headers.origin!=="http://"+host||req.headers["content-type"]!=="application/json")
       return send(403,{ok:false,error:"请从同源面板操作"});
@@ -51,9 +67,15 @@ function createServer(){
   return server;
 }
 if(require.main===module){
-  const port=Number(process.argv[2]||4380);
+  const args=process.argv.slice(2);
+  let port=4380,watchWitness=process.env.GENESIS_CREATURE_WITNESS||null;
+  for(let i=0;i<args.length;i++){
+    if(args[i]==="--witness"&&args[i+1]){watchWitness=args[++i];}
+    else if(/^\d+$/.test(args[i])){port=Number(args[i]);}
+    else throw Error("未知参数: "+args[i]);
+  }
   if(!Number.isInteger(port)||port<1||port>65535)throw Error("端口应为 1–65535");
-  const server=createServer();
-  server.listen(port,"127.0.0.1",()=>console.log("Genesis · http://127.0.0.1:"+port+"/"));
+  const server=createServer({watchWitness});
+  server.listen(port,"127.0.0.1",()=>console.log("Genesis · http://127.0.0.1:"+port+"/"+(watchWitness?" (watch "+watchWitness+")":"")));
 }
 module.exports={createServer,worldService};

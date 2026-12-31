@@ -10,7 +10,7 @@
   const {esc,icon,tag,sprite,section,row,jump}=U;
   all("[data-icon]").forEach(b=>b.insertAdjacentHTML("afterbegin",icon(b.dataset.icon)));
   const canvas=el("canvas"),r=new Renderer(canvas),modal=el("modal"),body=document.body;
-  const controls=all("#labBar,footer,#tree,#inspector,#scene button");
+  const controls=all("#labBar,#bench footer,#tree,#inspector,#scene button");
   controls.forEach(node=>{node.inert=true;});
   const compact=matchMedia("(max-width: 850px), (max-height: 535px)");
   const stacked=matchMedia("(max-width: 619px) and (min-height: 536px)");
@@ -66,7 +66,7 @@
   let lastPaint="",toastTimer,transport,applyForm,clock,redraw=false,editTarget=null;
   let pin=null,condition=null,watchHit=null,relatedOnly=false,keyboardCell=null,pointerCell=null,showLinks=false;
   let miniClosed=true,miniOverride=null;
-  let treeOpen=false,inspectorOpen=false,river;
+  let treeOpen=false,inspectorOpen=false,river,creatures;
   const current=()=>typeof selected==="string"&&s?W.get(s,selected):null;
   const target=()=>current()||(selected&&typeof selected==="object"?{...selected,y:W.top(s,selected.x,selected.z)}:null);
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -1085,12 +1085,15 @@
   movable(el("inspector"),()=>body.classList.contains("floating")&&!compact.matches);
   movable(el("fieldWindow"),()=>!compact.matches);
   on("glossary",()=>show("术语对照 · 草案",U.glossary(),"知道了",null));
+  html("openCreatures",sprite("pawn")+"<span>模拟</span>");
 
   // Deep links use only the fragment. Never replace a session to switch
   // workspaces. The river player cannot dispatch commands to the workbench.
   let started=false;
   function route(){
-    const lab=location.hash==="#workbench";
+    const hash=location.hash;
+    const lab=hash==="#workbench";
+    const simView=hash==="#creatures";
     if(modal.open)modal.close();
     if(!lab&&started){
       if(running)pause();
@@ -1098,19 +1101,27 @@
       clearHover();
     }
     el("bench").hidden=!lab;
-    el("river").hidden=lab;
+    el("river").hidden=lab||simView;
+    el("creatures").hidden=!simView;
     el("toast").hidden=true;
-    set("deskTitle",lab?"装置工作台 · LOGOS/0":"河岸 · 最后一颗浆果");
+    pressed(el("openCreatures"),simView);
+    set("deskTitle",lab?"装置工作台 · LOGOS/0":simView?"Creature 模拟 · 离线观察台":"河岸 · 最后一颗浆果");
     document.title="Genesis · "+el("deskTitle").textContent;
     html("switchDesk",sprite(lab?"berry":"lamp")+(lab?"河岸示例":"工作台"));
     el("switchDesk").title=lab?"返回独立脚本示例，保留当前会话":"进入 LOGOS/0 工作台，查看灯光回归、历史实验与分支";
-    if(!lab&&!river)river=globalThis.Logos.River.player(show);
-    river?.display(!lab);
+    if(!lab&&!simView&&!river)river=globalThis.Logos.River.player(show);
+    river?.display(!lab&&!simView);
+    if(simView&&!creatures)creatures=globalThis.Logos.Creatures.mount(show,toast);
+    creatures?.display(simView);
     if(lab){
       syncPanels();
       if(!started){started=true;void boot();}
     }
   }
+  on("openCreatures",()=>{
+    if(busy){if(running)pause();toast("本次操作完成后即可切换");return;}
+    location.hash=location.hash==="#creatures"?"river":"creatures";
+  });
   on("switchDesk",()=>{
     if(busy){if(running)pause();toast("本次操作完成后即可切换");return;}
     location.hash=el("bench").hidden?"workbench":"river";
