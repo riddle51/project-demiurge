@@ -1,0 +1,1120 @@
+{
+  "version": 1,
+  "source": "coordinator-redacted-status",
+  "frozenCommit": "40edf67f0f4cdefae9da2e179cd4a474f1bc12f8",
+  "frozenTree": "a38192f9e486f1a5d9fd9a93a5e09aa30b841c61",
+  "actorOrder": [
+    "A",
+    "B",
+    "C"
+  ],
+  "timeline": [
+    {
+      "from": 0,
+      "to": 1,
+      "phase": "model",
+      "slots": [
+        1,
+        2,
+        3
+      ],
+      "roundIndex": 0
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "phase": "model",
+      "slots": [
+        4,
+        5,
+        6
+      ],
+      "roundIndex": 1
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "phase": "model",
+      "slots": [
+        7,
+        8,
+        9
+      ],
+      "roundIndex": 2
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "phase": "model",
+      "slots": [
+        10,
+        11,
+        12
+      ],
+      "roundIndex": 3
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "phase": "model",
+      "slots": [
+        13,
+        14,
+        15
+      ],
+      "roundIndex": 4
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "phase": "model",
+      "slots": [
+        16,
+        17,
+        18
+      ],
+      "roundIndex": 5
+    },
+    {
+      "from": 6,
+      "to": 13,
+      "phase": "passive",
+      "slots": [],
+      "roundIndex": null
+    }
+  ],
+  "status": {
+    "origin": "model",
+    "locked": true,
+    "complete": true,
+    "slots": [
+      {
+        "slot": 1,
+        "actor": "A",
+        "tick": 0,
+        "previous": null,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 908,
+        "H": 0,
+        "O": 286,
+        "R": 256,
+        "T": 1194,
+        "CNY": "0.0004104",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "take"
+      },
+      {
+        "slot": 2,
+        "actor": "B",
+        "tick": 0,
+        "previous": null,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 908,
+        "H": 0,
+        "O": 273,
+        "R": 243,
+        "T": 1181,
+        "CNY": "0.0004",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "take"
+      },
+      {
+        "slot": 3,
+        "actor": "C",
+        "tick": 0,
+        "previous": null,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 949,
+        "H": 0,
+        "O": 206,
+        "R": 176,
+        "T": 1155,
+        "CNY": "0.0003546",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "take"
+      },
+      {
+        "slot": 4,
+        "actor": "A",
+        "tick": 1,
+        "previous": 1,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 1402,
+        "H": 0,
+        "O": 286,
+        "R": 256,
+        "T": 1688,
+        "CNY": "0.0005092",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "take"
+      },
+      {
+        "slot": 5,
+        "actor": "B",
+        "tick": 1,
+        "previous": 2,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 1377,
+        "H": 0,
+        "O": 98,
+        "R": 68,
+        "T": 1475,
+        "CNY": "0.0003538",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "take"
+      },
+      {
+        "slot": 6,
+        "actor": "C",
+        "tick": 1,
+        "previous": 3,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 1459,
+        "H": 0,
+        "O": 91,
+        "R": 61,
+        "T": 1550,
+        "CNY": "0.0003646",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "take"
+      },
+      {
+        "slot": 7,
+        "actor": "A",
+        "tick": 2,
+        "previous": 4,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 1912,
+        "H": 1152,
+        "O": 80,
+        "R": 50,
+        "T": 1992,
+        "CNY": "0.00026208",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "eat"
+      },
+      {
+        "slot": 8,
+        "actor": "B",
+        "tick": 2,
+        "previous": 5,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 1872,
+        "H": 1152,
+        "O": 80,
+        "R": 50,
+        "T": 1952,
+        "CNY": "0.00025408",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "eat"
+      },
+      {
+        "slot": 9,
+        "actor": "C",
+        "tick": 2,
+        "previous": 6,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 1970,
+        "H": 896,
+        "O": 161,
+        "R": 145,
+        "T": 2131,
+        "CNY": "0.00037944",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "wait"
+      },
+      {
+        "slot": 10,
+        "actor": "A",
+        "tick": 3,
+        "previous": 7,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 2391,
+        "H": 1728,
+        "O": 91,
+        "R": 75,
+        "T": 2482,
+        "CNY": "0.00027452",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "wait"
+      },
+      {
+        "slot": 11,
+        "actor": "B",
+        "tick": 3,
+        "previous": 8,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 2336,
+        "H": 1728,
+        "O": 284,
+        "R": 256,
+        "T": 2620,
+        "CNY": "0.00041792",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "move"
+      },
+      {
+        "slot": 12,
+        "actor": "C",
+        "tick": 3,
+        "previous": 9,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 2474,
+        "H": 1792,
+        "O": 182,
+        "R": 166,
+        "T": 2656,
+        "CNY": "0.00035368",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "wait"
+      },
+      {
+        "slot": 13,
+        "actor": "A",
+        "tick": 4,
+        "previous": 10,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 2834,
+        "H": 2304,
+        "O": 119,
+        "R": 89,
+        "T": 2953,
+        "CNY": "0.00029336",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "eat"
+      },
+      {
+        "slot": 14,
+        "actor": "B",
+        "tick": 4,
+        "previous": 11,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 2738,
+        "H": 2304,
+        "O": 284,
+        "R": 256,
+        "T": 3022,
+        "CNY": "0.00040616",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "move"
+      },
+      {
+        "slot": 15,
+        "actor": "C",
+        "tick": 4,
+        "previous": 12,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 2927,
+        "H": 1792,
+        "O": 108,
+        "R": 80,
+        "T": 3035,
+        "CNY": "0.00038508",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "move"
+      },
+      {
+        "slot": 16,
+        "actor": "A",
+        "tick": 5,
+        "previous": 13,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 3240,
+        "H": 2304,
+        "O": 69,
+        "R": 53,
+        "T": 3309,
+        "CNY": "0.00033456",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "wait"
+      },
+      {
+        "slot": 17,
+        "actor": "B",
+        "tick": 5,
+        "previous": 14,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 3042,
+        "H": 2304,
+        "O": 107,
+        "R": 79,
+        "T": 3149,
+        "CNY": "0.00032536",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "move"
+      },
+      {
+        "slot": 18,
+        "actor": "C",
+        "tick": 5,
+        "previous": 15,
+        "reserved": true,
+        "attempt": true,
+        "response": true,
+        "http": 200,
+        "finish": "tool_calls",
+        "model": "qwen3.7-flash",
+        "P": 3400,
+        "H": 2688,
+        "O": 61,
+        "R": 33,
+        "T": 3461,
+        "CNY": "0.00029872",
+        "gates": true,
+        "envelope": true,
+        "legal": true,
+        "action": "move"
+      }
+    ],
+    "legal": 18,
+    "recorded_attempts": 18,
+    "reserved": 18,
+    "legal_per_reserved": 1,
+    "prior_CNY": {
+      "known": "0.29774460",
+      "historical": "3.6582912",
+      "flight": "1.8291456",
+      "stage1_slot11": "0.0080384",
+      "behavior_slot1": "0.0080384"
+    },
+    "observed_CNY": "0.00637756",
+    "known_CNY": "0.30412216",
+    "unresolved_slot_caps_CNY": "0",
+    "world": {
+      "start": {
+        "tick": 0,
+        "bodies": [
+          {
+            "id": "A",
+            "x": 2,
+            "z": 2,
+            "alive": true,
+            "E": 40,
+            "S": 80
+          },
+          {
+            "id": "B",
+            "x": 4,
+            "z": 2,
+            "alive": true,
+            "E": 40,
+            "S": 80
+          },
+          {
+            "id": "C",
+            "x": 3,
+            "z": 3,
+            "alive": true,
+            "E": 40,
+            "S": 80
+          }
+        ],
+        "bushes": [
+          {
+            "id": "plant0",
+            "x": 3,
+            "z": 2,
+            "berries": 1
+          },
+          {
+            "id": "plant1",
+            "x": 2,
+            "z": 3,
+            "berries": 1
+          },
+          {
+            "id": "plant2",
+            "x": 4,
+            "z": 3,
+            "berries": 1
+          }
+        ]
+      },
+      "rounds": [
+        {
+          "settlements": [
+            {
+              "actor": "A",
+              "action": "take",
+              "target": "plant0",
+              "ok": true,
+              "event": "harvested",
+              "item": "wberry-0001",
+              "sourceBush": "plant0"
+            },
+            {
+              "actor": "B",
+              "action": "take",
+              "target": "plant0",
+              "ok": false,
+              "reason": "depleted"
+            },
+            {
+              "actor": "C",
+              "action": "take",
+              "target": "plant0",
+              "ok": false,
+              "reason": "depleted"
+            }
+          ],
+          "world": {
+            "tick": 1,
+            "bodies": [
+              {
+                "id": "A",
+                "x": 2,
+                "z": 2,
+                "alive": true,
+                "E": 39,
+                "S": 67.27171322029716
+              },
+              {
+                "id": "B",
+                "x": 4,
+                "z": 2,
+                "alive": true,
+                "E": 39,
+                "S": 67.27171322029716
+              },
+              {
+                "id": "C",
+                "x": 3,
+                "z": 3,
+                "alive": true,
+                "E": 39,
+                "S": 67.27171322029716
+              }
+            ],
+            "bushes": [
+              {
+                "id": "plant0",
+                "x": 3,
+                "z": 2,
+                "berries": 0
+              },
+              {
+                "id": "plant1",
+                "x": 2,
+                "z": 3,
+                "berries": 1
+              },
+              {
+                "id": "plant2",
+                "x": 4,
+                "z": 3,
+                "berries": 1
+              }
+            ]
+          }
+        },
+        {
+          "settlements": [
+            {
+              "actor": "A",
+              "action": "take",
+              "target": "plant1",
+              "ok": true,
+              "event": "harvested",
+              "item": "wberry-0002",
+              "sourceBush": "plant1"
+            },
+            {
+              "actor": "B",
+              "action": "take",
+              "target": "plant2",
+              "ok": true,
+              "event": "harvested",
+              "item": "wberry-0003",
+              "sourceBush": "plant2"
+            },
+            {
+              "actor": "C",
+              "action": "take",
+              "target": "plant1",
+              "ok": false,
+              "reason": "depleted"
+            }
+          ],
+          "world": {
+            "tick": 2,
+            "bodies": [
+              {
+                "id": "A",
+                "x": 2,
+                "z": 2,
+                "alive": true,
+                "E": 38,
+                "S": 56.568542494923804
+              },
+              {
+                "id": "B",
+                "x": 4,
+                "z": 2,
+                "alive": true,
+                "E": 38,
+                "S": 56.568542494923804
+              },
+              {
+                "id": "C",
+                "x": 3,
+                "z": 3,
+                "alive": true,
+                "E": 38,
+                "S": 56.568542494923804
+              }
+            ],
+            "bushes": [
+              {
+                "id": "plant0",
+                "x": 3,
+                "z": 2,
+                "berries": 0
+              },
+              {
+                "id": "plant1",
+                "x": 2,
+                "z": 3,
+                "berries": 0
+              },
+              {
+                "id": "plant2",
+                "x": 4,
+                "z": 3,
+                "berries": 0
+              }
+            ]
+          }
+        },
+        {
+          "settlements": [
+            {
+              "actor": "A",
+              "action": "eat",
+              "target": "wberry-0001",
+              "ok": true,
+              "event": "ate",
+              "item": "wberry-0001"
+            },
+            {
+              "actor": "B",
+              "action": "eat",
+              "target": "wberry-0003",
+              "ok": true,
+              "event": "ate",
+              "item": "wberry-0003"
+            },
+            {
+              "actor": "C",
+              "action": "wait",
+              "target": null,
+              "ok": true
+            }
+          ],
+          "world": {
+            "tick": 3,
+            "bodies": [
+              {
+                "id": "A",
+                "x": 2,
+                "z": 2,
+                "alive": true,
+                "E": 57,
+                "S": 92.56828460010884
+              },
+              {
+                "id": "B",
+                "x": 4,
+                "z": 2,
+                "alive": true,
+                "E": 57,
+                "S": 92.56828460010884
+              },
+              {
+                "id": "C",
+                "x": 3,
+                "z": 3,
+                "alive": true,
+                "E": 38,
+                "S": 47.56828460010884
+              }
+            ],
+            "bushes": [
+              {
+                "id": "plant0",
+                "x": 3,
+                "z": 2,
+                "berries": 0
+              },
+              {
+                "id": "plant1",
+                "x": 2,
+                "z": 3,
+                "berries": 0
+              },
+              {
+                "id": "plant2",
+                "x": 4,
+                "z": 3,
+                "berries": 0
+              }
+            ]
+          }
+        },
+        {
+          "settlements": [
+            {
+              "actor": "A",
+              "action": "wait",
+              "target": null,
+              "ok": true
+            },
+            {
+              "actor": "B",
+              "action": "move",
+              "target": "east",
+              "ok": true
+            },
+            {
+              "actor": "C",
+              "action": "wait",
+              "target": null,
+              "ok": true
+            }
+          ],
+          "world": {
+            "tick": 4,
+            "bodies": [
+              {
+                "id": "A",
+                "x": 2,
+                "z": 2,
+                "alive": true,
+                "E": 57,
+                "S": 77.84033868641714
+              },
+              {
+                "id": "B",
+                "x": 5,
+                "z": 2,
+                "alive": true,
+                "E": 55,
+                "S": 77.84033868641714
+              },
+              {
+                "id": "C",
+                "x": 3,
+                "z": 3,
+                "alive": true,
+                "E": 38,
+                "S": 40
+              }
+            ],
+            "bushes": [
+              {
+                "id": "plant0",
+                "x": 3,
+                "z": 2,
+                "berries": 0
+              },
+              {
+                "id": "plant1",
+                "x": 2,
+                "z": 3,
+                "berries": 0
+              },
+              {
+                "id": "plant2",
+                "x": 4,
+                "z": 3,
+                "berries": 0
+              }
+            ]
+          }
+        },
+        {
+          "settlements": [
+            {
+              "actor": "A",
+              "action": "eat",
+              "target": "wberry-0002",
+              "ok": true,
+              "event": "ate",
+              "item": "wberry-0002"
+            },
+            {
+              "actor": "B",
+              "action": "move",
+              "target": "north",
+              "ok": true
+            },
+            {
+              "actor": "C",
+              "action": "move",
+              "target": "south",
+              "ok": true
+            }
+          ],
+          "world": {
+            "tick": 5,
+            "bodies": [
+              {
+                "id": "A",
+                "x": 2,
+                "z": 2,
+                "alive": true,
+                "E": 76,
+                "S": 100
+              },
+              {
+                "id": "B",
+                "x": 5,
+                "z": 1,
+                "alive": true,
+                "E": 53,
+                "S": 65.45566176354322
+              },
+              {
+                "id": "C",
+                "x": 3,
+                "z": 4,
+                "alive": true,
+                "E": 36,
+                "S": 33.63585661014858
+              }
+            ],
+            "bushes": [
+              {
+                "id": "plant0",
+                "x": 3,
+                "z": 2,
+                "berries": 0
+              },
+              {
+                "id": "plant1",
+                "x": 2,
+                "z": 3,
+                "berries": 0
+              },
+              {
+                "id": "plant2",
+                "x": 4,
+                "z": 3,
+                "berries": 0
+              }
+            ]
+          }
+        },
+        {
+          "settlements": [
+            {
+              "actor": "A",
+              "action": "wait",
+              "target": null,
+              "ok": true
+            },
+            {
+              "actor": "B",
+              "action": "move",
+              "target": "west",
+              "ok": true
+            },
+            {
+              "actor": "C",
+              "action": "move",
+              "target": "south",
+              "ok": true
+            }
+          ],
+          "world": {
+            "tick": 6,
+            "bodies": [
+              {
+                "id": "A",
+                "x": 2,
+                "z": 2,
+                "alive": true,
+                "E": 76,
+                "S": 84.08964152537145
+              },
+              {
+                "id": "B",
+                "x": 4,
+                "z": 1,
+                "alive": true,
+                "E": 51,
+                "S": 55.04143133502312
+              },
+              {
+                "id": "C",
+                "x": 3,
+                "z": 5,
+                "alive": true,
+                "E": 34,
+                "S": 28.284271247461902
+              }
+            ],
+            "bushes": [
+              {
+                "id": "plant0",
+                "x": 3,
+                "z": 2,
+                "berries": 0
+              },
+              {
+                "id": "plant1",
+                "x": 2,
+                "z": 3,
+                "berries": 0
+              },
+              {
+                "id": "plant2",
+                "x": 4,
+                "z": 3,
+                "berries": 0
+              }
+            ]
+          }
+        }
+      ],
+      "end": {
+        "tick": 13,
+        "bodies": [
+          {
+            "id": "A",
+            "x": 2,
+            "z": 2,
+            "alive": true,
+            "E": 37.5,
+            "S": 25
+          },
+          {
+            "id": "B",
+            "x": 4,
+            "z": 1,
+            "alive": true,
+            "E": 15.909788602214514,
+            "S": 16.363915440885805
+          },
+          {
+            "id": "C",
+            "x": 3,
+            "z": 5,
+            "alive": false,
+            "E": 0,
+            "S": 10
+          }
+        ],
+        "bushes": [
+          {
+            "id": "plant0",
+            "x": 3,
+            "z": 2,
+            "berries": 0
+          },
+          {
+            "id": "plant1",
+            "x": 2,
+            "z": 3,
+            "berries": 0
+          },
+          {
+            "id": "plant2",
+            "x": 4,
+            "z": 3,
+            "berries": 0
+          }
+        ]
+      },
+      "actors": [
+        {
+          "id": "A",
+          "collisions": [],
+          "meals": [
+            {
+              "item": "wberry-0001",
+              "acquired": 0,
+              "ate": 2
+            },
+            {
+              "item": "wberry-0002",
+              "acquired": 1,
+              "ate": 4
+            }
+          ],
+          "alive": true,
+          "next": null,
+          "recoveryLag": null
+        },
+        {
+          "id": "B",
+          "collisions": [
+            0
+          ],
+          "meals": [
+            {
+              "item": "wberry-0003",
+              "acquired": 1,
+              "ate": 2
+            }
+          ],
+          "alive": true,
+          "next": {
+            "actor": "B",
+            "action": "take",
+            "target": "plant2",
+            "ok": true,
+            "event": "harvested",
+            "item": "wberry-0003",
+            "sourceBush": "plant2"
+          },
+          "recoveryLag": 2
+        },
+        {
+          "id": "C",
+          "collisions": [
+            0,
+            1
+          ],
+          "meals": [],
+          "alive": false,
+          "next": {
+            "actor": "C",
+            "action": "take",
+            "target": "plant1",
+            "ok": false,
+            "reason": "depleted"
+          },
+          "recoveryLag": null
+        }
+      ],
+      "summary": {
+        "settled": 18,
+        "successful": 15,
+        "eligible": 2,
+        "recovered": 1,
+        "censored": [],
+        "eaters": 2,
+        "survivors": 2
+      }
+    }
+  }
+}
