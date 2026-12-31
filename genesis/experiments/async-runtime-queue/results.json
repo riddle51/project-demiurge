@@ -11,6 +11,7 @@
     "priorAuditedCommit": "c0177507df1eb8a5c2b5be73f40d12be1ab3f5bd",
     "auditCommit": "2b4bfa244ad7d3f1767be70697d56a713be70393",
     "recheckCommit": "7be10070ef51d4b312198c42aba921264794b17c",
+    "recheckB647Commit": "3b2b73c3ae71108b7e4253d693cd7ec2119a68e9",
     "worldEngine": "genesis/experiments/creature-bootstrap-repair/sim.cjs",
     "adapterLayer": "genesis/experiments/creature-logos-integration-audit/adapter.cjs",
     "logosVm": "genesis/experiments/logos-creature-boundary/vm.cjs",
@@ -308,8 +309,8 @@
         "id": "CE-5_stop_resume",
         "usedSubprocesses": true,
         "p0RepeatedCrashOk": true,
-        "run1JobId": "job-684f0dff-g2-4",
-        "run2JobId": "job-a48d4d88-g2-4",
+        "run1JobId": "job-7658cd29-g2-4",
+        "run2JobId": "job-e7a7dfe7-g2-4",
         "logicalIdempotencyKeyStable": true,
         "crossRunHarvestRejectedReason": "stale_incarnation",
         "run2BerriesHarvested": 0,
@@ -353,6 +354,7 @@
         "leakedPrivilegedKeys": [],
         "mutationThrew": true,
         "submitErrorContained": true,
+        "aQuarantinedOnSyncThrow": true,
         "syncBlockWarningCount": 1,
         "syncWarnLogged": true,
         "ok": true
@@ -452,6 +454,19 @@
         "ok": true
       }
     },
+    "ok": true
+  },
+  "boundaryConvergence": {
+    "name": "boundary_convergence",
+    "isRealModel": false,
+    "provenance": "mock_offline_worker",
+    "missingKeyRejected": true,
+    "promiseRejectQuarantined": true,
+    "syncThrowPolicySplit": true,
+    "realExternalDisabled": true,
+    "crossRollbackReconcileBlocked": true,
+    "crossRollbackOutboundBlocked": true,
+    "deferredExpiredSkipped": true,
     "ok": true
   },
   "allCounterexamplesPassed": true

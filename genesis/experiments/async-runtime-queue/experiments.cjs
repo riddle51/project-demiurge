@@ -27,11 +27,13 @@ const {
 } = require("./checkpoint.cjs");
 const {
   createRuntime,
+  createDispatchLedger,
   processReceipt,
   reconcileUnknownJob,
   enterSleep,
   wakeCreature,
   revokeGrant,
+  stepRuntimeTick,
   runDeterministic,
   runWallClockAsync,
   verifyRuntimeInvariants,
@@ -542,10 +544,14 @@ function runCE2Late() {
 }
 
 function runCE3FailedMissing() {
+  // Explicit pre-send refusal (definiteNotSent: true) is proven unstarted and may retry.
   const rtErr = createRuntime(exp4RepairScenario(), {
     worker: createScriptedMockWorker((req) => {
       if (req.actorId === "A" && req.epoch === 1) {
-        return { delayTicks: 1, receiptOverrides: { ok: false, error: "mock_503" } };
+        return {
+          delayTicks: 1,
+          receiptOverrides: { ok: false, error: "mock_503", definiteNotSent: true },
+        };
       }
       return { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
     }),
@@ -592,7 +598,6 @@ function runCE3FailedMissing() {
       return { delayTicks: 0, receiptOverrides: { intent: { op: "wait" } } };
     }),
     timeoutTicks: 2,
-    autoRetryOnUnknown: false,
   });
   runDeterministic(rtDrop, { ticks: 6 });
   const dispatchedBeforeReconcile = rtDrop.creatures.get("A").stats.wakesDispatched;
@@ -1156,6 +1161,7 @@ function runCE8WorkerIsolationAndSyncBoundary() {
   const submitErrLogged = rt.auditLog.some(
     (e) => e.kind === "worker_submit_error" && e.actorId === "A"
   );
+  const aQuarantinedOnSyncThrow = rt.creatures.get("A").unresolvedWake !== null;
   const syncWarnLogged = rt.auditLog.some((e) => e.kind === "worker_sync_block_warning");
 
   return {
@@ -1165,7 +1171,12 @@ function runCE8WorkerIsolationAndSyncBoundary() {
     payloadFrozen,
     leakedPrivilegedKeys,
     mutationThrew,
-    submitErrorContained: submitErrLogged && rt.world.bodies.get("B").alive && rt.world.bodies.get("C").alive,
+    submitErrorContained:
+      submitErrLogged &&
+      aQuarantinedOnSyncThrow &&
+      rt.world.bodies.get("B").alive &&
+      rt.world.bodies.get("C").alive,
+    aQuarantinedOnSyncThrow,
     syncBlockWarningCount: rt.queue.syncBlockWarnings,
     syncWarnLogged,
     ok:
@@ -1175,6 +1186,7 @@ function runCE8WorkerIsolationAndSyncBoundary() {
       leakedPrivilegedKeys.length === 0 &&
       mutationThrew &&
       submitErrLogged &&
+      aQuarantinedOnSyncThrow &&
       syncWarnLogged &&
       rt.queue.syncBlockWarnings >= 1,
   };
@@ -1563,6 +1575,188 @@ function runRecheck7be10070Checks() {
   };
 }
 
+// Holistic external execution boundary convergence checks (post Astra 3b2b73c3).
+async function runBoundaryConvergenceChecks() {
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+
+  // (a) Normal receipt omitting idempotencyKey is unconditionally rejected (harvests === 0).
+  const callsA = [];
+  const rtA = createRuntime(permissionContentionScenario(), {
+    wakeKind: "wake_intent",
+    worker: { submit(job) { if (job.actorId === "A") callsA.push(job); } },
+  });
+  stepRuntimeTick(rtA);
+  const noKeyReceipt = {
+    ...callsA[0],
+    receiptId: "old-no-key",
+    ok: true,
+    intent: { op: "harvest", dir: "east" },
+  };
+  delete noKeyReceipt.idempotencyKey;
+  const noKeyRes = processReceipt(rtA, noKeyReceipt);
+  stepRuntimeTick(rtA);
+
+  // (b) Promise rejection after worker acceptance is quarantined with 0 auto-resends.
+  const sentB = [];
+  const rtB = createRuntime(exp4RepairScenario(), {
+    wakeKind: "wake_intent",
+    worker: {
+      submit(job) {
+        if (job.actorId !== "A") return;
+        sentB.push(job);
+        if (sentB.length === 1) return Promise.reject(new Error("mock response lost after acceptance"));
+      },
+    },
+  });
+  stepRuntimeTick(rtB);
+  await new Promise((resolve) => setImmediate(resolve));
+  runDeterministic(rtB, { ticks: 3 });
+
+  // (c) Sync throw without definiteNotSent is quarantined; with definiteNotSent:true may retry.
+  let cUnknownCount = 0;
+  const rtC1 = createRuntime(exp4RepairScenario(), {
+    wakeKind: "wake_intent",
+    worker: {
+      submit(job) {
+        if (job.actorId !== "A") return;
+        cUnknownCount += 1;
+        throw new Error("ambiguous_sync_throw");
+      },
+    },
+  });
+  runDeterministic(rtC1, { ticks: 3 });
+
+  let cDefiniteCount = 0;
+  const rtC2 = createRuntime(exp4RepairScenario(), {
+    wakeKind: "wake_intent",
+    retryBackoffTicks: 0,
+    worker: {
+      submit(job, deliver) {
+        if (job.actorId !== "A") return;
+        cDefiniteCount += 1;
+        if (cDefiniteCount === 1) {
+          const err = new Error("proven_not_sent");
+          err.definiteNotSent = true;
+          throw err;
+        }
+        deliver({ ...job, receiptId: `ok-${job.jobId}`, ok: true, intent: { op: "wait" } });
+      },
+    },
+  });
+  runDeterministic(rtC2, { ticks: 2 });
+
+  // (d) Real external model execution is disabled fail-closed.
+  let realWorkerBlocked = false;
+  let realOptBlocked = false;
+  try {
+    createRuntime(exp4RepairScenario(), { worker: { isRealModel: true, submit() {} } });
+  } catch (err) {
+    realWorkerBlocked = /^EXTERNAL_EXECUTION_DISABLED:/.test(err.message);
+  }
+  try {
+    createRuntime(exp4RepairScenario(), { allowRealModel: true });
+  } catch (err) {
+    realOptBlocked = /^EXTERNAL_EXECUTION_DISABLED:/.test(err.message);
+  }
+
+  // (e) Out-of-snapshot dispatchLedger blocks both replayed reconciliation AND duplicate outbound submit.
+  const ledgerE1 = createDispatchLedger();
+  const callsE1 = [];
+  const rtE1Seed = createRuntime(exp4RepairScenario(), {
+    wakeKind: "wake_intent",
+    dispatchLedger: ledgerE1,
+    worker: { submit(job) { if (job.actorId === "A") callsE1.push(job); } },
+  });
+  stepRuntimeTick(rtE1Seed);
+  const rawE1 = copy(serializeCheckpoint(rtE1Seed));
+  const rE1a = restoreCheckpoint(copy(rawE1), {
+    dispatchLedger: ledgerE1,
+    worker: { submit(job) { if (job.actorId === "A") callsE1.push(job); } },
+  });
+  const e1RecA = reconcileUnknownJob(rE1a, "A", "wake", {
+    outcome: "confirmed_absent",
+    jobId: callsE1[0].jobId,
+    idempotencyKey: callsE1[0].idempotencyKey,
+  });
+  stepRuntimeTick(rE1a);
+  const rE1b = restoreCheckpoint(copy(rawE1), {
+    dispatchLedger: ledgerE1,
+    worker: { submit(job) { if (job.actorId === "A") callsE1.push(job); } },
+  });
+  const e1RecB = reconcileUnknownJob(rE1b, "A", "wake", {
+    outcome: "confirmed_absent",
+    jobId: callsE1[0].jobId,
+    idempotencyKey: callsE1[0].idempotencyKey,
+  });
+  stepRuntimeTick(rE1b);
+
+  const ledgerE2 = createDispatchLedger();
+  const callsE2 = [];
+  const rawE2 = copy(
+    serializeCheckpoint(createRuntime(permissionContentionScenario(), { wakeKind: "wake_intent" }))
+  );
+  const rE2a = restoreCheckpoint(copy(rawE2), {
+    recoveryPolicy: "fail_inflight_and_requeue",
+    confirmUnresolvedCancelled: true,
+    dispatchLedger: ledgerE2,
+    worker: { submit(job) { if (job.actorId === "A") callsE2.push(job); } },
+  });
+  stepRuntimeTick(rE2a);
+  const rE2b = restoreCheckpoint(copy(rawE2), {
+    recoveryPolicy: "fail_inflight_and_requeue",
+    confirmUnresolvedCancelled: true,
+    dispatchLedger: ledgerE2,
+    worker: { submit(job) { if (job.actorId === "A") callsE2.push(job); } },
+  });
+  stepRuntimeTick(rE2b);
+
+  // (f) Deferred setImmediate skips worker.submit() if job expired before callback ran.
+  let deferredCalls = 0;
+  const rtF = createRuntime(exp4RepairScenario(), {
+    wakeKind: "wake_intent",
+    dispatchMode: "deferred",
+    timeoutTicks: 1,
+    worker: { submit(job) { if (job.actorId === "A") deferredCalls += 1; } },
+  });
+  stepRuntimeTick(rtF); // dispatches tick 0 (deadline 1)
+  stepRuntimeTick(rtF); // tick 1 expires job before setImmediate fires
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const checks = {
+    missingKeyRejected:
+      noKeyRes.accepted === false &&
+      noKeyRes.reason === "missing_identity" &&
+      rtA.world.stats.berriesHarvested === 0,
+    promiseRejectQuarantined:
+      sentB.length === 1 &&
+      new Set(sentB.map((j) => j.idempotencyKey)).size === 1 &&
+      rtB.creatures.get("A").unresolvedWake !== null,
+    syncThrowPolicySplit:
+      cUnknownCount === 1 &&
+      rtC1.creatures.get("A").unresolvedWake !== null &&
+      cDefiniteCount === 2 &&
+      rtC2.creatures.get("A").stats.wakesAccepted === 1,
+    realExternalDisabled: realWorkerBlocked && realOptBlocked,
+    crossRollbackReconcileBlocked:
+      e1RecA.ok === true &&
+      e1RecB.ok === false &&
+      e1RecB.reason === "already_reconciled_in_ledger" &&
+      callsE1.length === 2,
+    crossRollbackOutboundBlocked:
+      callsE2.length === 1 &&
+      ledgerE2.blockedSubmits.length >= 1 &&
+      rE2b.creatures.get("A").unresolvedWake?.reason === "duplicate_outbound_blocked",
+    deferredExpiredSkipped: deferredCalls === 0,
+  };
+
+  return {
+    name: "boundary_convergence",
+    ...FIXTURE_META,
+    ...checks,
+    ok: Object.values(checks).every(Boolean),
+  };
+}
+
 async function runAllExperiments({ includeSubprocessTest = true } = {}) {
   const exp0 = runExp0ZeroLatencyParity();
   const exp1 = runExp1DelayedWakeMatrix();
@@ -1585,6 +1779,7 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
   };
   const audit2b4bfa24Inverted = runAudit2b4bfa24InvertedChecks();
   const recheck7be10070 = runRecheck7be10070Checks();
+  const boundaryConvergence = await runBoundaryConvergenceChecks();
 
   return {
     schemaVersion: 2,
@@ -1598,6 +1793,7 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
       priorAuditedCommit: "c0177507df1eb8a5c2b5be73f40d12be1ab3f5bd",
       auditCommit: "2b4bfa244ad7d3f1767be70697d56a713be70393",
       recheckCommit: "7be10070ef51d4b312198c42aba921264794b17c",
+      recheckB647Commit: "3b2b73c3ae71108b7e4253d693cd7ec2119a68e9",
       worldEngine: "genesis/experiments/creature-bootstrap-repair/sim.cjs",
       adapterLayer: "genesis/experiments/creature-logos-integration-audit/adapter.cjs",
       logosVm: "genesis/experiments/logos-creature-boundary/vm.cjs",
@@ -1612,8 +1808,12 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
     exp5,
     audit2b4bfa24Inverted,
     recheck7be10070,
+    boundaryConvergence,
     allCounterexamplesPassed:
-      exp5.cases.every((c) => c.ok) && audit2b4bfa24Inverted.ok && recheck7be10070.ok,
+      exp5.cases.every((c) => c.ok) &&
+      audit2b4bfa24Inverted.ok &&
+      recheck7be10070.ok &&
+      boundaryConvergence.ok,
   };
 }
 
@@ -1633,5 +1833,6 @@ module.exports = {
   runCE8WorkerIsolationAndSyncBoundary,
   runAudit2b4bfa24InvertedChecks,
   runRecheck7be10070Checks,
+  runBoundaryConvergenceChecks,
   runAllExperiments,
 };

@@ -274,6 +274,7 @@ async function cmdVerify() {
     ce8_workerIsolationAndSyncBoundary: byId["CE-8_worker_isolation_and_sync_boundary"]?.ok === true,
     audit_2b4bfa24_inverted: results.audit2b4bfa24Inverted?.ok === true,
     recheck_7be10070_closed: results.recheck7be10070?.ok === true,
+    boundary_convergence_verified: results.boundaryConvergence?.ok === true,
     exp5_allCounterexamples: results.allCounterexamplesPassed,
   };
   const allOk = Object.values(checks).every(Boolean);

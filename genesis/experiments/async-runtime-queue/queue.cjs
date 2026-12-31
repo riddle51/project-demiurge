@@ -36,7 +36,14 @@ const { performance } = require("node:perf_hooks");
 const repairSim = require("../creature-bootstrap-repair/sim.cjs");
 const adapter = require("../creature-logos-integration-audit/adapter.cjs");
 const logosVm = require("../logos-creature-boundary/vm.cjs");
-const { compileLogosSource, canonicalJson, sha256Hex, completeWorldDigest } = require("./checkpoint.cjs");
+const {
+  compileLogosSource,
+  canonicalJson,
+  sha256Hex,
+  completeWorldDigest,
+  assertOfflineWorker,
+  createDispatchLedger,
+} = require("./checkpoint.cjs");
 
 const TERMINAL_VM_STATUSES = new Set(["done", "return", "horizon", "fault"]);
 
@@ -83,6 +90,7 @@ function createCreatureSlot(bodySpec) {
 }
 
 function createRuntime(config, options = {}) {
+  assertOfflineWorker(options.worker, options);
   const world = repairSim.createWorld(config);
   const creatures = new Map();
   for (const spec of config.bodies) {
@@ -99,7 +107,6 @@ function createRuntime(config, options = {}) {
     maxWakeRetries: options.maxWakeRetries ?? 3,
     retryBackoffTicks: options.retryBackoffTicks ?? 1,
     maxCompactSummaryLen: options.maxCompactSummaryLen ?? 256,
-    autoRetryOnUnknown: options.autoRetryOnUnknown ?? false,
     dispatchMode: options.dispatchMode ?? "immediate", // "immediate" | "deferred"
     maxSyncSubmitMs: options.maxSyncSubmitMs ?? 10,
     stalePolicy: {
@@ -129,6 +136,7 @@ function createRuntime(config, options = {}) {
       lastTickSyncSubmits: 0,
     },
     worker: options.worker ?? null,
+    dispatchLedger: options.dispatchLedger ?? null,
     tickLog: [],
     auditLog: [],
   };
@@ -222,12 +230,14 @@ function processReceipt(rt, receipt, hooks = {}) {
   }
   const { receiptId, jobId, actorId, incarnationId, runGeneration, epoch, idempotencyKey } = receipt;
 
-  // 0. Required identity fields (fail closed; no optional runGeneration bypass)
+  // 0. Required 7-field identity binding (fail closed; zero optional bypasses)
   if (
     typeof receiptId !== "string" ||
     !receiptId ||
     typeof jobId !== "string" ||
     !jobId ||
+    typeof idempotencyKey !== "string" ||
+    !idempotencyKey ||
     typeof actorId !== "string" ||
     !actorId ||
     typeof incarnationId !== "string" ||
@@ -266,7 +276,7 @@ function processReceipt(rt, receipt, hooks = {}) {
   if (job.actorId !== actorId) {
     return recordRejection(rt, actorId, receipt, "actor_mismatch", { expectedActor: job.actorId });
   }
-  if (idempotencyKey !== undefined && idempotencyKey !== job.idempotencyKey) {
+  if (idempotencyKey !== job.idempotencyKey) {
     return recordRejection(rt, actorId, receipt, "idempotency_key_mismatch");
   }
 
@@ -311,7 +321,7 @@ function processReceipt(rt, receipt, hooks = {}) {
     });
   }
 
-  // 7. Deadline / Late check
+  // 7. Deadline / Late check (unconditionally quarantined; never auto-resent)
   if (rt.world.tick > job.deadlineTick) {
     job.status = "expired_unknown";
     job.resolvedTick = rt.world.tick;
@@ -319,15 +329,7 @@ function processReceipt(rt, receipt, hooks = {}) {
     clearJobPointer(slot, job);
     if (job.kind === "compact") slot.stats.compactsExpired += 1;
     else slot.stats.wakesExpired += 1;
-    if (rt.options.autoRetryOnUnknown) {
-      if (job.kind === "compact") slot.compactStatus = "failed";
-      else {
-        slot.wakeRetries += 1;
-        slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
-      }
-    } else {
-      quarantineUnknownOutcome(rt, slot, job, "late_expired_unknown_outcome");
-    }
+    quarantineUnknownOutcome(rt, slot, job, "late_expired_unknown_outcome");
     return recordRejection(rt, job.actorId, receipt, "late_expired", {
       deadlineTick: job.deadlineTick,
     });
@@ -368,29 +370,14 @@ function processReceipt(rt, receipt, hooks = {}) {
   }
 
   // 9. Transport/payload validation & application
+  // Single boundary rule: any failure not explicitly proven definiteNotSent is quarantined as unknown.
   if (receipt.ok === false || receipt.error) {
-    job.status = "failed";
-    job.resolvedTick = rt.world.tick;
-    job.resolutionReason = receipt.error ? String(receipt.error) : "transport_error";
-    clearJobPointer(slot, job);
-    if (job.kind === "compact") {
-      slot.stats.compactsFailed += 1;
-      slot.compactStatus = "failed";
-    } else {
-      slot.stats.wakesFailed += 1;
-      slot.wakeRetries += 1;
-      slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
-    }
-    rt.auditLog.push({
-      tick: rt.world.tick,
-      kind: "job_failed",
-      actorId: job.actorId,
-      jobId: job.jobId,
-      jobKind: job.kind,
+    const reason = receipt.error ? String(receipt.error) : "transport_error";
+    return handleAmbiguousFailure(rt, job, reason, {
+      definiteNotSent: receipt.definiteNotSent === true,
+      auditKind: "job_failed",
       receiptId,
-      reason: job.resolutionReason,
     });
-    return { accepted: false, reason: job.resolutionReason };
   }
 
   if (job.kind === "wake_program") {
@@ -534,15 +521,7 @@ function sweepExpiredJobs(rt) {
       if (slot) {
         if (job.kind === "compact") slot.stats.compactsExpired += 1;
         else slot.stats.wakesExpired += 1;
-        if (rt.options.autoRetryOnUnknown) {
-          if (job.kind === "compact") slot.compactStatus = "failed";
-          else {
-            slot.wakeRetries += 1;
-            slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
-          }
-        } else {
-          quarantineUnknownOutcome(rt, slot, job, "timeout_unknown_outcome");
-        }
+        quarantineUnknownOutcome(rt, slot, job, "timeout_unknown_outcome");
       }
       rt.auditLog.push({
         tick: rt.world.tick,
@@ -589,6 +568,9 @@ function reconcileUnknownJob(rt, actorId, lane, decision = {}) {
   if (rt.queue.reconciledDecisions.has(unresolved.jobId)) {
     return rejectReconcile(rt, actorId, lane, decision, "already_reconciled");
   }
+  if (rt.dispatchLedger?.decisionsByJobId.has(unresolved.jobId)) {
+    return rejectReconcile(rt, actorId, lane, decision, "already_reconciled_in_ledger");
+  }
 
   const { outcome, receipt = null } = decision;
   if (outcome === "confirmed_absent" || outcome === "confirmed_failed") {
@@ -628,6 +610,11 @@ function reconcileUnknownJob(rt, actorId, lane, decision = {}) {
       idempotencyKey: unresolved.idempotencyKey,
       oldIncarnationId: unresolved.oldIncarnationId,
       epoch: unresolved.epoch,
+      atTick: rt.world.tick,
+    });
+    rt.dispatchLedger?.decisionsByJobId.set(unresolved.jobId, {
+      outcome,
+      idempotencyKey: unresolved.idempotencyKey,
       atTick: rt.world.tick,
     });
     rt.auditLog.push({
@@ -773,6 +760,11 @@ function reconcileUnknownJob(rt, actorId, lane, decision = {}) {
       receiptKey,
       atTick: rt.world.tick,
     });
+    rt.dispatchLedger?.decisionsByJobId.set(unresolved.jobId, {
+      outcome,
+      idempotencyKey: unresolved.idempotencyKey,
+      atTick: rt.world.tick,
+    });
     rt.auditLog.push({
       tick: rt.world.tick,
       kind: "unknown_job_reconciled",
@@ -839,7 +831,73 @@ function revokeGrant(rt, actorId, op) {
   return true;
 }
 
+// Unified fail-closed failure handler: any error that is not explicitly proven
+// definiteNotSent is quarantined as unknown so it can never trigger auto-resend.
+function handleAmbiguousFailure(
+  rt,
+  job,
+  reason,
+  { definiteNotSent = false, auditKind = "job_failed", receiptId = null } = {}
+) {
+  if (job.status !== "in_flight") {
+    rt.auditLog.push({
+      tick: rt.world.tick,
+      kind: "worker_submit_late_error",
+      actorId: job.actorId,
+      jobId: job.jobId,
+      priorStatus: job.status,
+      reason,
+    });
+    return { accepted: false, reason: "job_not_in_flight" };
+  }
+  const slot = rt.creatures.get(job.actorId);
+  const body = rt.world.bodies.get(job.actorId);
+  if (!body || !body.alive || !slot || slot.mode === "dead") {
+    job.status = "cancelled_dead";
+    job.resolvedTick = rt.world.tick;
+    job.resolutionReason = "actor_dead";
+    clearJobPointer(slot, job);
+    return { accepted: false, reason: "stale_dead" };
+  }
+
+  job.resolvedTick = rt.world.tick;
+  job.resolutionReason = reason;
+  clearJobPointer(slot, job);
+  if (job.kind === "compact") slot.stats.compactsFailed += 1;
+  else slot.stats.wakesFailed += 1;
+
+  if (definiteNotSent) {
+    job.status = "failed";
+    if (job.kind === "compact") {
+      slot.compactStatus = "failed";
+    } else {
+      slot.wakeRetries += 1;
+      slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
+    }
+    const ledgerEntry = rt.dispatchLedger?.outboundByKey.get(job.idempotencyKey);
+    if (ledgerEntry && ledgerEntry.jobId === job.jobId) {
+      ledgerEntry.status = "definite_not_sent";
+    }
+  } else {
+    job.status = "unknown_outcome_failed";
+    quarantineUnknownOutcome(rt, slot, job, reason);
+  }
+
+  rt.auditLog.push({
+    tick: rt.world.tick,
+    kind: auditKind,
+    actorId: job.actorId,
+    jobId: job.jobId,
+    jobKind: job.kind,
+    receiptId,
+    definiteNotSent,
+    reason,
+  });
+  return { accepted: false, reason };
+}
+
 function invokeWorkerSubmit(rt, job, frozenRequest, deliver) {
+  if (job.status !== "in_flight") return;
   const start = performance.now();
   try {
     // Strictly 2 arguments: immutable request + opaque deliver callback. Never passes rt/world.
@@ -858,46 +916,27 @@ function invokeWorkerSubmit(rt, job, frozenRequest, deliver) {
     }
     if (maybePromise && typeof maybePromise.then === "function") {
       maybePromise.then(null, (err) => {
-        scheduleReceipt(
+        handleAmbiguousFailure(
           rt,
+          job,
+          `worker_submit_async_error: ${err?.message || String(err)}`,
           {
-            receiptId: `err-${job.jobId}`,
-            jobId: job.jobId,
-            idempotencyKey: job.idempotencyKey,
-            actorId: job.actorId,
-            incarnationId: job.incarnationId,
-            runGeneration: job.runGeneration,
-            epoch: job.epoch,
-            ok: false,
-            error: `worker_submit_async_error: ${err?.message || String(err)}`,
-          },
-          rt.world.tick
+            definiteNotSent: err?.definiteNotSent === true,
+            auditKind: "worker_submit_async_error",
+          }
         );
       });
     }
   } catch (err) {
-    const slot = rt.creatures.get(job.actorId);
-    job.status = "failed";
-    job.resolvedTick = rt.world.tick;
-    job.resolutionReason = "worker_submit_error";
-    clearJobPointer(slot, job);
-    if (slot) {
-      if (job.kind === "compact") {
-        slot.stats.compactsFailed += 1;
-        slot.compactStatus = "failed";
-      } else {
-        slot.stats.wakesFailed += 1;
-        slot.wakeRetries += 1;
-        slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
+    handleAmbiguousFailure(
+      rt,
+      job,
+      `worker_submit_error: ${err?.message || String(err)}`,
+      {
+        definiteNotSent: err?.definiteNotSent === true,
+        auditKind: "worker_submit_error",
       }
-    }
-    rt.auditLog.push({
-      tick: rt.world.tick,
-      kind: "worker_submit_error",
-      actorId: job.actorId,
-      jobId: job.jobId,
-      message: err?.message || String(err),
-    });
+    );
   }
 }
 
@@ -939,6 +978,33 @@ function dispatchJob(rt, slot, kind, payload, stalePolicyOverride = null) {
     resolvedTick: null,
     resolutionReason: null,
   };
+  if (rt.dispatchLedger) {
+    const prior = rt.dispatchLedger.outboundByKey.get(idempotencyKey);
+    if (prior && prior.status !== "definite_not_sent") {
+      job.status = "blocked_duplicate_outbound";
+      job.resolvedTick = rt.world.tick;
+      job.resolutionReason = "duplicate_outbound_blocked";
+      rt.dispatchLedger.blockedSubmits.push({
+        jobId,
+        idempotencyKey,
+        priorJobId: prior.jobId,
+        actorId: slot.id,
+        atTick: rt.world.tick,
+      });
+      rt.queue.jobs.set(jobId, job);
+      quarantineUnknownOutcome(rt, slot, job, "duplicate_outbound_blocked");
+      return job;
+    }
+    rt.dispatchLedger.outboundByKey.set(idempotencyKey, {
+      jobId,
+      incarnationId: rt.incarnationId,
+      actorId: slot.id,
+      kind,
+      status: "outbound_pending",
+      atTick: rt.world.tick,
+    });
+  }
+
   rt.queue.jobs.set(jobId, job);
 
   if (isCompact) {
@@ -1315,6 +1381,8 @@ function createSummary(rt) {
 
 module.exports = {
   createRuntime,
+  createDispatchLedger,
+  assertOfflineWorker,
   makeReceiptKey,
   scheduleReceipt,
   submitImmediateReceipt,

@@ -103,17 +103,48 @@
 | **07 旧确认释放新任务** | PASS（缺陷复现：产生第 3 次提交） | PASS（缺陷复现：产生第 3 次提交） | **PASS**：重放旧 `confirmed_absent` 拒 `reconcile_job_mismatch`，`callsCount` 保持 `2`，第二任务保持隔离 |
 | **08 恢复回滚与稳定键** | PASS（缺陷复现：键不同） | FAIL（键已稳定为相同值） | **PASS**：未对账前 0 自动重发；裸 `{ outcome: "confirmed_absent" }` 双双拒 `missing_reconcile_identity`；显式携带原 `jobId`/`idempotencyKey` 后两次回滚提交 `payloadsIdentical = true`、`attemptIdsDistinct = true`、`logicalIdempotencyKeyStable = true` |
 
-**独立复核状态**：可提交 Astra 独立离线复核（覆盖 `01`–`08`）；本模块仍限定于离线 mock / 冻结样本，不接入真实模型、外部计费账本或 `main`。
+**外部执行边界收敛（针对 Astra `3b2b73c3`）**：
+
+在 `b6475b8` 通过原 `01`–`08` 验收后，针对 `RECHECK-b6475b8.md` 指出的外部边界风险做了整体收敛（未再逐条堆补丁）：
+
+1. **真实外部执行默认禁用（fail-closed）**：`assertOfflineWorker()` 拒绝 `worker.isRealModel === true` 与 `allowRealModel: true`（抛出 `EXTERNAL_EXECUTION_DISABLED`）；移除 `autoRetryOnUnknown` 开关，未知结果一律隔离。
+2. **普通回执无条件 7 字段完整绑定**：`processReceipt` 强制要求 `receiptId`、`jobId`、`idempotencyKey`、`actorId`、`incarnationId`、`runGeneration`、`epoch` 全部齐全，并无条件核对 `idempotencyKey === job.idempotencyKey`。
+3. **统一模糊失败隔离规则（`handleAmbiguousFailure`）**：同步抛错、Promise 拒绝以及未显式声明 `definiteNotSent: true` 的失败回执一律归入 `unknown_outcome_failed` 并隔离（0 自动重发）；仅在证明未发出（`definiteNotSent: true`）或已完成响应的编译/载荷错误时允许退避重试；`deferred` (`setImmediate`) 回调若发现任务已过期或主体已死亡则直接跳过 `worker.submit()`。
+4. **快照外最小跨回滚守卫（`createDispatchLedger`）**：`outboundByKey` 在出站前登记并阻止同逻辑键重复出站（除非明确 `definite_not_sent`）；`decisionsByJobId` 在快照外阻止回滚后重放旧对账决定。
+
+| 边界观察项（`3b2b73c3:recheck-b6475b8.cjs`） | 收敛前（`b6475b8`） | 收敛后（当前定稿） |
+| --- | --- | --- |
+| 普通回执删掉 `idempotencyKey` | `accepted = true`, `harvests = 1` | **`accepted = false` (`missing_identity`), `harvests = 0`** |
+| Worker 接单后 `Promise.reject` | `mock submit ticks [ 0, 2 ]`, `distinct keys 2` | **`mock submit ticks [ 0 ]`, `distinct keys 1`**（0 自动重发，已隔离） |
+| 原 `01`–`08` 回归（`recheck-b6475b8.cjs`） | 8/8 PASS | **9/9 PASS**（含边界观察用例） |
+| 跨回滚共享 `dispatchLedger` | 快照内 `reconciledDecisions` 无法防回滚 | **重复对账拒 `already_reconciled_in_ledger`，重复出站拦截 `duplicate_outbound_blocked`（仅 1 次出站）** |
 
 ---
 
-## 五、待决正式设计边界（不擅自定稿）
+## 五、实际可支持的能力 vs 明确不支持的范围（定稿边界）
+
+### 实际可支持（离线研究基线，已验证）
+- 冻结样本与离线 mock worker 下的三 Creature 非阻塞 4 阶段 World Tick（单一代理延迟 Wake / 睡眠 / Compact 不阻塞时钟或其他代理）。
+- 未修改 `repair/sim.cjs` 作为唯一物理与结算复核权威（撤权、耗尽、争用全部在结算时刻复核）。
+- 完整 7 字段回执绑定、`(incarnationId, jobId, receiptId)` + `idempotencyKey` 双层防重、`unknown` 结果默认隔离、严格双参数冻结 worker 隔离、`completeWorldDigest` 全配置敏感摘要。
+- 静息边界（无活跃 VM）检查点暂停/恢复（双 OS 进程 SHA-256 逐位一致）；单进程内存/传入共享 `dispatchLedger` 时的跨回滚出站/对账防重。
+
+### 明确不支持（未实现或已禁用）
+- **不支持真实外部模型 / 计费服务调用**：`EXTERNAL_EXECUTION_DISABLED` fail-closed 拦截。
+- **不承诺外部 exactly-once**：单靠本地快照与相同 `idempotencyKey` 无法保证外部服务仅执行一次；未接跨进程持久化 outbox、外部可查询状态账本与服务端幂等实现。
+- **不支持硬实时调度**：`dispatchMode: "deferred"`（`setImmediate`）仍共享 Node.js 事件循环，仅保证提交不在 `stepRuntimeTick()` 同步栈内执行。
+- **不支持通用活跃 VM 堆无损持久化**：遇活跃 VM 默认抛出 `UNSUPPORTED_MID_VM_CHECKPOINT`。
+- **不包含正式世界/生命法则决定**：睡眠精力恢复、饥饿/零精力、刺激唤醒阈值与 Dream 机制仍待 Scarlett 正式定稿。
+
+---
+
+## 六、待决正式设计边界（不擅自定稿）
 - 通用活跃 VM 堆（含对象图别名与冻结标记）的跨进程无损持久化暂缓，待真正有跨进程断点续跑需求时再评估。
-- 睡眠精力恢复、饥饿/零精力法则、刺激唤醒阈值、Dream 机制、以及真实模型服务的硬进程隔离与实时 Tick 节奏，仍待 Scarlett 正式定稿。
+- 睡眠精力恢复、饥饿/零精力法则、刺激唤醒阈值、Dream 机制、外部持久化 outbox/对账协议，以及真实模型服务的硬进程隔离与实时 Tick 节奏，仍待 Scarlett 正式定稿。
 
 ---
 
-## 六、复现命令
+## 七、复现命令
 
 ```sh
 node genesis/experiments/async-runtime-queue/cli.cjs --help
@@ -128,6 +159,6 @@ node --test genesis/experiments/creature-logos-integration-audit/test_integratio
 ### 证据限制与 Provenance（按 `AGENTS.md`）
 - **限制**：仅覆盖 Node.js `v24.22.3` / `win32` 下的离线 mock 与冻结小地图场景；`aWorkerElapsedMs` 依赖 OS 定时器粒度；未测真实 LLM API、真实跨进程 DB 锁或恶意同步死循环抢占。
 - **Adapted from** 项目内 [sim.cjs](../creature-bootstrap-repair/sim.cjs)（`480c9695`）、[adapter.cjs](../creature-logos-integration-audit/adapter.cjs)（`f63fd713`）、[vm.cjs / parse_py.cjs / parse_js.cjs / runner.cjs](../logos-creature-boundary/)（`040f092b`）。
-- **Compared against** [compact-rest.test.cjs](../../tests/compact-rest.test.cjs)、`sim.cjs:fingerprint()` 以及 Astra 独立审计 `research/genesis-async-runtime-audit-2026-12-31` @ `2b4bfa244ad7d3f1767be70697d56a713be70393`（`reproduce.cjs`）与复验 `7be10070ef51d4b312198c42aba921264794b17c`（`RECHECK-d18ab9e.md`、`recheck-d18ab9e.cjs`）。
+- **Compared against** [compact-rest.test.cjs](../../tests/compact-rest.test.cjs)、`sim.cjs:fingerprint()` 以及 Astra 独立审计 `research/genesis-async-runtime-audit-2026-12-31` @ `2b4bfa244ad7d3f1767be70697d56a713be70393`（`reproduce.cjs`）、`7be10070ef51d4b312198c42aba921264794b17c`（`RECHECK-d18ab9e.md`、`recheck-d18ab9e.cjs`）与 `3b2b73c3ae71108b7e4253d693cd7ec2119a68e9`（`RECHECK-b6475b8.md`、`recheck-b6475b8.cjs`）。
 - **Inspired by** `REFERENCES.md` 中的 `SWARM_STEP` 与 `PZ_PARALLEL`。
 - **Original work**：本目录全部模块、实验与反例均为原创隔离研究设计，无第三方代码复制，无研究引用混入 mock 提示。

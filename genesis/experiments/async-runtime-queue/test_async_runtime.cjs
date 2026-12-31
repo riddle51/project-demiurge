@@ -28,6 +28,7 @@ const {
   runCE8WorkerIsolationAndSyncBoundary,
   runAudit2b4bfa24InvertedChecks,
   runRecheck7be10070Checks,
+  runBoundaryConvergenceChecks,
 } = require("./experiments.cjs");
 const {
   createRuntime,
@@ -243,6 +244,18 @@ test("Astra 7be10070 recheck (06-08): strict reconciliation identity, single rec
   ]);
   assert.equal(res.cases.recheck08.attemptIdsDistinct, true);
   assert.equal(res.cases.recheck08.logicalIdempotencyKeyStable, true);
+});
+
+test("External execution boundary convergence: full 7-field receipt binding, ambiguous-failure quarantine, real-model gate, and cross-rollback dispatchLedger", async () => {
+  const res = await runBoundaryConvergenceChecks();
+  assert.equal(res.ok, true);
+  assert.equal(res.missingKeyRejected, true);
+  assert.equal(res.promiseRejectQuarantined, true);
+  assert.equal(res.syncThrowPolicySplit, true);
+  assert.equal(res.realExternalDisabled, true);
+  assert.equal(res.crossRollbackReconcileBlocked, true);
+  assert.equal(res.crossRollbackOutboundBlocked, true);
+  assert.equal(res.deferredExpiredSkipped, true);
 });
 
 test("Checkpoint integrity: tampered energy fails conservation and tampered grants fails SHA-256 digest", () => {

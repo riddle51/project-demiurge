@@ -58,6 +58,23 @@ function isVmLive(vmEntry) {
   return Boolean(vmEntry && !TERMINAL_VM_STATUSES.has(vmEntry.proc.status));
 }
 
+// Fail-closed gate keeping this isolated research runtime strictly offline.
+function assertOfflineWorker(worker, options = {}) {
+  if (options?.allowRealModel === true || worker?.isRealModel === true) {
+    throw new Error(
+      "EXTERNAL_EXECUTION_DISABLED: offline mock/frozen-sample runtime forbids real external model execution"
+    );
+  }
+}
+
+function createDispatchLedger() {
+  return {
+    outboundByKey: new Map(),
+    decisionsByJobId: new Map(),
+    blockedSubmits: [],
+  };
+}
+
 // Complete cryptographic world digest covering all state and physics config fields that
 // govern future evolution of unmodified sim.cjs.
 function completeWorldDigest(state) {
@@ -398,8 +415,11 @@ function restoreCheckpoint(
     recoveryPolicy = "quarantine_unknown",
     confirmUnresolvedCancelled = false,
     worker = null,
+    dispatchLedger = null,
+    allowRealModel = false,
   } = {}
 ) {
+  assertOfflineWorker(worker, { allowRealModel });
   if (!raw || raw.schemaVersion !== SCHEMA_VERSION) {
     throw new Error(`Unsupported checkpoint schemaVersion: ${raw?.schemaVersion}`);
   }
@@ -576,6 +596,7 @@ function restoreCheckpoint(
       lastTickSyncSubmits: 0,
     },
     worker,
+    dispatchLedger,
     tickLog: JSON.parse(JSON.stringify(raw.tickLog)),
     auditLog,
     recoveryInfo: {
@@ -611,6 +632,8 @@ module.exports = {
   sha256Hex,
   compileLogosSource,
   isVmLive,
+  assertOfflineWorker,
+  createDispatchLedger,
   completeWorldDigest,
   completeRuntimeDigest,
   serializeWorld,
