@@ -329,6 +329,10 @@
   }
 
   function formatEventText(ev) {
+    if (ev.kind === "craft_failed") return `${ev.actor} 制造失败 · ${ev.reason}`;
+    if (ev.kind === "craft_started") return `${ev.actor} 开始制造 · T${ev.due} 结算`;
+    if (ev.kind === "craft_completed") return `${ev.actor} 制成 ${ev.type}`;
+    if (ev.kind === "recipe_registered") return `登记配方 ${ev.recipeId}`;
     const k = KIND_LABELS[ev.kind] || ev.kind;
     if (ev.kind === "moved") {
       return `${ev.actor} 移至 (${ev.to?.[0]},${ev.to?.[1]})`;
@@ -378,8 +382,10 @@
     if (frame?.phase === "passive") return body.score?.goal ? "存活✓" : "存活";
     const isModel = frame?.phase === "model";
     const mine = events.filter((e) => e.actor === body.id && e.kind !== "time_skip" && (isModel || e.kind !== "wait"));
+    if (body.localObs?.self?.busy) return body.localObs.self.last?.ok === false ? "冷却中" : "制造中";
     if (!mine.length) return Number.isFinite(body.load) && body.load > 0 ? `携${body.load}` : "";
     const last = mine[mine.length - 1];
+    if (last.kind === "craft_completed") return "制成✓";
     if (last.kind === "harvested") return isModel ? "采摘✓" : "采摘+1";
     if (last.kind === "ate") return isModel ? "进食✓" : "进食";
     if (last.kind === "picked_up") return "拾取";
@@ -527,7 +533,7 @@
 
     function isLiveSteppable() {
       if (serverMode && serverConnected) return serverLiveSteppable;
-      return Boolean(liveSession);
+      return Boolean(liveSession && !liveSession.finished);
     }
 
     function scheduleDraw() {
@@ -810,7 +816,17 @@
         if (body.alive && body.inventory?.length) {
           const hasBerry = body.inventory.some((it) => it.type === "berry");
           const hSize = Math.max(11, Math.round(size * 0.42));
-          ctx.drawImage(hasBerry ? berryImg : stickImg, Math.round(cx + size * 0.18), Math.round(cy - size * 0.12), hSize, hSize);
+          const hx = Math.round(cx + size * 0.18), hy = Math.round(cy - size * 0.12);
+          if (body.inventory.some(it => it.type === "harvest_hook")) {
+            const p = Math.max(2, Math.round(hSize / 7));
+            ctx.fillStyle = "#543410";
+            ctx.fillRect(hx + p, hy + 2*p, 2*p, 5*p);
+            ctx.fillStyle = "#254954";
+            ctx.fillRect(hx, hy, 6*p, 2*p);
+            ctx.fillRect(hx + 4*p, hy + p, 2*p, 3*p);
+          } else {
+            ctx.drawImage(hasBerry ? berryImg : stickImg, hx, hy, hSize, hSize);
+          }
         }
 
         // Contention refusal / blocked badge
@@ -957,6 +973,8 @@
       const modeEl = el("creatureStepMode");
       if (witness.provenance?.sourceKind === C.SOURCE_KINDS.FROZEN_MODEL_REPLAY) {
         modeEl.textContent = `冻结脱敏回放（非 live · 仅 ${witness.frames.length} 帧）`;
+      } else if (liveSession?.verify) {
+        modeEl.textContent = "离线脚本 · CreatureWorld + LOGOS · 无模型";
       } else if (serverWatchActive) {
         modeEl.textContent = `监听脱敏快照: ${serverWatchFile || "file"}`;
       } else if (isLiveSteppable()) {
@@ -1097,7 +1115,8 @@
           el("creatureLatest").textContent = `T${frame.tick} · 公开帧`;
         }
       } else {
-        const priority = interesting.find((e) => e.kind === "starved")
+        const priority = interesting.find((e) => e.kind === "craft_completed")
+          || interesting.find((e) => e.kind === "starved")
           || interesting.find((e) => e.kind === "refused" || e.kind === "blocked")
           || interesting[0];
         el("creatureScope").textContent = priority && (priority.kind === "refused" || priority.kind === "blocked")
@@ -1112,7 +1131,7 @@
         el("creatureFp").textContent = `非 live · 仅公开 ${witness.frames.length} 帧`;
       } else {
         const fp = frame?.fingerprint || "—";
-        const okTag = witness?.summary?.replayVerified ? " ✓回放" : "";
+        const okTag = lastReplayCheck?.match ? " ✓回放" : "";
         el("creatureFp").textContent = `FP ${fp}${okTag}`;
       }
 
@@ -1160,7 +1179,7 @@
           `<div class="c-row"><span>枝上浆果</span><strong>${bush.berries} / ${bush.max}</strong></div>` +
           `<div class="c-row"><span>再生周期</span><strong>每 ${bush.regenEvery || "—"} 拍 +${bush.regenAmount || 1}（phase ${bush.phase ?? 0}）</strong></div>` +
           `<div class="c-row"><span>累计再生</span><strong>${bush.regenerated ?? 0} 颗</strong></div>` +
-          `<p class="c-note">依据 repair/sim.cjs 阶段顺序：观察 → 收集意图 → 按 S_T 结算 → 拍末再生。</p>`;
+          `<p class="c-note">世界结算顺序：观察 → 收集意图 → 按 S_T 结算 → 拍末再生。</p>`;
         return;
       }
 
@@ -1277,6 +1296,20 @@
           `<p class="c-note">${esc(badge.detailLabel)}。不包含原始模型输出或私密思考内容。</p>`;
       } else {
         const obs = targetBody.localObs;
+        if (obs?.self && Array.isArray(obs.tiles) && Array.isArray(obs.nearby)) {
+          const last = obs.self.last;
+          const status = obs.self.busy ? "忙碌至 T" + obs.self.busyUntil : "空闲";
+          const rows = obs.nearby.map(n =>
+            `<tr><td>${esc(n.ref)}</td><td>${esc(n.kind)}</td><td>${esc(n.dx)},${esc(n.dz)}</td><td>${esc(n.count ?? "—")}</td></tr>`
+          ).join("");
+          el("creatureDetail").innerHTML =
+            '<div class="c-section">Creature 局部感知 · self.sense()</div>' +
+            '<p class="c-note">地图是观察者全景。此处为当前拍可感知的投影，坐标相对出生点，邻居相对自身。忙碌时程序暂停。</p>' +
+            `<div class="c-row"><span>${esc(status)}</span><strong>${esc(last?.op || "—")} · ${esc(last?.reason || last?.type || last?.status || (last?.ok ? "成功" : "—"))}</strong></div>` +
+            '<table class="c-table"><thead><tr><th>引用</th><th>类型</th><th>Δ</th><th>果</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+            '<details><summary>完整感知投影</summary><pre class="c-receipt-pre">' + esc(JSON.stringify(obs, null, 2)) + '</pre></details>';
+          return;
+        }
         if (!obs) {
           el("creatureDetail").innerHTML = `<p class="c-note">此快照未提供局部观测明细。</p>`;
           return;
@@ -1453,7 +1486,7 @@
           f.groundItems.some((it) => it.id === selectedId);
         if (!stillExists) selectedId = f.bodies[0]?.id || "";
       }
-      lastReplayCheck = Sim ? C.verifyWitnessReplay(Sim, witness) : null;
+      lastReplayCheck = liveSession?.verify?.() ?? (Sim ? C.verifyWitnessReplay(Sim, witness) : null);
       renderAll();
     }
 
@@ -1508,7 +1541,7 @@
         pollTimer = setInterval(async () => {
           try {
             const data = await serverRequest("/creatures/command", { type: "poll" });
-            if (data.revision !== serverRevision) {
+            if (serverWatchActive && data.revision !== serverRevision) {
               applyServerState(data, { keepTick: false });
               frameIdx = witness.frames.length - 1;
               renderAll();
@@ -1522,6 +1555,15 @@
 
     async function selectPreset(presetId) {
       pause();
+      if (presetId === "promoted") {
+        serverConnected = serverWatchActive = false;
+        syncWatchPolling();
+        liveSession = G.Promoted.create();
+        selectedId = "A";
+        setWitness(liveSession.toWitness(), { resetFrame: true });
+        resetView();
+        return;
+      }
       if (serverMode) {
         try {
           const data = await serverRequest("/creatures/command", {
@@ -1583,7 +1625,15 @@
         }
       }
       if (liveSession) {
-        const next = liveSession.step(count);
+        let next;
+        try {
+          next = liveSession.step(count);
+        } catch (err) {
+          liveSession = null;
+          renderTransport();
+          toast(`实算失败 · ${err.message} · 请重新选择预设`, true);
+          return false;
+        }
         setWitness(next, { keepTick: false });
         frameIdx = witness.frames.length - 1;
         renderAll();
@@ -1617,7 +1667,7 @@
         toast(`冻结脱敏回放（仅公开 ${witness.frames.length} 帧，SHA-256 ${shortHash}，不重算私密执行；可运行 check-replay.cjs 核对公开一致性）`);
         return;
       }
-      const res = C.verifyWitnessReplay(Sim, witness);
+      const res = liveSession?.verify?.() ?? C.verifyWitnessReplay(Sim, witness);
       lastReplayCheck = res;
       if (!res.verifiable) {
         toast(`仅快照模式，无法重放校验（${res.reason}）`);
@@ -1632,7 +1682,10 @@
     function exportWitness() {
       if (!witness) return;
       const frame = currentFrame();
-      const blob = new Blob([JSON.stringify(witness, null, 2)], { type: "application/json" });
+      const exported = liveSession?.verify
+        ? { ...witness, summary: { ...witness.summary, replayVerified: false } }
+        : witness;
+      const blob = new Blob([JSON.stringify(exported, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

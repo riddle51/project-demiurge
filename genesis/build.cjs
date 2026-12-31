@@ -22,6 +22,7 @@ function bundle(read=file=>fs.readFileSync(path.join(__dirname,file),"utf8")){
       cjsShim("experiments/creature-bootstrap-repair/sim.cjs","CreatureSim"),
       cjsShim("experiments/creature-bootstrap-repair/policies.cjs","CreaturePolicies"),
       read("creature-contract.js"),
+      require("./promoted-browser.cjs")(read),
       ...["art.js","atlas.js","renderer.js","observation.js","panels.js","meadow.js","river.js","creatures.js"].map(read)
     ].join("\n")
       .replace("null /* @realContinuousReplay */",()=>verifiedReplayLiteral("experiments/multicreature-continuous/replay.json","real_continuous_replay"))
