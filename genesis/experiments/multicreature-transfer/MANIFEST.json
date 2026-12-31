@@ -1,0 +1,88 @@
+{
+  "wake": {
+    "model": "qwen3.7-flash",
+    "endpoint": "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions",
+    "temperature": 0,
+    "seed": 42,
+    "stream": false,
+    "max_completion_tokens": 2048,
+    "enable_thinking": true,
+    "preserve_thinking": false,
+    "thinking_budget": 256,
+    "max_request_bytes": 24000,
+    "fuel": 512
+  },
+  "arm": "py_fence",
+  "horizon": 13,
+  "dream": 0,
+  "schedule": [
+    {
+      "slot": 1,
+      "layout": "open",
+      "actor": "A",
+      "bytes": 5706,
+      "sha256": "a34be9307f85c2c935677c0fe12ca894d30c031628ff0f9ca5fee80791343ac9"
+    },
+    {
+      "slot": 2,
+      "layout": "open",
+      "actor": "B",
+      "bytes": 5706,
+      "sha256": "bf306e4954db74ea4c0d77a8d7e65c3ac9eb18b43f8d9f79bdcce29960d74f80"
+    },
+    {
+      "slot": 3,
+      "layout": "open",
+      "actor": "C",
+      "bytes": 5712,
+      "sha256": "b056b7a0bda1209373f998aa6f614073b32e47275c8bf069b488afd72de00b5c"
+    },
+    {
+      "slot": 4,
+      "layout": "detour",
+      "actor": "A",
+      "bytes": 5709,
+      "sha256": "51c31413cb54aa2db62448acc1c83e697807cccc0eb053f717713266ebd835ec"
+    },
+    {
+      "slot": 5,
+      "layout": "detour",
+      "actor": "B",
+      "bytes": 5709,
+      "sha256": "0e06a08e6f3b852f379d44dcca04fea8dc7895b93bd665fd65b3cb929b90dbb6"
+    },
+    {
+      "slot": 6,
+      "layout": "detour",
+      "actor": "C",
+      "bytes": 5715,
+      "sha256": "accbea7ff69c48e4c76777f2f0400b8cdef5309402c1c02223040b0cdd9e23f0"
+    }
+  ],
+  "files": {
+    "creature-bootstrap-repair/sim.cjs": "5b8f5c8f349b8209bc87f3947f5614166754b53a26999fc4fabd931a6914adff",
+    "creature-logos-integration-audit/adapter.cjs": "afcf6ae631f2517c6b8fa65ed42f339c1534b256b4845d52b115d39e9ac1226c",
+    "logos-creature-boundary/vm.cjs": "4f4d9a523cf97af0643c6e0bc0ddd191fceeae496c2e278794785da7d6b5e434",
+    "logos-creature-boundary/parse_py.cjs": "3ba3f281d8a3633439c98fdbcded538c28897a95dc673d2d8316c95fa7ab8032",
+    "logos-creature-boundary/parse_js.cjs": "aa2b5cc03471ff849ef56277e70f81f4046b5aa5e400a15f9630eb7b3c481b61",
+    "flash.py": "3bc0c6396b89bc89bba318bf5bf7ce10cefe1cfe1e0d207e4cd3c56c1ed06995",
+    "g6/diagnostics.py": "391dc9daa0ef5fe0f309228ce1b59e3ee7fe5764145ffc27ad5d0a69468b3b02",
+    "logos-language-stage1-prep/eval_world.cjs": "1d4d0814197b080288a35000f35b07896e087a69154f757183c208b12c6d4ee7",
+    "logos-language-stage1-prep/stage1.py": "83b4bc49666976355a85b0e85d018cd0da37257c757866ef668f6e5b744715fc",
+    "logos-behavior-validation/MANIFEST.json": "8407b6565bbcb6a99275a12b1b5252e267b246168bd7f40af9d3636ac2315391",
+    "logos-language-stage1-prep/MANIFEST.json": "65c8ad7be4c8ff6ed856c834577eb50be4aad656a22ff6b2a97b4e6b58da72e5",
+    "logos-creature-boundary/world.cjs": "633772ea023e38d7ca7fec875d8e56d8266f8ee5a88c4809e718625844309e9f",
+    "multicreature-transfer/episode.cjs": "4456d29ddd39517e90a23521d9f9e5c24fef2cde8395a290a60699a78f01dccc",
+    "multicreature-transfer/run.py": "3e6a6c2234e4d85f281980b7e934025daf326a7d9b32dbc638ceca220ff39fc5"
+  },
+  "prior_CNY": {
+    "known": "0.29170872",
+    "historical": "3.6582912",
+    "flight": "1.8291456",
+    "stage1_slot11": "0.0080384",
+    "behavior_slot1": "0.0080384"
+  },
+  "cap_CNY": "0.0482304",
+  "per_slot_CNY": "0.0080384",
+  "risk_CNY": "5.84345272"
+}
