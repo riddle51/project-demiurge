@@ -1,0 +1,8 @@
+[
+  {"U":8,"E":16,"T":2,"K":2,"C":2,"destination":[1,0]},
+  {"U":6,"E":11,"T":3,"K":2,"C":2,"destination":[1,0]},
+  {"U":8,"E":20,"T":4,"K":3,"C":3,"destination":"Customer must select either [1,2,0] or [2,0,1]. Selection not supplied."},
+  {"U":6,"E":12,"T":3,"K":2,"C":2,"destination":[1,0]},
+  {"U":8,"E":20,"T":4,"K":3,"C":3,"destination":[1,2,0]},
+  {"U":8,"E":16,"T":1,"K":2,"C":2,"destination":[1,0]}
+]
