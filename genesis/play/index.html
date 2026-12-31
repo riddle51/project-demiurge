@@ -1,0 +1,3065 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Genesis · 十字果林</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101e20;color:#eaf2dc;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1110px;margin:auto;padding:24px}
+header,nav,.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:18px}
+h1{font-size:22px;letter-spacing:2px;margin:0}
+small,summary,.note{color:#a6c5bb;font-size:13px}
+small{letter-spacing:3px;color:#e9c982}
+button,select{touch-action:manipulation;font:inherit;font-weight:600;color:inherit;background:#294343;border:1px solid #47605a;border-radius:7px;padding:7px 12px;min-height:42px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:enabled:hover,button:focus-visible,select:focus-visible{outline:2px solid #f5d990;outline-offset:1px}
+.on{background:#ffdb90;color:#192a28;border-color:#ffdb90}
+#clock{font:bold 19px monospace;margin-right:auto;color:#ffdb90}
+#layout{display:grid;grid-template-columns:1fr 330px;gap:20px;margin:16px 0}
+aside,details{border:1px solid #38504d;background:#182b2d;border-radius:12px;padding:16px;min-width:0}
+section{min-width:0}
+#board{display:grid;gap:3px;background:#102725;border:4px solid #385551;border-radius:10px;overflow:hidden;margin:10px 0}
+.cell{position:relative;padding:0;min-height:0;aspect-ratio:1;border:0;border-radius:2px;background:#476c51;display:grid;place-items:center;font:bold 22px system-ui}
+.alt{background:#406348}
+.cell:disabled{opacity:1;background:#213838}
+.cell:enabled:hover,.cell.chosen,.cell:focus-visible{outline:3px solid #ffdb90;outline-offset:-3px}
+.pawn{display:grid;place-items:center;color:#172621;background:#ffcf74;width:65%;aspect-ratio:1;border-radius:50%;box-shadow:0 3px #1e372e,inset 0 0 0 3px #fff5}
+.peer{background:#a1dbe3}
+.plant{border-radius:42%;color:#fff6d8;background:#234e36;padding:0 8%}
+.plant:before{content:"●";color:#ff8775;margin-right:2px}
+.empty:before{color:#789982}
+sup{position:absolute;top:0;right:0;background:#142b26;color:white;border-radius:5px;font-size:12px;padding:0 3px}
+#things,#actions,#bag{margin:8px 0}
+#feedback{color:#ffdb90;min-height:26px;font-weight:bold}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:10px 0}
+#pad button{font-size:17px;min-height:46px}
+#stats{font-variant-numeric:tabular-nums}
+#stats b{font-size:19px}
+#stats span{display:inline-grid;flex:1}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+summary{cursor:pointer}
+[hidden]{display:none!important}
+@media(max-width:810px){
+ main{padding:10px}#layout{grid-template-columns:1fr;gap:8px;margin:8px 0}
+ header{margin:0 0 8px}h1{font-size:17px}small{font-size:11px}
+ button,select{padding:6px 9px;font-size:14px}aside,details{padding:10px}
+ #board{gap:2px;border-width:2px;margin:6px 0}.cell{font-size:clamp(13px,4vw,21px)}
+ #pad{width:47%;float:left;margin:6px 10px 4px 0}
+ #pad button{padding:3px;font-size:14px}#actions{display:flex;flex-direction:column;align-items:stretch}
+ #bag{clear:both}#stats b{font-size:16px}#things:empty{margin:0}
+}
+</style>
+<main>
+<header><div><small>GENESIS / 01</small><h1>十字果林</h1></div>
+<select id="mode" aria-label="场景"><option>实时试玩</option><option>历史 · 连续行动</option><option>历史 · 单次行动</option></select></header>
+<nav><strong id="clock"></strong><button id="run" class="on"></button><button id="next"></button><button id="reset">新局</button></nav>
+<div id="layout">
+<section>
+<div class="row" id="roles"></div>
+<div id="board"></div>
+<div class="note" id="legend"></div>
+<div id="things" class="row"></div>
+<div id="inspect"></div>
+</section>
+<aside>
+<div id="status"></div>
+<div id="stats" class="row"></div>
+<div id="feedback" role="status"></div>
+<div id="pad"></div>
+<div id="actions" class="row"></div>
+<div id="bag"></div>
+<div id="hint" class="note"></div>
+</aside>
+</div>
+<details><summary>研究记录 · 感知、结算与原始数据</summary>
+<button id="save">导出 JSON</button><pre id="raw"></pre></details>
+</main>
+<script>
+"use strict";
+(()=>{
+
+const Buffer = {byteLength: s=>new TextEncoder().encode(s).length};
+const modules = {"./cross.json":{
+  "map": [
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    "........."
+  ],
+  "visibility": 2,
+  "contact": 1,
+  "halfLife": 4,
+  "sliceCost": 1,
+  "moveCost": 1,
+  "baseCapacity": 4,
+  "berryNutrition": {
+    "e": 20,
+    "s": 45
+  },
+  "initialConflictOffset": 0,
+  "manufacturing": {
+    "enabled": true,
+    "proposeDuration": 2,
+    "craftDuration": 3
+  },
+  "bodies": [
+    {
+      "id": "A",
+      "x": 4,
+      "z": 2,
+      "S": 80,
+      "E": 40
+    },
+    {
+      "id": "B",
+      "x": 2,
+      "z": 4,
+      "S": 80,
+      "E": 40
+    },
+    {
+      "id": "C",
+      "x": 6,
+      "z": 4,
+      "S": 80,
+      "E": 40
+    }
+  ],
+  "bushes": [
+    {
+      "id": "bush-c",
+      "x": 4,
+      "z": 4,
+      "berries": 1,
+      "max": 2,
+      "regenEvery": 6,
+      "phase": 0
+    },
+    {
+      "id": "bush-n",
+      "x": 4,
+      "z": 0,
+      "berries": 1,
+      "max": 1,
+      "regenEvery": 12,
+      "phase": 0
+    },
+    {
+      "id": "bush-w",
+      "x": 0,
+      "z": 4,
+      "berries": 1,
+      "max": 1,
+      "regenEvery": 12,
+      "phase": 0
+    },
+    {
+      "id": "bush-e",
+      "x": 8,
+      "z": 4,
+      "berries": 1,
+      "max": 1,
+      "regenEvery": 12,
+      "phase": 0
+    }
+  ],
+  "items": [
+    {
+      "id": "stick-A",
+      "type": "stick",
+      "qty": 1,
+      "x": 3,
+      "z": 2
+    },
+    {
+      "id": "stick-B",
+      "type": "stick",
+      "qty": 1,
+      "x": 2,
+      "z": 3
+    },
+    {
+      "id": "stick-C",
+      "type": "stick",
+      "qty": 1,
+      "x": 6,
+      "z": 3
+    },
+    {
+      "id": "fiber-A",
+      "type": "fiber",
+      "qty": 1,
+      "x": 4,
+      "z": 1
+    },
+    {
+      "id": "fiber-B",
+      "type": "fiber",
+      "qty": 1,
+      "x": 1,
+      "z": 4
+    },
+    {
+      "id": "fiber-C",
+      "type": "fiber",
+      "qty": 1,
+      "x": 7,
+      "z": 4
+    }
+  ]
+}
+, "node:crypto":{
+  createHash:alg=>({update:s=>({digest:fmt=>{
+    if (alg !== "sha256" || fmt !== "hex" || s !== "{\"inputs\":[{\"qty\":1,\"type\":\"fiber\"},{\"qty\":1,\"type\":\"stick\"}],\"output\":\"harvest_hook\",\"steps\":[\"bind\"]}") throw Error("Unknown offline signature");
+    return "d8af7acdcc8668f5cbfd65393f87c0224947da44f1ed9fa8c74b544456e52238";
+  }})})
+}};
+function require(name){if(!Object.hasOwn(modules,name))throw Error(name);return modules[name]}
+{
+  const module={exports:{}};
+  (function(module,exports,require){
+  // Canonical Genesis multi-Creature world with opt-in deferred crafting and callable tool instances.
+// Provenance (per AGENTS.md; keys in REFERENCES.md):
+// - Adapted from genesis/experiments/creature-bootstrap-repair/sim.cjs (480c969528af5bb0675ff53ecc731bef16c8a74a)
+//   for single-occupancy grid physics, tick phase order, observer-local opaque refs, grants, RC satiety decay,
+//   energy ledger, contender-only spatial rotation, journal replay, and invariants.
+// - Adapted from genesis/experiments/structural-gaps/hook/{hook.patch,run.cjs} and hook/atomic/{test.cjs,kernel.patch}
+//   (remote 1c7618317b968569cc12f9fee2a6d32b862701e8) for stick + fiber harvest_hook binding, distance-2 clear-cardinal
+//   reach sharing harvestGroups contention, 3-state strict JSON compiler boundary, and deferred craft commitment.
+// - Adapted from demiurge/{kernel,checkpoint,rules}.py (remote 355fdcbe56a689ceda7419b384e1627c699c636c)
+//   for deferred craft job payload pinning, no-substitution completion check, released=[] starvation handling,
+//   and strict checkpoint re-validation even when digest is recomputed (implemented natively in JS; no Python SWM import).
+// - Inspired by SWARM_STEP (bounded deterministic tick execution and preemption), TOONTALK_LOGO (world-object carriers),
+//   and PZ_PARALLEL (simultaneous start-of-tick observation and atomic step settlement).
+// - Compared against SWM_HANDOFF (deferred semantic crafting contract).
+// - Original project promotion; zero external dependencies, zero edits to frozen experiments, zero model API calls.
+"use strict";
+
+const crypto = require("node:crypto");
+
+const DIRS = Object.freeze({
+  north: [0, -1],
+  south: [0, 1],
+  east: [1, 0],
+  west: [-1, 0],
+});
+
+const DEFAULT_GRANTS = Object.freeze({
+  move: true,
+  harvest: true,
+  pickup: true,
+  eat: true,
+});
+
+const DEFAULT_MFG_GRANTS = Object.freeze({
+  move: true,
+  harvest: true,
+  pickup: true,
+  eat: true,
+  make: true,
+  use: true,
+});
+
+const ALLOWED_RECIPE_STEPS = new Set(["shape", "bind"]);
+const COMPILER_REFUSAL_REASONS = new Set([
+  "no_compiler",
+  "compiler_error",
+  "provider_rejected",
+  "clarify",
+  "invalid_reply",
+  "illegal_method",
+  "illegal_function",
+  "invalid_material_inputs",
+]);
+const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const RECIPE_ID_RE = /^[a-z][a-z0-9_]{0,31}$/;
+const RECIPE_REF_RE = /^rcp-[0-9a-f]{16}$/;
+const CHECKPOINT_FORMAT = "genesis.creature.checkpoint.v1";
+const activeStepping = new WeakSet();
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const manhattan = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+const posKey = (x, z) => `${x},${z}`;
+const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const isIntIn = (v, lo, hi) => Number.isSafeInteger(v) && v >= lo && v <= hi;
+
+function deepFreeze(obj) {
+  if (obj === null || typeof obj !== "object") return obj;
+  Object.freeze(obj);
+  for (const key of Object.keys(obj)) {
+    const val = obj[key];
+    if (val !== null && typeof val === "object" && !Object.isFrozen(val)) {
+      deepFreeze(val);
+    }
+  }
+  return obj;
+}
+
+function deepClone(obj) {
+  return obj === undefined ? undefined : JSON.parse(JSON.stringify(obj));
+}
+
+function computeCapacity(L, S) {
+  if (L <= 0 || S <= 10) return 0;
+  const loss = clamp((50 - S) / 40, 0, 1);
+  return L * (1 - loss);
+}
+
+function currentSatiety(body, tick, halfLife) {
+  const dt = tick - body.sAnchorTick;
+  if (dt <= 0) return body.sAnchor;
+  return body.sAnchor * Math.pow(2, -dt / halfLife);
+}
+
+function fnv1a32(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+function sha256Hex(str) {
+  return crypto.createHash("sha256").update(str, "utf8").digest("hex");
+}
+
+function canonicalJson(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  const keys = Object.keys(value).sort();
+  return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalJson(value[k])).join(",") + "}";
+}
+
+// Pure-JS RFC 8259 strict JSON parser enforcing byte cap, nesting cap, no duplicate keys,
+// no forbidden keys, and no trailing tokens. Zero shell-out to external runtimes.
+function parseStrictJson(raw, maxBytes = 4096) {
+  if (typeof raw !== "string") throw new Error("JSON input must be a string");
+  if (Buffer.byteLength(raw, "utf8") > maxBytes) throw new Error(`JSON exceeds ${maxBytes} bytes`);
+
+  let pos = 0;
+  const len = raw.length;
+
+  function skipWs() {
+    while (pos < len) {
+      const ch = raw.charCodeAt(pos);
+      if (ch === 0x20 || ch === 0x09 || ch === 0x0a || ch === 0x0d) pos++;
+      else break;
+    }
+  }
+
+  function parseString() {
+    if (raw[pos] !== '"') throw new Error("Expected '\"'");
+    pos++;
+    let out = "";
+    while (pos < len) {
+      const ch = raw[pos++];
+      if (ch === '"') return out;
+      const code = ch.charCodeAt(0);
+      if (code < 0x20) throw new Error("Unescaped control character in string");
+      if (ch === "\\") {
+        if (pos >= len) throw new Error("Unterminated escape");
+        const esc = raw[pos++];
+        if (esc === '"') out += '"';
+        else if (esc === "\\") out += "\\";
+        else if (esc === "/") out += "/";
+        else if (esc === "b") out += "\b";
+        else if (esc === "f") out += "\f";
+        else if (esc === "n") out += "\n";
+        else if (esc === "r") out += "\r";
+        else if (esc === "t") out += "\t";
+        else if (esc === "u") {
+          const hex = raw.slice(pos, pos + 4);
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw new Error("Invalid unicode escape");
+          pos += 4;
+          out += String.fromCharCode(parseInt(hex, 16));
+        } else {
+          throw new Error(`Invalid escape \\${esc}`);
+        }
+      } else {
+        out += ch;
+      }
+    }
+    throw new Error("Unterminated string");
+  }
+
+  function parseNumber() {
+    const start = pos;
+    if (raw[pos] === "-") pos++;
+    if (pos >= len) throw new Error("Invalid number");
+    if (raw[pos] === "0") {
+      pos++;
+      if (pos < len && raw[pos] >= "0" && raw[pos] <= "9") {
+        throw new Error("Leading zero in number");
+      }
+    } else if (raw[pos] >= "1" && raw[pos] <= "9") {
+      while (pos < len && raw[pos] >= "0" && raw[pos] <= "9") pos++;
+    } else {
+      throw new Error("Invalid number");
+    }
+    if (raw[pos] === ".") {
+      pos++;
+      if (!(pos < len && raw[pos] >= "0" && raw[pos] <= "9")) throw new Error("Invalid fraction");
+      while (pos < len && raw[pos] >= "0" && raw[pos] <= "9") pos++;
+    }
+    if (raw[pos] === "e" || raw[pos] === "E") {
+      pos++;
+      if (raw[pos] === "+" || raw[pos] === "-") pos++;
+      if (!(pos < len && raw[pos] >= "0" && raw[pos] <= "9")) throw new Error("Invalid exponent");
+      while (pos < len && raw[pos] >= "0" && raw[pos] <= "9") pos++;
+    }
+    const num = Number(raw.slice(start, pos));
+    if (!Number.isFinite(num)) throw new Error("Non-finite number");
+    return num;
+  }
+
+  function parseValue(depth) {
+    if (depth > 16) throw new Error("JSON nesting too deep");
+    skipWs();
+    if (pos >= len) throw new Error("Unexpected end of JSON");
+    const ch = raw[pos];
+    if (ch === "{") {
+      pos++;
+      const obj = Object.create(null);
+      const seen = new Set();
+      skipWs();
+      if (raw[pos] === "}") {
+        pos++;
+        return obj;
+      }
+      while (true) {
+        skipWs();
+        if (raw[pos] !== '"') throw new Error("Expected object key string");
+        const key = parseString();
+        if (FORBIDDEN_JSON_KEYS.has(key)) throw new Error(`Forbidden key: ${key}`);
+        if (seen.has(key)) throw new Error(`Duplicate key: ${key}`);
+        seen.add(key);
+        skipWs();
+        if (raw[pos] !== ":") throw new Error("Expected ':'");
+        pos++;
+        obj[key] = parseValue(depth + 1);
+        skipWs();
+        if (raw[pos] === "}") {
+          pos++;
+          return obj;
+        }
+        if (raw[pos] !== ",") throw new Error("Expected ',' or '}'");
+        pos++;
+      }
+    }
+    if (ch === "[") {
+      pos++;
+      const arr = [];
+      skipWs();
+      if (raw[pos] === "]") {
+        pos++;
+        return arr;
+      }
+      while (true) {
+        arr.push(parseValue(depth + 1));
+        skipWs();
+        if (raw[pos] === "]") {
+          pos++;
+          return arr;
+        }
+        if (raw[pos] !== ",") throw new Error("Expected ',' or ']'");
+        pos++;
+      }
+    }
+    if (ch === '"') return parseString();
+    if (ch === "-" || (ch >= "0" && ch <= "9")) return parseNumber();
+    if (raw.startsWith("true", pos)) {
+      pos += 4;
+      return true;
+    }
+    if (raw.startsWith("false", pos)) {
+      pos += 5;
+      return false;
+    }
+    if (raw.startsWith("null", pos)) {
+      pos += 4;
+      return null;
+    }
+    throw new Error(`Unexpected token at ${pos}`);
+  }
+
+  const value = parseValue(0);
+  skipWs();
+  if (pos !== len) throw new Error("Trailing content after JSON");
+  return value;
+}
+
+function normalizeInputsList(inputs) {
+  if (!Array.isArray(inputs) || inputs.length === 0 || inputs.length > 8) return null;
+  const seen = new Set();
+  const list = [];
+  for (const entry of inputs) {
+    if (!isPlainObject(entry)) return null;
+    const keys = Object.keys(entry);
+    if (keys.length !== 2 || !Object.hasOwn(entry, "type") || !Object.hasOwn(entry, "qty")) return null;
+    if (typeof entry.type !== "string" || !/^[a-z][a-z0-9_]{0,31}$/.test(entry.type)) return null;
+    if (seen.has(entry.type)) return null;
+    if (!Number.isSafeInteger(entry.qty) || entry.qty < 1 || entry.qty > 64) return null;
+    seen.add(entry.type);
+    list.push({ type: entry.type, qty: entry.qty });
+  }
+  list.sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
+  return list;
+}
+
+function sameInputs(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].type !== b[i].type || a[i].qty !== b[i].qty) return false;
+  }
+  return true;
+}
+
+function signatureFor(inputs, steps, outputType) {
+  const sortedInputs = [...inputs]
+    .map((e) => ({ type: e.type, qty: e.qty }))
+    .sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
+  return canonicalJson({ inputs: sortedInputs, steps: steps.slice(), output: outputType });
+}
+
+function recipeRefFor(signature) {
+  return `rcp-${sha256Hex(signature).slice(0, 16)}`;
+}
+
+function findRecipeByRef(state, recipeRef) {
+  if (typeof recipeRef !== "string" || !RECIPE_REF_RE.test(recipeRef)) return null;
+  for (const rec of state.recipes.values()) {
+    if (recipeRefFor(rec.signature) === recipeRef) return rec;
+  }
+  return null;
+}
+
+function validateRecipeDefinition(def, { defaultDuration = 3, expectedInputs = null } = {}) {
+  if (!isPlainObject(def)) return { ok: false, reason: "invalid_reply" };
+  const keys = Object.keys(def);
+  const allowedTop = new Set(["id", "inputs", "steps", "output", "duration", "signature"]);
+  if (keys.some((k) => !allowedTop.has(k))) return { ok: false, reason: "invalid_reply" };
+  for (const req of ["id", "inputs", "steps", "output"]) {
+    if (!Object.hasOwn(def, req)) return { ok: false, reason: "invalid_reply" };
+  }
+  if (typeof def.id !== "string" || !RECIPE_ID_RE.test(def.id)) {
+    return { ok: false, reason: "invalid_reply" };
+  }
+
+  let duration = defaultDuration;
+  if (Object.hasOwn(def, "duration")) {
+    if (!isIntIn(def.duration, 1, 12)) return { ok: false, reason: "invalid_reply" };
+    duration = def.duration;
+  }
+
+  // Validate method steps strictly against allowed manufacturing operations.
+  if (!Array.isArray(def.steps) || def.steps.length === 0 || def.steps.length > 4) {
+    return { ok: false, reason: "illegal_method" };
+  }
+  const steps = [];
+  for (const s of def.steps) {
+    if (typeof s !== "string" || !ALLOWED_RECIPE_STEPS.has(s)) {
+      return { ok: false, reason: "illegal_method" };
+    }
+    steps.push(s);
+  }
+  if (!steps.includes("bind")) {
+    return { ok: false, reason: "illegal_method" };
+  }
+
+  // Validate output callable function strictly against harvest_hook / reap / bush / reach 2.
+  const out = def.output;
+  if (!isPlainObject(out)) return { ok: false, reason: "invalid_reply" };
+  const allowedOut = new Set(["type", "method", "target", "reach", "maxUses"]);
+  if (Object.keys(out).some((k) => !allowedOut.has(k))) return { ok: false, reason: "invalid_reply" };
+  for (const req of ["type", "method", "target", "reach"]) {
+    if (!Object.hasOwn(out, req)) return { ok: false, reason: "invalid_reply" };
+  }
+  let maxUses = null;
+  if (Object.hasOwn(out, "maxUses") && out.maxUses !== null) {
+    if (!isIntIn(out.maxUses, 1, 16)) return { ok: false, reason: "invalid_reply" };
+    maxUses = out.maxUses;
+  }
+  if (
+    out.type !== "harvest_hook" ||
+    out.method !== "reap" ||
+    out.target !== "bush" ||
+    out.reach !== 2
+  ) {
+    return { ok: false, reason: "illegal_function" };
+  }
+
+  // Validate material inputs.
+  const inputs = normalizeInputsList(def.inputs);
+  if (!inputs) return { ok: false, reason: "invalid_material_inputs" };
+  const byType = new Map(inputs.map((e) => [e.type, e.qty]));
+  if ((byType.get("stick") || 0) < 1 || (byType.get("fiber") || 0) < 1) {
+    return { ok: false, reason: "invalid_material_inputs" };
+  }
+  if (expectedInputs !== null && !sameInputs(inputs, expectedInputs)) {
+    return { ok: false, reason: "invalid_material_inputs" };
+  }
+
+  const signature = signatureFor(inputs, steps, out.type);
+  if (Object.hasOwn(def, "signature") && def.signature !== signature) {
+    return { ok: false, reason: "invalid_reply" };
+  }
+
+  return {
+    ok: true,
+    candidate: {
+      id: def.id,
+      signature,
+      inputs,
+      steps,
+      duration,
+      output: {
+        type: out.type,
+        method: out.method,
+        target: out.target,
+        reach: out.reach,
+        maxUses,
+      },
+    },
+  };
+}
+
+function validateCompilerReply(rawReply, expectedInputs, defaultCraftDuration = 3) {
+  let parsed;
+  try {
+    parsed = parseStrictJson(rawReply, 4096);
+  } catch {
+    return { ok: false, status: "invalid_reply", reason: "invalid_reply" };
+  }
+  if (!isPlainObject(parsed) || typeof parsed.status !== "string") {
+    return { ok: false, status: "invalid_reply", reason: "invalid_reply" };
+  }
+  const keys = Object.keys(parsed);
+  if (parsed.status === "reject") {
+    if (keys.length !== 1) return { ok: false, status: "invalid_reply", reason: "invalid_reply" };
+    return { ok: false, status: "reject", reason: "provider_rejected" };
+  }
+  if (parsed.status === "clarify") {
+    if (keys.length !== 1) return { ok: false, status: "invalid_reply", reason: "invalid_reply" };
+    return { ok: false, status: "clarify", reason: "clarify" };
+  }
+  if (parsed.status === "accept") {
+    if (keys.length !== 2 || !Object.hasOwn(parsed, "artifact")) {
+      return { ok: false, status: "invalid_reply", reason: "invalid_reply" };
+    }
+    const art = parsed.artifact;
+    if (!isPlainObject(art) || Object.hasOwn(art, "signature")) {
+      return { ok: false, status: "invalid_reply", reason: "invalid_reply" };
+    }
+    const res = validateRecipeDefinition(art, {
+      defaultDuration: defaultCraftDuration,
+      expectedInputs,
+    });
+    if (!res.ok) {
+      return { ok: false, status: res.reason, reason: res.reason };
+    }
+    return { ok: true, status: "accept", candidate: res.candidate };
+  }
+  return { ok: false, status: "invalid_reply", reason: "invalid_reply" };
+}
+
+function validateRecordedCompilerDecision(decision, expectedInputs = null) {
+  if (!isPlainObject(decision) || typeof decision.status !== "string") {
+    throw new Error("Invalid recorded compiler decision");
+  }
+  const keys = Object.keys(decision);
+  if (decision.status === "refused") {
+    if (keys.length !== 2 || !Object.hasOwn(decision, "reason") ||
+        typeof decision.reason !== "string" || !COMPILER_REFUSAL_REASONS.has(decision.reason)) {
+      throw new Error("Invalid recorded compiler refusal decision");
+    }
+    return { status: "refused", reason: decision.reason };
+  }
+  if (decision.status === "accept") {
+    if (keys.length !== 2 || !Object.hasOwn(decision, "candidate") || !isPlainObject(decision.candidate)) {
+      throw new Error("Invalid recorded compiler accept decision");
+    }
+    const vr = validateRecipeDefinition(decision.candidate, { expectedInputs });
+    if (!vr.ok || !Object.hasOwn(decision.candidate, "signature") ||
+        decision.candidate.signature !== vr.candidate.signature) {
+      throw new Error("Invalid recorded compiler candidate");
+    }
+    return { status: "accept", candidate: deepClone(vr.candidate) };
+  }
+  throw new Error("Invalid recorded compiler decision status");
+}
+
+function canonicalRecipeKey(rule) {
+  return canonicalJson({
+    id: rule.id,
+    inputs: rule.inputs,
+    steps: rule.steps,
+    duration: rule.duration,
+    output: rule.output,
+  });
+}
+
+function compatibleRecipe(state, candidate) {
+  const existing = state.recipes.get(candidate.signature);
+  if (!existing) return { ok: true, rule: candidate, reused: false };
+  if (canonicalRecipeKey(existing) !== canonicalRecipeKey(candidate)) {
+    return { ok: false, reason: "recipe_conflict" };
+  }
+  return { ok: true, rule: existing, reused: true };
+}
+
+function normalizeManufacturingConfig(raw) {
+  if (!raw || raw === false) {
+    return { enabled: false, proposeDuration: 0, craftDuration: 0 };
+  }
+  if (raw === true) {
+    return { enabled: true, proposeDuration: 2, craftDuration: 3 };
+  }
+  if (!isPlainObject(raw)) throw new Error("Invalid manufacturing config");
+  if (raw.enabled === false) {
+    return { enabled: false, proposeDuration: 0, craftDuration: 0 };
+  }
+  const proposeDuration = raw.proposeDuration ?? 2;
+  const craftDuration = raw.craftDuration ?? 3;
+  if (!isIntIn(proposeDuration, 1, 12)) throw new Error("proposeDuration must be integer 1..12");
+  if (!isIntIn(craftDuration, 1, 12)) throw new Error("craftDuration must be integer 1..12");
+  return { enabled: true, proposeDuration, craftDuration };
+}
+
+function createRefTable() {
+  return {
+    toLocal: new Map(),
+    toWorld: new Map(),
+    seq: { item: 0, bush: 0, body: 0 },
+  };
+}
+
+function getOrAssignLocalRef(table, kind, worldId) {
+  const key = `${kind}:${worldId}`;
+  let local = table.toLocal.get(key);
+  if (!local) {
+    const prefix = kind === "item" ? "it" : kind === "bush" ? "b" : "c";
+    table.seq[kind] += 1;
+    local = `${prefix}-${table.seq[kind]}`;
+    table.toLocal.set(key, local);
+    table.toWorld.set(local, { kind, worldId });
+  }
+  return local;
+}
+
+function resolveLocalRef(table, expectedKind, localRef) {
+  if (typeof localRef !== "string") return null;
+  const entry = table.toWorld.get(localRef);
+  if (!entry || entry.kind !== expectedKind) return null;
+  return entry.worldId;
+}
+
+function isReady(state, bodyId) {
+  const body = state.bodies.get(bodyId);
+  if (!body || !body.alive) return false;
+  if (!state.manufacturing?.enabled) return true;
+  return state.tick >= body.busyUntil && body.job === null;
+}
+
+function createWorld(config) {
+  const map = config.map.map((row) => String(row));
+  const height = map.length;
+  const width = map[0].length;
+  const startTick = config.startTick ?? 0;
+  const visibility = config.visibility ?? 2;
+  const tactileSense = config.tactileSense ?? false;
+  const contact = config.contact ?? 1;
+  const halfLife = config.halfLife ?? 4;
+  const sliceCost = config.sliceCost ?? 1;
+  const moveCost = config.moveCost ?? 1;
+  const baseCapacity = config.baseCapacity ?? 4;
+  const berryNutrition = Object.freeze({
+    e: config.berryNutrition?.e ?? 20,
+    s: config.berryNutrition?.s ?? 45,
+  });
+  const initialConflictOffset = config.initialConflictOffset ?? 0;
+  const manufacturing = normalizeManufacturingConfig(config.manufacturing);
+
+  const bushes = new Map();
+  let initialBushBerries = 0;
+  for (const b of config.bushes || []) {
+    if (b.x < 0 || b.z < 0 || b.x >= width || b.z >= height || map[b.z][b.x] === "w") {
+      throw new Error(`Invalid bush placement at (${b.x},${b.z})`);
+    }
+    if (bushes.has(b.id)) throw new Error(`Duplicate bush id: ${b.id}`);
+    bushes.set(b.id, {
+      id: b.id,
+      x: b.x,
+      z: b.z,
+      berries: b.berries,
+      max: b.max ?? b.berries,
+      regenEvery: b.regenEvery ?? 0,
+      regenAmount: b.regenAmount ?? 1,
+      phase: b.phase ?? 0,
+      initial: b.berries,
+      regenerated: 0,
+    });
+    initialBushBerries += b.berries;
+  }
+
+  const bodies = new Map();
+  const refs = new Map();
+  let initialTotalE = 0;
+  const baseGrants = manufacturing.enabled ? DEFAULT_MFG_GRANTS : DEFAULT_GRANTS;
+  for (const spec of config.bodies) {
+    if (bodies.has(spec.id)) throw new Error(`Duplicate body id: ${spec.id}`);
+    const L = spec.L ?? 100;
+    const S = spec.S ?? 80;
+    const C = computeCapacity(L, S);
+    const alive = L > 0 && S > 10;
+    const E = alive ? Math.min(C, Math.max(0, spec.E ?? C)) : 0;
+    const bodyGrants = { ...baseGrants, ...(spec.grants || {}) };
+    const bodyVisibility = spec.visibility ?? visibility;
+    const bodyTactile = spec.tactileSense ?? tactileSense;
+    const body = {
+      id: spec.id,
+      x: spec.x,
+      z: spec.z,
+      L,
+      sAnchor: S,
+      sAnchorTick: startTick,
+      S,
+      C,
+      E,
+      alive,
+      capacity: spec.capacity ?? baseCapacity,
+      visibility: bodyVisibility,
+      tactileSense: bodyTactile,
+      grants: bodyGrants,
+      lastResult: null,
+      energyLedger: {
+        initial: E,
+        intake: 0,
+        spent: 0,
+        clippedOrLost: 0,
+      },
+    };
+    if (manufacturing.enabled) {
+      body.busyUntil = startTick;
+      body.job = null;
+    }
+    bodies.set(spec.id, body);
+    refs.set(spec.id, createRefTable());
+    initialTotalE += E;
+  }
+
+  const items = new Map();
+  const initialItemsByType = new Map();
+  const initialNonBerryUnits = new Map();
+  let nextWorldItemSeq = 1;
+  for (const it of config.items || []) {
+    const worldId = it.id || `witem-${String(nextWorldItemSeq++).padStart(4, "0")}`;
+    if (items.has(worldId)) throw new Error(`Duplicate item id: ${worldId}`);
+    const loc = it.holder
+      ? { kind: "body", id: it.holder }
+      : { kind: "ground", x: it.x, z: it.z };
+    if (manufacturing.enabled) {
+      const qty = it.qty ?? 1;
+      if (!isIntIn(qty, 1, 64)) throw new Error(`Invalid item qty for ${worldId}`);
+      items.set(worldId, {
+        id: worldId,
+        type: it.type,
+        qty,
+        loc,
+        tool: null,
+        craftedFrom: null,
+      });
+      if (it.type !== "berry") {
+        initialNonBerryUnits.set(it.type, (initialNonBerryUnits.get(it.type) || 0) + qty);
+      }
+    } else {
+      items.set(worldId, { id: worldId, type: it.type, loc });
+    }
+    if (!initialItemsByType.has(it.type)) initialItemsByType.set(it.type, new Set());
+    initialItemsByType.get(it.type).add(worldId);
+  }
+
+  const ledger = {
+    initialBushBerries,
+    initialItemsByType,
+    initialTotalE,
+    totalIntakeE: 0,
+    totalSpentE: 0,
+    totalClippedOrLostE: 0,
+  };
+  if (manufacturing.enabled) {
+    ledger.initialNonBerryUnits = initialNonBerryUnits;
+    ledger.exogenousAddedUnits = new Map();
+    ledger.exogenousRemovedUnits = new Map();
+  }
+
+  const stats = {
+    berriesHarvested: 0,
+    berriesConsumed: 0,
+    berriesRegenerated: 0,
+    moveConflicts: 0,
+    harvestConflicts: 0,
+    pickupConflicts: 0,
+  };
+  if (manufacturing.enabled) {
+    stats.craftsStarted = 0;
+    stats.craftsCompleted = 0;
+    stats.craftsFailed = 0;
+    stats.craftsInterrupted = 0;
+    stats.recipesRegistered = 0;
+    stats.recipesReused = 0;
+    stats.toolUses = 0;
+  }
+
+  const state = {
+    config: deepClone(config),
+    tick: startTick,
+    width,
+    height,
+    map,
+    visibility,
+    tactileSense,
+    contact,
+    halfLife,
+    sliceCost,
+    moveCost,
+    berryNutrition,
+    initialConflictOffset,
+    manufacturing,
+    bodies,
+    bushes,
+    items,
+    recipes: manufacturing.enabled ? new Map() : undefined,
+    craftOutcomes: manufacturing.enabled ? [] : undefined,
+    refs,
+    nextWorldItemSeq,
+    conflictCounts: new Map(),
+    ledger,
+    events: [],
+    journal: [],
+    stats,
+  };
+
+  verifyInvariants(state);
+  return state;
+}
+
+function terrainAt(state, x, z) {
+  if (x < 0 || z < 0 || x >= state.width || z >= state.height) return null;
+  return state.map[z][x];
+}
+
+function bodyAt(state, x, z) {
+  for (const b of state.bodies.values()) {
+    if (b.alive && b.x === x && b.z === z) return b;
+  }
+  return null;
+}
+
+function bushAt(state, x, z) {
+  for (const b of state.bushes.values()) {
+    if (b.x === x && b.z === z) return b;
+  }
+  return null;
+}
+
+function groundItemsAt(state, x, z) {
+  const out = [];
+  for (const it of state.items.values()) {
+    if (it.loc.kind === "ground" && it.loc.x === x && it.loc.z === z) out.push(it);
+  }
+  return out;
+}
+
+function inventoryOf(state, bodyId) {
+  const out = [];
+  for (const it of state.items.values()) {
+    if (it.loc.kind === "body" && it.loc.id === bodyId) out.push(it);
+  }
+  return out;
+}
+
+function passable(state, x, z) {
+  const t = terrainAt(state, x, z);
+  if (!t || t === "w") return false;
+  if (bushAt(state, x, z)) return false;
+  return true;
+}
+
+function canStep(state, body, dx, dz) {
+  const nx = body.x + dx;
+  const nz = body.z + dz;
+  return passable(state, nx, nz) && !bodyAt(state, nx, nz);
+}
+
+function observe(state, bodyId) {
+  const me = state.bodies.get(bodyId);
+  if (!me) throw new Error(`Unknown body: ${bodyId}`);
+  const refTable = state.refs.get(bodyId);
+  const r = me.visibility;
+  const mfg = Boolean(state.manufacturing?.enabled);
+
+  const tiles = [];
+  for (let z = me.z - r; z <= me.z + r; z++) {
+    for (let x = me.x - r; x <= me.x + r; x++) {
+      const t = terrainAt(state, x, z);
+      if (t && manhattan([me.x, me.z], [x, z]) <= r) {
+        tiles.push({ dx: x - me.x, dz: z - me.z, terrain: t });
+      }
+    }
+  }
+
+  const visibleBushes = [];
+  const bushesInView = [...state.bushes.values()]
+    .filter((b) => manhattan([me.x, me.z], [b.x, b.z]) <= r)
+    .sort((a, b) => a.z - b.z || a.x - b.x);
+  for (const b of bushesInView) {
+    visibleBushes.push({
+      ref: getOrAssignLocalRef(refTable, "bush", b.id),
+      dx: b.x - me.x,
+      dz: b.z - me.z,
+      berries: b.berries,
+    });
+  }
+
+  const visibleItems = [];
+  const itemsInView = [...state.items.values()]
+    .filter((it) => it.loc.kind === "ground" && manhattan([me.x, me.z], [it.loc.x, it.loc.z]) <= r)
+    .sort((a, b) => a.loc.z - b.loc.z || a.loc.x - b.loc.x || a.type.localeCompare(b.type));
+  for (const it of itemsInView) {
+    const view = {
+      ref: getOrAssignLocalRef(refTable, "item", it.id),
+      type: it.type,
+      dx: it.loc.x - me.x,
+      dz: it.loc.z - me.z,
+    };
+    if (mfg) {
+      view.qty = it.qty;
+      if (it.tool) {
+        view.methods = it.tool.methods.slice();
+        view.uses = it.tool.uses;
+        view.reach = it.tool.reach;
+        view.maxUses = it.tool.maxUses;
+      }
+    }
+    visibleItems.push(view);
+  }
+
+  const visibleBodies = [];
+  const othersInView = [...state.bodies.values()]
+    .filter((o) => o.id !== me.id && o.alive && manhattan([me.x, me.z], [o.x, o.z]) <= r)
+    .sort((a, b) => a.z - b.z || a.x - b.x);
+  for (const o of othersInView) {
+    visibleBodies.push({
+      ref: getOrAssignLocalRef(refTable, "body", o.id),
+      dx: o.x - me.x,
+      dz: o.z - me.z,
+    });
+  }
+
+  const inv = inventoryOf(state, me.id).map((it) => {
+    const view = {
+      ref: getOrAssignLocalRef(refTable, "item", it.id),
+      type: it.type,
+    };
+    if (mfg) {
+      view.qty = it.qty;
+      if (it.tool) {
+        view.methods = it.tool.methods.slice();
+        view.uses = it.tool.uses;
+        view.reach = it.tool.reach;
+        view.maxUses = it.tool.maxUses;
+      }
+    }
+    return view;
+  });
+
+  const sense = me.tactileSense
+    ? {
+        north: canStep(state, me, 0, -1),
+        south: canStep(state, me, 0, 1),
+        east: canStep(state, me, 1, 0),
+        west: canStep(state, me, -1, 0),
+      }
+    : null;
+
+  const selfObj = {
+    x: me.x,
+    z: me.z,
+    E: me.E,
+    C: me.C,
+    S: me.S,
+    alive: me.alive,
+    load: inv.length,
+    capacity: me.capacity,
+    lastResult: deepClone(me.lastResult),
+  };
+
+  const obs = {
+    tick: state.tick,
+    self: selfObj,
+    sense,
+    inventory: inv,
+    tiles,
+    bushes: visibleBushes,
+    items: visibleItems,
+    others: visibleBodies,
+  };
+
+  if (mfg) {
+    selfObj.busy = !isReady(state, me.id);
+    selfObj.busyUntil = me.busyUntil;
+    obs.manufacturing = true;
+  }
+
+  return deepFreeze(obs);
+}
+
+function recordEvent(state, kind, actor, detail = {}) {
+  state.events.push({ tick: state.tick, kind, actor, ...detail });
+}
+
+function spendEnergy(state, body, amount) {
+  body.E -= amount;
+  body.energyLedger.spent += amount;
+  state.ledger.totalSpentE += amount;
+}
+
+function orderContenders(state, targetKey, contenders) {
+  const sorted = [...contenders].sort((a, b) => a.startZ - b.startZ || a.startX - b.startX);
+  if (sorted.length <= 1) return sorted;
+  const count = state.conflictCounts.get(targetKey) ?? state.initialConflictOffset;
+  state.conflictCounts.set(targetKey, count + 1);
+  const offset = ((count % sorted.length) + sorted.length) % sorted.length;
+  return sorted.slice(offset).concat(sorted.slice(0, offset));
+}
+
+function applyIntervention(state, iv) {
+  if (!iv || typeof iv !== "object") throw new Error("Invalid intervention");
+  if (iv.kind === "revoke_grant") {
+    const body = state.bodies.get(iv.actor);
+    if (!body) throw new Error(`Unknown actor for revoke_grant: ${iv.actor}`);
+    body.grants[iv.grant] = false;
+    recordEvent(state, "revoked", iv.actor, { grant: iv.grant });
+    return;
+  }
+  if (iv.kind === "transfer_item") {
+    const it = state.items.get(iv.itemId);
+    const dest = state.bodies.get(iv.toBody);
+    if (!it || !dest || !dest.alive) throw new Error(`Invalid transfer_item: ${iv.itemId}`);
+    if (it.loc.kind !== "body" && it.loc.kind !== "ground") {
+      throw new Error(`Cannot transfer non-free item: ${iv.itemId}`);
+    }
+    it.loc = { kind: "body", id: dest.id };
+    recordEvent(state, "exogenous_transfer", dest.id, { item: it.id });
+    return;
+  }
+  if (iv.kind === "drop_item") {
+    const it = state.items.get(iv.itemId);
+    if (!it || it.loc.kind !== "body") throw new Error(`Invalid drop_item: ${iv.itemId}`);
+    const holder = state.bodies.get(it.loc.id);
+    it.loc = { kind: "ground", x: holder.x, z: holder.z };
+    recordEvent(state, "exogenous_drop", holder.id, { item: it.id });
+    return;
+  }
+  if (iv.kind === "add_item") {
+    if (state.items.has(iv.id)) throw new Error(`Duplicate item in add_item: ${iv.id}`);
+    const qty = iv.qty ?? 1;
+    if (!isIntIn(qty, 1, 64)) throw new Error(`Invalid add_item qty: ${qty}`);
+    const loc = iv.holder
+      ? { kind: "body", id: iv.holder }
+      : { kind: "ground", x: iv.x, z: iv.z };
+    state.items.set(iv.id, {
+      id: iv.id,
+      type: iv.type,
+      qty,
+      loc,
+      tool: null,
+      craftedFrom: null,
+    });
+    if (iv.type !== "berry") {
+      const m = state.ledger.exogenousAddedUnits;
+      m.set(iv.type, (m.get(iv.type) || 0) + qty);
+    }
+    recordEvent(state, "exogenous_add", iv.holder || null, { item: iv.id, type: iv.type, qty });
+    return;
+  }
+  if (iv.kind === "reduce_qty") {
+    const it = state.items.get(iv.itemId);
+    if (!it || it.tool || !isIntIn(iv.amount, 1, it.qty - 1)) {
+      throw new Error(`Invalid reduce_qty for ${iv.itemId}`);
+    }
+    it.qty -= iv.amount;
+    if (it.type !== "berry") {
+      const m = state.ledger.exogenousRemovedUnits;
+      m.set(it.type, (m.get(it.type) || 0) + iv.amount);
+    }
+    recordEvent(state, "exogenous_reduce", it.loc.kind === "body" ? it.loc.id : null, {
+      item: it.id,
+      amount: iv.amount,
+      remaining: it.qty,
+    });
+    return;
+  }
+  if (iv.kind === "set_satiety") {
+    const body = state.bodies.get(iv.actor);
+    if (!body || typeof iv.S !== "number") throw new Error(`Invalid set_satiety: ${iv.actor}`);
+    body.sAnchor = iv.S;
+    body.sAnchorTick = state.tick;
+    body.S = iv.S;
+    recordEvent(state, "exogenous_satiety", iv.actor, { S: iv.S });
+    return;
+  }
+  throw new Error(`Unknown intervention kind: ${iv.kind}`);
+}
+
+function validateDeclaredInputs(state, body, refTable, inputsList) {
+  if (!Array.isArray(inputsList) || inputsList.length === 0 || inputsList.length > 8) {
+    return { ok: false, reason: "invalid_material_inputs" };
+  }
+  const seenRefs = new Set();
+  const seenWorldIds = new Set();
+  const totals = new Map();
+  const parts = [];
+
+  for (const entry of inputsList) {
+    if (!isPlainObject(entry)) return { ok: false, reason: "invalid_material_inputs" };
+    const keys = Object.keys(entry);
+    if (keys.length !== 2 || !Object.hasOwn(entry, "item") || !Object.hasOwn(entry, "qty")) {
+      return { ok: false, reason: "invalid_material_inputs" };
+    }
+    const rawRef = typeof entry.item === "string"
+      ? entry.item
+      : (entry.item && typeof entry.item === "object" && typeof entry.item.ref === "string" ? entry.item.ref : null);
+    if (!rawRef) return { ok: false, reason: "invalid_material_inputs" };
+    if (!Number.isSafeInteger(entry.qty) || entry.qty < 1 || entry.qty > 64) {
+      return { ok: false, reason: "invalid_material_inputs" };
+    }
+    if (seenRefs.has(rawRef)) return { ok: false, reason: "duplicate_input" };
+    seenRefs.add(rawRef);
+
+    const worldItemId = resolveLocalRef(refTable, "item", rawRef);
+    const it = worldItemId ? state.items.get(worldItemId) : null;
+    if (!it) return { ok: false, reason: "missing_materials" };
+    if (seenWorldIds.has(it.id)) return { ok: false, reason: "duplicate_input" };
+    seenWorldIds.add(it.id);
+
+    if (it.loc.kind !== "body" || it.loc.id !== body.id) {
+      return { ok: false, reason: "inaccessible" };
+    }
+    if (it.tool || it.qty < entry.qty) {
+      return { ok: false, reason: "invalid_material_inputs" };
+    }
+    totals.set(it.type, (totals.get(it.type) || 0) + entry.qty);
+    parts.push({ itemId: it.id, type: it.type, qty: entry.qty });
+  }
+
+  parts.sort((a, b) => (a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0));
+  const expectedInputs = [...totals.entries()]
+    .map(([type, qty]) => ({ type, qty }))
+    .sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
+  return { ok: true, parts, expectedInputs, totals };
+}
+
+// Overlap candidate (reports/genesis-unified-runtime.md). Only validated
+// declarations reach the compiler. The issue tick owns the one energy charge.
+function compilerDecision(raw, inputs, duration) {
+  const result = validateCompilerReply(raw, inputs, duration);
+  return result.ok ? { status: "accept", candidate: result.candidate }
+    : { status: "refused", reason: result.reason };
+}
+
+function failProposal(state, body, startedAt, reason) {
+  const dur = state.manufacturing.proposeDuration;
+  const due = Math.max(state.tick, startedAt + dur);
+  state.stats.craftsFailed += 1;
+  if (dur > 1 || body.job?.kind === "compiling") {
+    body.busyUntil = due;
+    body.job = { kind: "cooldown", op: "propose", startedAt, due, reason };
+  }
+  body.lastResult = { ok: false, op: "propose", reason, pending: dur > 1, due };
+  recordEvent(state, "craft_failed", body.id, { op: "propose", reason, due });
+}
+
+function applyProposal(state, body, startedAt, parts, decision) {
+  if (decision.status === "refused") return failProposal(state, body, startedAt, decision.reason);
+  const compat = compatibleRecipe(state, decision.candidate);
+  if (!compat.ok) return failProposal(state, body, startedAt, compat.reason);
+  const candidate = compat.rule;
+  const due = Math.max(state.tick, startedAt + candidate.duration);
+  body.busyUntil = due;
+  body.job = { kind: "craft", op: "propose", startedAt, due, candidate: deepClone(candidate), parts };
+  state.stats.craftsStarted += 1;
+  body.lastResult = { ok: true, op: "propose", status: "started", due };
+  recordEvent(state, "craft_started", body.id, {
+    op: "propose", due, recipeId: candidate.id, signature: candidate.signature,
+  });
+}
+
+// Deliver at the closing boundary after physiology, before the ordinary due
+// loops. A matching job is consumed even on refusal. Stale replies are inert.
+function admitCompilerReplies(state, options, journalEntry) {
+  for (const reply of options.compilerReplies ?? []) {
+    const body = state.bodies.get(reply?.id);
+    const job = body?.job;
+    if (!body?.alive || job?.kind !== "compiling" || job.startedAt !== reply.startedAt) {
+      if (options.replayMode) throw new Error("Unmatched recorded compiler reply");
+      continue;
+    }
+    const decision = options.replayMode
+      ? validateRecordedCompilerDecision(reply.decision, job.inputs)
+      : reply.error === true ? { status: "refused", reason: "compiler_error" }
+      : compilerDecision(reply.raw, job.inputs, state.manufacturing.craftDuration);
+    (journalEntry.compilerReplies ??= []).push({
+      id: body.id, startedAt: job.startedAt, decision: deepClone(decision),
+    });
+    applyProposal(state, body, job.startedAt, job.parts, decision);
+  }
+}
+
+function stepTick(state, policies = {}, options = {}) {
+  if (activeStepping.has(state)) {
+    throw new Error("Re-entrant stepTick is forbidden");
+  }
+  activeStepping.add(state);
+  try {
+    return stepTickImpl(state, policies, options);
+  } finally {
+    activeStepping.delete(state);
+  }
+}
+
+function stepTickImpl(state, policies = {}, options = {}) {
+  if (options.compilerReplies != null && !Array.isArray(options.compilerReplies)) {
+    throw new Error("Expected compilerReplies array");
+  }
+  const mfg = Boolean(state.manufacturing?.enabled);
+  const compilerDecisions = mfg ? {} : null;
+  if (mfg) state.craftOutcomes.length = 0;
+
+  const aliveBodies = [...state.bodies.values()]
+    .filter((b) => b.alive)
+    .sort((a, b) => a.z - b.z || a.x - b.x);
+
+  // Phase 1 & 2: Snapshot & collect intents
+  const intents = new Map();
+  const busySubmitted = new Map();
+  const journalEntry = { tick: state.tick, intents: {} };
+  for (const body of aliveBodies) {
+    if (mfg && !isReady(state, body.id)) {
+      const policy = policies[body.id];
+      if (policy) {
+        const attempted = policy(observe(state, body.id));
+        if (attempted && typeof attempted === "object") {
+          busySubmitted.set(body.id, deepClone(attempted));
+        }
+      }
+      journalEntry.intents[body.id] = busySubmitted.has(body.id)
+        ? { op: "__busy__", attempted: busySubmitted.get(body.id) }
+        : { op: "__busy__" };
+      continue;
+    }
+    const obs = observe(state, body.id);
+    const policy = policies[body.id];
+    const rawIntent = policy ? policy(obs) : { op: "wait" };
+    const intent = rawIntent && typeof rawIntent === "object" ? deepClone(rawIntent) : { op: "wait" };
+    intents.set(body.id, intent);
+    journalEntry.intents[body.id] = intent;
+  }
+
+  const interventions = mfg && Array.isArray(options.interventions) && options.interventions.length > 0
+    ? deepClone(options.interventions)
+    : null;
+  if (interventions) {
+    journalEntry.interventions = interventions;
+  }
+
+  // Apply deterministic test interventions after collect, before settle (replayable via journal).
+  if (interventions) {
+    for (const iv of interventions) {
+      applyIntervention(state, iv);
+    }
+  }
+
+  // Record not_ready refusals for busy bodies that attempted an action.
+  if (mfg) {
+    for (const [id, attempted] of busySubmitted.entries()) {
+      recordEvent(state, "refused", id, { op: attempted.op, reason: "not_ready" });
+    }
+  }
+
+  // Phase 3: Settle against S_T
+  const startOccupied = new Set(aliveBodies.map((b) => posKey(b.x, b.z)));
+  const startPos = new Map(aliveBodies.map((b) => [b.id, { x: b.x, z: b.z }]));
+  const eatenThisTick = new Map();
+
+  const moveGroups = new Map();
+  const harvestGroups = new Map();
+  const pickupGroups = new Map();
+  const eatList = [];
+
+  for (const body of aliveBodies) {
+    if (!intents.has(body.id)) continue;
+    const id = body.id;
+    const intent = intents.get(id);
+    const refTable = state.refs.get(id);
+    const { x: startX, z: startZ } = startPos.get(id);
+
+    if (mfg && intent.op === "__idle__") {
+      continue;
+    }
+
+    if (intent.op === "wait") {
+      body.lastResult = { ok: true, op: "wait" };
+      recordEvent(state, "wait", id);
+      continue;
+    }
+
+    // Manufacturing & tool invoke branch (only when manufacturing is explicitly enabled)
+    if (mfg && intent.op === "invoke") {
+      const method = intent.method;
+      const args = Array.isArray(intent.args) ? intent.args : [];
+      const carrier = intent.carrier;
+
+      if (method === "propose" && carrier === "self:workshop") {
+        const failPropose = reason => failProposal(state, body, state.tick, reason);
+
+        if (body.grants.make !== true) {
+          failPropose("unauthorized");
+          continue;
+        }
+        if (body.E < state.sliceCost) {
+          body.lastResult = { ok: false, op: "propose", reason: "no_energy" };
+          recordEvent(state, "refused", id, { op: "propose", reason: "no_energy" });
+          continue;
+        }
+        spendEnergy(state, body, state.sliceCost);
+
+        if (args.length !== 3) {
+          failPropose("invalid_declaration");
+          continue;
+        }
+        const [inputsList, processText, goalText] = args;
+        if (
+          typeof processText !== "string" || !processText.trim() || Buffer.byteLength(processText, "utf8") > 512 ||
+          typeof goalText !== "string" || !goalText.trim() || Buffer.byteLength(goalText, "utf8") > 512
+        ) {
+          failPropose("invalid_declaration");
+          continue;
+        }
+        const decl = validateDeclaredInputs(state, body, refTable, inputsList);
+        if (!decl.ok) {
+          failPropose(decl.reason);
+          continue;
+        }
+        if ((decl.totals.get("stick") || 0) < 1 || (decl.totals.get("fiber") || 0) < 1) {
+          failPropose("missing_materials");
+          continue;
+        }
+        let decision;
+        let pending = false;
+        if (options.replayMode === true) {
+          pending = options.replayPending?.includes(id);
+          if (pending && Object.hasOwn(options.replayDecisions ?? {}, id)) {
+            throw new Error("Conflicting compiler issue records");
+          }
+          if (!pending) {
+            const raw = Object.hasOwn(options.replayDecisions ?? {}, id) ? options.replayDecisions[id] : null;
+            if (!raw) throw new Error(`Replay missing recorded compiler decision for ${id} at tick ${state.tick}`);
+            decision = validateRecordedCompilerDecision(raw, decl.expectedInputs);
+          }
+        } else if (typeof options.submitCompiler === "function" || typeof options.compile === "function") {
+          const request = deepFreeze({
+            inputs: deepClone(decl.expectedInputs), process: processText, goal: goalText,
+          });
+          let raw;
+          try {
+            if (typeof options.submitCompiler === "function") {
+              raw = options.submitCompiler(request, Object.freeze({ id, startedAt: state.tick }));
+              pending = raw === undefined;
+            } else {
+              raw = options.compile(request);
+            }
+          } catch {
+            decision = { status: "refused", reason: "compiler_error" };
+          }
+          if (!pending && !decision) {
+            decision = compilerDecision(raw, decl.expectedInputs, state.manufacturing.craftDuration);
+          }
+        } else {
+          decision = { status: "refused", reason: "no_compiler" };
+        }
+        if (pending) {
+          (journalEntry.compilerPending ??= []).push(id);
+          body.busyUntil = null; // Unknown duration. A non-null job still blocks readiness.
+          body.job = { kind: "compiling", startedAt: state.tick, parts: decl.parts, inputs: decl.expectedInputs };
+          body.lastResult = { ok: true, op: "propose", status: "compiling" };
+          continue;
+        }
+        compilerDecisions[id] = deepClone(decision);
+        applyProposal(state, body, state.tick, decl.parts, decision);
+        continue;
+      }
+
+      if (method === "craft") {
+        const dur = state.manufacturing.craftDuration;
+        const failCraft = (reason) => {
+          state.stats.craftsFailed += 1;
+          const due = state.tick + dur;
+          if (dur > 1) {
+            body.busyUntil = due;
+            body.job = { kind: "cooldown", op: "craft", startedAt: state.tick, due, reason };
+          }
+          body.lastResult = { ok: false, op: "craft", reason, pending: dur > 1, due };
+          recordEvent(state, "craft_failed", id, { op: "craft", reason, due });
+        };
+
+        if (body.grants.make !== true) {
+          failCraft("unauthorized");
+          continue;
+        }
+        if (body.E < state.sliceCost) {
+          body.lastResult = { ok: false, op: "craft", reason: "no_energy" };
+          recordEvent(state, "refused", id, { op: "craft", reason: "no_energy" });
+          continue;
+        }
+        spendEnergy(state, body, state.sliceCost);
+
+        let recipeRef;
+        let inputsList;
+        if (carrier === "self:workshop") {
+          if (args.length !== 2) {
+            failCraft("invalid_declaration");
+            continue;
+          }
+          recipeRef = typeof args[0] === "string"
+            ? args[0]
+            : (args[0] && typeof args[0] === "object" && typeof args[0].ref === "string" ? args[0].ref : null);
+          inputsList = args[1];
+        } else {
+          if (args.length !== 1) {
+            failCraft("invalid_declaration");
+            continue;
+          }
+          recipeRef = carrier;
+          inputsList = args[0];
+        }
+
+        const recipe = findRecipeByRef(state, recipeRef);
+        if (!recipe) {
+          failCraft("recipe_unavailable");
+          continue;
+        }
+        const decl = validateDeclaredInputs(state, body, refTable, inputsList);
+        if (!decl.ok) {
+          failCraft(decl.reason);
+          continue;
+        }
+        if (!sameInputs(decl.expectedInputs, recipe.inputs)) {
+          failCraft("invalid_material_inputs");
+          continue;
+        }
+        const due = state.tick + recipe.duration;
+        body.busyUntil = due;
+        body.job = {
+          kind: "craft",
+          op: "craft",
+          startedAt: state.tick,
+          due,
+          candidate: deepClone(recipe),
+          parts: decl.parts,
+        };
+        state.stats.craftsStarted += 1;
+        body.lastResult = { ok: true, op: "craft", status: "started", due };
+        recordEvent(state, "craft_started", id, {
+          op: "craft",
+          due,
+          recipeId: recipe.id,
+          signature: recipe.signature,
+        });
+        continue;
+      }
+
+      if (method === "reap") {
+        if (body.grants.use !== true || body.grants.harvest !== true) {
+          body.lastResult = { ok: false, op: "reap", reason: "unauthorized" };
+          recordEvent(state, "refused", id, { op: "reap", reason: "unauthorized" });
+          continue;
+        }
+        if (body.E < state.sliceCost) {
+          body.lastResult = { ok: false, op: "reap", reason: "no_energy" };
+          recordEvent(state, "refused", id, { op: "reap", reason: "no_energy" });
+          continue;
+        }
+        spendEnergy(state, body, state.sliceCost);
+
+        if (args.length !== 1) {
+          body.lastResult = { ok: false, op: "reap", reason: "no_target" };
+          recordEvent(state, "refused", id, { op: "reap", reason: "no_target" });
+          continue;
+        }
+        const worldToolId = resolveLocalRef(refTable, "item", carrier);
+        const toolItem = worldToolId ? state.items.get(worldToolId) : null;
+        if (
+          !toolItem ||
+          toolItem.loc.kind !== "body" ||
+          toolItem.loc.id !== id ||
+          !toolItem.tool ||
+          !toolItem.tool.methods.includes("reap")
+        ) {
+          body.lastResult = { ok: false, op: "reap", reason: "unavailable" };
+          recordEvent(state, "refused", id, { op: "reap", reason: "unavailable" });
+          continue;
+        }
+        if (toolItem.tool.maxUses !== null && toolItem.tool.uses >= toolItem.tool.maxUses) {
+          body.lastResult = { ok: false, op: "reap", reason: "exhausted" };
+          recordEvent(state, "refused", id, { op: "reap", reason: "exhausted" });
+          continue;
+        }
+        const worldBushId = resolveLocalRef(refTable, "bush", args[0]);
+        const bush = worldBushId ? state.bushes.get(worldBushId) : null;
+        if (!bush) {
+          body.lastResult = { ok: false, op: "reap", reason: "no_target" };
+          recordEvent(state, "refused", id, { op: "reap", reason: "no_target" });
+          continue;
+        }
+        const distance = manhattan([startX, startZ], [bush.x, bush.z]);
+        const mx = (startX + bush.x) / 2;
+        const mz = (startZ + bush.z) / 2;
+        const extended =
+          distance === toolItem.tool.reach &&
+          (startX === bush.x || startZ === bush.z) &&
+          Number.isInteger(mx) &&
+          Number.isInteger(mz) &&
+          passable(state, mx, mz) &&
+          !startOccupied.has(posKey(mx, mz));
+        if (distance > state.contact && !extended) {
+          body.lastResult = { ok: false, op: "reap", reason: "inaccessible" };
+          recordEvent(state, "refused", id, { op: "reap", reason: "inaccessible" });
+          continue;
+        }
+        if (!harvestGroups.has(bush.id)) harvestGroups.set(bush.id, []);
+        harvestGroups.get(bush.id).push({ body, intent, bush, startX, startZ, toolItem });
+        continue;
+      }
+
+      if (body.E < state.sliceCost) {
+        body.lastResult = { ok: false, op: "invoke", reason: "no_energy" };
+        recordEvent(state, "refused", id, { op: "invoke", reason: "no_energy" });
+      } else {
+        spendEnergy(state, body, state.sliceCost);
+        body.lastResult = { ok: false, op: "invoke", reason: "invalid_op" };
+        recordEvent(state, "refused", id, { op: "invoke", reason: "invalid_op" });
+      }
+      continue;
+    }
+
+    if (!["move", "harvest", "pickup", "eat"].includes(intent.op)) {
+      if (body.E < state.sliceCost) {
+        body.lastResult = { ok: false, op: intent.op, reason: "no_energy" };
+        recordEvent(state, "refused", id, { op: intent.op, reason: "no_energy" });
+      } else {
+        spendEnergy(state, body, state.sliceCost);
+        body.lastResult = { ok: false, op: intent.op, reason: "invalid_op" };
+        recordEvent(state, "refused", id, { op: intent.op, reason: "invalid_op" });
+      }
+      continue;
+    }
+
+    if (!body.grants[intent.op]) {
+      body.lastResult = { ok: false, op: intent.op, reason: "unauthorized" };
+      recordEvent(state, "refused", id, { op: intent.op, reason: "unauthorized" });
+      continue;
+    }
+
+    if (body.E < state.sliceCost) {
+      body.lastResult = { ok: false, op: intent.op, reason: "no_energy" };
+      recordEvent(state, "refused", id, { op: intent.op, reason: "no_energy" });
+      continue;
+    }
+    spendEnergy(state, body, state.sliceCost);
+
+    if (intent.op === "move") {
+      const d = DIRS[intent.dir];
+      if (!d) {
+        body.lastResult = { ok: false, op: "move", reason: "invalid_dir" };
+        recordEvent(state, "refused", id, { op: "move", reason: "invalid_dir" });
+        continue;
+      }
+      const nx = startX + d[0];
+      const nz = startZ + d[1];
+      const tKey = posKey(nx, nz);
+      if (!passable(state, nx, nz) || startOccupied.has(tKey)) {
+        state.stats.moveConflicts += 1;
+        body.lastResult = { ok: false, op: "move", dir: intent.dir, reason: "blocked" };
+        recordEvent(state, "blocked", id, { dir: intent.dir, to: [nx, nz], reason: "blocked" });
+        continue;
+      }
+      if (body.E < state.moveCost) {
+        body.lastResult = { ok: false, op: "move", dir: intent.dir, reason: "no_energy" };
+        recordEvent(state, "blocked", id, { dir: intent.dir, to: [nx, nz], reason: "no_energy" });
+        continue;
+      }
+      if (!moveGroups.has(tKey)) moveGroups.set(tKey, []);
+      moveGroups.get(tKey).push({ body, intent, nx, nz, startX, startZ });
+    } else if (intent.op === "harvest") {
+      let bush = null;
+      if (typeof intent.dir === "string") {
+        const d = DIRS[intent.dir];
+        if (d) bush = bushAt(state, startX + d[0], startZ + d[1]);
+      } else if (typeof intent.bushRef === "string") {
+        const worldBushId = resolveLocalRef(refTable, "bush", intent.bushRef);
+        if (worldBushId) bush = state.bushes.get(worldBushId) || null;
+      }
+      if (!bush) {
+        body.lastResult = { ok: false, op: "harvest", reason: "no_target" };
+        recordEvent(state, "refused", id, { op: "harvest", reason: "no_target" });
+        continue;
+      }
+      if (manhattan([startX, startZ], [bush.x, bush.z]) > state.contact) {
+        body.lastResult = { ok: false, op: "harvest", reason: "inaccessible" };
+        recordEvent(state, "refused", id, { op: "harvest", reason: "inaccessible" });
+        continue;
+      }
+      if (!harvestGroups.has(bush.id)) harvestGroups.set(bush.id, []);
+      harvestGroups.get(bush.id).push({ body, intent, bush, startX, startZ });
+    } else if (intent.op === "pickup") {
+      let item = null;
+      let ambiguous = false;
+      if (typeof intent.dir === "string") {
+        const d = intent.dir === "here" ? [0, 0] : DIRS[intent.dir];
+        if (d) {
+          const candidates = groundItemsAt(state, startX + d[0], startZ + d[1]);
+          if (candidates.length === 1) item = candidates[0];
+          else if (candidates.length > 1) ambiguous = true;
+        }
+      } else if (typeof intent.itemRef === "string") {
+        const worldItemId = resolveLocalRef(refTable, "item", intent.itemRef);
+        if (worldItemId) item = state.items.get(worldItemId) || null;
+      }
+      if (ambiguous) {
+        body.lastResult = { ok: false, op: "pickup", reason: "ambiguous" };
+        recordEvent(state, "refused", id, { op: "pickup", reason: "ambiguous" });
+        continue;
+      }
+      if (!item) {
+        body.lastResult = { ok: false, op: "pickup", reason: "no_target" };
+        recordEvent(state, "refused", id, { op: "pickup", reason: "no_target" });
+        continue;
+      }
+      if (item.loc.kind !== "ground") {
+        body.lastResult = { ok: false, op: "pickup", reason: "unavailable" };
+        recordEvent(state, "refused", id, { op: "pickup", reason: "unavailable" });
+        continue;
+      }
+      if (manhattan([startX, startZ], [item.loc.x, item.loc.z]) > state.contact) {
+        body.lastResult = { ok: false, op: "pickup", reason: "inaccessible" };
+        recordEvent(state, "refused", id, { op: "pickup", reason: "inaccessible" });
+        continue;
+      }
+      if (!pickupGroups.has(item.id)) pickupGroups.set(item.id, []);
+      pickupGroups.get(item.id).push({ body, intent, item, startX, startZ });
+    } else if (intent.op === "eat") {
+      eatList.push({ body, intent });
+    }
+  }
+
+  // 3a. Move contention groups
+  for (const [tKey, contenders] of moveGroups.entries()) {
+    const ordered = orderContenders(state, `tile:${tKey}`, contenders);
+    let claimed = false;
+    for (const entry of ordered) {
+      const { body, intent, nx, nz } = entry;
+      if (claimed) {
+        state.stats.moveConflicts += 1;
+        body.lastResult = { ok: false, op: "move", dir: intent.dir, reason: "blocked" };
+        recordEvent(state, "blocked", body.id, { dir: intent.dir, to: [nx, nz], reason: "blocked" });
+      } else {
+        claimed = true;
+        spendEnergy(state, body, state.moveCost);
+        const from = [body.x, body.z];
+        body.x = nx;
+        body.z = nz;
+        body.lastResult = { ok: true, op: "move", from, to: [nx, nz] };
+        recordEvent(state, "moved", body.id, { from, to: [nx, nz] });
+      }
+    }
+  }
+
+  // 3b. Harvest contention groups (bare-hand harvest & hook reap share the exact same rotation!)
+  for (const [bushId, contenders] of harvestGroups.entries()) {
+    const ordered = orderContenders(state, `bush:${bushId}`, contenders);
+    for (const entry of ordered) {
+      const { body, bush, toolItem, intent } = entry;
+      const opName = toolItem ? "reap" : "harvest";
+      if (bush.berries <= 0) {
+        state.stats.harvestConflicts += 1;
+        body.lastResult = { ok: false, op: opName, reason: "depleted" };
+        recordEvent(state, "refused", body.id, { op: opName, bush: bush.id, reason: "depleted" });
+        continue;
+      }
+      if (inventoryOf(state, body.id).length >= body.capacity) {
+        body.lastResult = { ok: false, op: opName, reason: "capacity" };
+        recordEvent(state, "refused", body.id, { op: opName, bush: bush.id, reason: "capacity" });
+        continue;
+      }
+      bush.berries -= 1;
+      const worldItemId = `wberry-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+      const berry = mfg
+        ? { id: worldItemId, type: "berry", qty: 1, loc: { kind: "body", id: body.id }, tool: null, craftedFrom: null }
+        : { id: worldItemId, type: "berry", loc: { kind: "body", id: body.id } };
+      state.items.set(worldItemId, berry);
+      const localItemRef = getOrAssignLocalRef(state.refs.get(body.id), "item", worldItemId);
+      state.stats.berriesHarvested += 1;
+      if (toolItem) {
+        toolItem.tool.uses += 1;
+        state.stats.toolUses += 1;
+        body.lastResult = {
+          ok: true,
+          op: "reap",
+          itemRef: localItemRef,
+          toolRef: intent.carrier,
+          uses: toolItem.tool.uses,
+        };
+        recordEvent(state, "harvested", body.id, {
+          bush: bush.id,
+          item: worldItemId,
+          remaining: bush.berries,
+          viaTool: toolItem.id,
+        });
+        recordEvent(state, "reaped", body.id, {
+          item: toolItem.id,
+          bush: bush.id,
+          uses: toolItem.tool.uses,
+        });
+      } else {
+        body.lastResult = { ok: true, op: "harvest", itemRef: localItemRef };
+        recordEvent(state, "harvested", body.id, { bush: bush.id, item: worldItemId, remaining: bush.berries });
+      }
+    }
+  }
+
+  // 3c. Pickup contention groups
+  for (const [worldItemId, contenders] of pickupGroups.entries()) {
+    const ordered = orderContenders(state, `item:${worldItemId}`, contenders);
+    for (const entry of ordered) {
+      const { body, item } = entry;
+      if (item.loc.kind !== "ground") {
+        state.stats.pickupConflicts += 1;
+        body.lastResult = { ok: false, op: "pickup", reason: "unavailable" };
+        recordEvent(state, "refused", body.id, { op: "pickup", item: item.id, reason: "unavailable" });
+        continue;
+      }
+      if (inventoryOf(state, body.id).length >= body.capacity) {
+        body.lastResult = { ok: false, op: "pickup", reason: "capacity" };
+        recordEvent(state, "refused", body.id, { op: "pickup", item: item.id, reason: "capacity" });
+        continue;
+      }
+      item.loc = { kind: "body", id: body.id };
+      const localItemRef = getOrAssignLocalRef(state.refs.get(body.id), "item", item.id);
+      body.lastResult = { ok: true, op: "pickup", itemRef: localItemRef, type: item.type };
+      recordEvent(state, "picked_up", body.id, { item: item.id, type: item.type });
+    }
+  }
+
+  // 3d. Eat actions
+  for (const { body, intent } of eatList) {
+    const refTable = state.refs.get(body.id);
+    let item = null;
+    if (typeof intent.itemRef === "string") {
+      const worldItemId = resolveLocalRef(refTable, "item", intent.itemRef);
+      if (worldItemId) item = state.items.get(worldItemId) || null;
+    } else if (intent.anyHeldBerry === true) {
+      item = inventoryOf(state, body.id).find((it) => it.type === "berry") || null;
+    }
+    if (!item || item.type !== "berry" || item.loc.kind !== "body" || item.loc.id !== body.id) {
+      body.lastResult = { ok: false, op: "eat", reason: "unavailable" };
+      recordEvent(state, "refused", body.id, { op: "eat", reason: "unavailable" });
+      continue;
+    }
+    item.loc = { kind: "consumed", by: body.id, tick: state.tick };
+    state.stats.berriesConsumed += 1;
+    eatenThisTick.set(body.id, state.berryNutrition);
+    body.lastResult = { ok: true, op: "eat" };
+    recordEvent(state, "ate", body.id, { item: item.id });
+  }
+
+  // Phase 4: Advance clock -> regen -> satiety/death -> due crafting/cooldown settlement
+  state.tick += 1;
+
+  for (const bush of state.bushes.values()) {
+    if (bush.regenEvery > 0 && (state.tick + bush.phase) % bush.regenEvery === 0) {
+      const add = Math.min(bush.regenAmount, bush.max - bush.berries);
+      if (add > 0) {
+        bush.berries += add;
+        bush.regenerated += add;
+        state.stats.berriesRegenerated += add;
+        recordEvent(state, "regenerated", bush.id, { amount: add, berries: bush.berries });
+      }
+    }
+  }
+
+  for (const body of aliveBodies) {
+    const sDecayed = currentSatiety(body, state.tick, state.halfLife);
+    const intake = eatenThisTick.get(body.id) || { e: 0, s: 0 };
+    if (intake.s > 0) {
+      body.sAnchor = Math.min(100, sDecayed + intake.s);
+      body.sAnchorTick = state.tick;
+      body.S = body.sAnchor;
+    } else {
+      body.S = sDecayed;
+    }
+
+    body.C = computeCapacity(body.L, body.S);
+    if (intake.e > 0) {
+      body.energyLedger.intake += intake.e;
+      state.ledger.totalIntakeE += intake.e;
+    }
+    const rawE = body.E + intake.e;
+
+    if (body.L <= 0 || body.S <= 10) {
+      body.alive = false;
+      body.C = 0;
+      body.energyLedger.clippedOrLost += rawE;
+      state.ledger.totalClippedOrLostE += rawE;
+      body.E = 0;
+      if (mfg && body.job !== null) {
+        if (body.job.kind === "craft") {
+          state.stats.craftsInterrupted += 1;
+          recordEvent(state, "craft_interrupted", body.id, {
+            recipeId: body.job.candidate.id,
+            reason: "starvation",
+            released: [],
+          });
+        }
+        body.job = null;
+        body.busyUntil = state.tick;
+      }
+      const dropped = [];
+      for (const it of inventoryOf(state, body.id)) {
+        it.loc = { kind: "ground", x: body.x, z: body.z };
+        dropped.push(it.id);
+      }
+      recordEvent(state, "starved", body.id, { at: [body.x, body.z], dropped });
+    } else {
+      const clipped = Math.max(0, rawE - body.C);
+      if (clipped > 0) {
+        body.energyLedger.clippedOrLost += clipped;
+        state.ledger.totalClippedOrLostE += clipped;
+      }
+      body.E = Math.min(body.C, Math.max(0, rawE));
+    }
+  }
+
+  // Phase 4b: Settle due cooldowns and deferred craft jobs atomically (no implicit substitution!)
+  if (mfg) {
+    admitCompilerReplies(state, options, journalEntry);
+    for (const body of aliveBodies) {
+      if (!body.alive || !body.job || body.job.kind !== "cooldown" || body.job.due > state.tick) continue;
+      const job = body.job;
+      body.lastResult = { ok: false, op: job.op, reason: job.reason, tick: state.tick };
+      body.job = null;
+    }
+
+    const dueCraftGroups = new Map();
+    for (const body of aliveBodies) {
+      if (!body.alive || !body.job || body.job.kind !== "craft" || body.job.due > state.tick) continue;
+      const sig = body.job.candidate.signature;
+      if (!dueCraftGroups.has(sig)) dueCraftGroups.set(sig, []);
+      const sp = startPos.get(body.id);
+      dueCraftGroups.get(sig).push({ body, job: body.job, startX: sp.x, startZ: sp.z });
+    }
+
+    const sortedSigs = [...dueCraftGroups.keys()].sort();
+    for (const sig of sortedSigs) {
+      const ordered = orderContenders(state, `recipe:${sig}`, dueCraftGroups.get(sig));
+      for (const { body, job } of ordered) {
+        const failInterrupt = (reason) => {
+          state.stats.craftsInterrupted += 1;
+          body.job = null;
+          body.lastResult = {
+            ok: false,
+            op: job.op,
+            reason,
+            recipeId: job.candidate.id,
+            tick: state.tick,
+          };
+          recordEvent(state, "craft_interrupted", body.id, {
+            recipeId: job.candidate.id,
+            reason,
+            released: [],
+          });
+          state.craftOutcomes.push({
+            actor: body.id,
+            status: "interrupted",
+            tick: state.tick,
+            reason,
+            recipeId: job.candidate.id,
+          });
+        };
+
+        if (!body.alive) {
+          body.job = null;
+          continue;
+        }
+        if (body.grants.make !== true) {
+          failInterrupt("unauthorized");
+          continue;
+        }
+        const compat = compatibleRecipe(state, job.candidate);
+        if (!compat.ok) {
+          failInterrupt(compat.reason);
+          continue;
+        }
+        const selected = [];
+        let partError = null;
+        let freedSlots = 0;
+        for (const p of job.parts) {
+          const it = state.items.get(p.itemId);
+          if (!it || it.loc.kind !== "body" || it.loc.id !== body.id) {
+            partError = "inaccessible";
+            break;
+          }
+          if (it.type !== p.type || it.tool || it.qty < p.qty) {
+            partError = "invalid_material_inputs";
+            break;
+          }
+          if (it.qty === p.qty) freedSlots += 1;
+          selected.push({ it, part: p });
+        }
+        if (partError) {
+          failInterrupt(partError);
+          continue;
+        }
+        const currentLoad = inventoryOf(state, body.id).length;
+        if (currentLoad - freedSlots + 1 > body.capacity) {
+          failInterrupt("capacity");
+          continue;
+        }
+
+        // Atomic single commit: consume exact pinned parts, register/reuse recipe, mint tool instance.
+        const canonicalRule = compat.rule;
+        const outputItemId = `wtool-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+        for (const { it, part } of selected) {
+          if (it.qty === part.qty) {
+            it.loc = { kind: "crafted_into", id: outputItemId, tick: state.tick };
+          } else {
+            it.qty -= part.qty;
+          }
+        }
+        const reused = state.recipes.has(canonicalRule.signature);
+        if (!reused) {
+          state.recipes.set(canonicalRule.signature, deepClone(canonicalRule));
+          state.stats.recipesRegistered += 1;
+          recordEvent(state, "recipe_registered", body.id, {
+            recipeId: canonicalRule.id,
+            signature: canonicalRule.signature,
+          });
+        } else {
+          state.stats.recipesReused += 1;
+          recordEvent(state, "recipe_reused", body.id, {
+            recipeId: canonicalRule.id,
+            signature: canonicalRule.signature,
+          });
+        }
+        const toolItem = {
+          id: outputItemId,
+          type: canonicalRule.output.type,
+          qty: 1,
+          loc: { kind: "body", id: body.id },
+          tool: {
+            recipeId: canonicalRule.id,
+            signature: canonicalRule.signature,
+            methods: [canonicalRule.output.method],
+            uses: 0,
+            reach: canonicalRule.output.reach,
+            maxUses: canonicalRule.output.maxUses,
+          },
+          craftedFrom: job.parts.map((p) => ({ itemId: p.itemId, type: p.type, qty: p.qty })),
+        };
+        state.items.set(outputItemId, toolItem);
+
+        const refTable = state.refs.get(body.id);
+        const localItemRef = getOrAssignLocalRef(refTable, "item", outputItemId);
+        const recipeRef = recipeRefFor(canonicalRule.signature);
+        const recipeInputs = canonicalRule.inputs.map((e) => ({ type: e.type, qty: e.qty }));
+        const recipeSteps = canonicalRule.steps.slice();
+        state.stats.craftsCompleted += 1;
+        body.job = null;
+        body.lastResult = {
+          ok: true,
+          op: job.op,
+          itemRef: localItemRef,
+          type: canonicalRule.output.type,
+          methods: [canonicalRule.output.method],
+          reach: canonicalRule.output.reach,
+          uses: 0,
+          maxUses: canonicalRule.output.maxUses,
+          recipeRef,
+          recipeId: canonicalRule.id,
+          recipeInputs,
+          recipeSteps,
+          recipeDuration: canonicalRule.duration,
+          reused,
+          tick: state.tick,
+        };
+        recordEvent(state, "craft_completed", body.id, {
+          item: outputItemId,
+          type: canonicalRule.output.type,
+          recipeId: canonicalRule.id,
+          signature: canonicalRule.signature,
+          reused,
+          parts: deepClone(job.parts),
+        });
+        state.craftOutcomes.push({
+          actor: body.id,
+          status: "completed",
+          tick: state.tick,
+          itemRef: localItemRef,
+          kind: canonicalRule.output.type,
+          recipeRef,
+          recipeId: canonicalRule.id,
+          recipeInputs: deepClone(recipeInputs),
+          recipeSteps: recipeSteps.slice(),
+          recipeDuration: canonicalRule.duration,
+          reused,
+        });
+      }
+    }
+  }
+
+  // Commit journal entry only after settlement and clock advance complete.
+  if (mfg && Object.keys(compilerDecisions).length > 0) {
+    journalEntry.compilerDecisions = compilerDecisions;
+  }
+  state.journal.push(journalEntry);
+
+  // Phase 5: Invariant verification
+  verifyInvariants(state);
+  return state;
+}
+
+function validateCraftJob(job, manufacturingEnabled, tick) {
+  if (!manufacturingEnabled) throw new Error("Job present with manufacturing disabled");
+  if (!isPlainObject(job)) throw new Error("Invalid job object");
+  if (job.kind === "cooldown") {
+    const allowed = new Set(["kind", "op", "startedAt", "due", "reason"]);
+    if (Object.keys(job).some((k) => !allowed.has(k)) || Object.keys(job).length !== 5) {
+      throw new Error("Invalid cooldown job keys");
+    }
+    if (!["propose", "craft"].includes(job.op)) throw new Error("Invalid cooldown job op");
+    if (!isIntIn(job.startedAt, 0, tick) || !isIntIn(job.due, job.startedAt + 1, 1000000)) {
+      throw new Error("Invalid cooldown job ticks");
+    }
+    if (typeof job.reason !== "string" || !job.reason) throw new Error("Invalid cooldown job reason");
+    return;
+  }
+  if (job.kind === "craft" || job.kind === "compiling") {
+    let inputs;
+    if (job.kind === "compiling") {
+      if (Object.keys(job).length !== 4 || !isIntIn(job.startedAt, 0, tick - 1) ||
+          !Array.isArray(job.inputs) || !job.inputs.some(i => i.type === "stick") ||
+          !job.inputs.some(i => i.type === "fiber")) throw new Error("Invalid compiling job");
+      inputs = job.inputs;
+    } else {
+      const allowed = new Set(["kind", "op", "startedAt", "due", "candidate", "parts"]);
+      if (Object.keys(job).some((k) => !allowed.has(k)) || Object.keys(job).length !== 6) {
+        throw new Error("Invalid craft job keys");
+      }
+      if (!["propose", "craft"].includes(job.op)) throw new Error("Invalid craft job op");
+      if (!isIntIn(job.startedAt, 0, tick) || !isIntIn(job.due, job.startedAt + 1, 1000000)) {
+        throw new Error("Invalid craft job ticks");
+      }
+      const vr = validateRecipeDefinition(job.candidate);
+      if (!vr.ok) throw new Error(`Invalid craft job candidate: ${vr.reason}`);
+      if (!Object.hasOwn(job.candidate, "signature") || job.candidate.signature !== vr.candidate.signature) {
+        throw new Error("Craft job candidate signature mismatch");
+      }
+      inputs = vr.candidate.inputs;
+    }
+    if (!Array.isArray(job.parts) || job.parts.length === 0) {
+      throw new Error("Invalid craft job parts");
+    }
+    const seen = new Set();
+    const totals = new Map();
+    for (const p of job.parts) {
+      if (!isPlainObject(p) || Object.keys(p).length !== 3 ||
+          !Object.hasOwn(p, "itemId") || !Object.hasOwn(p, "type") || !Object.hasOwn(p, "qty")) {
+        throw new Error("Invalid craft job part entry");
+      }
+      if (typeof p.itemId !== "string" || !p.itemId || seen.has(p.itemId)) {
+        throw new Error("Duplicate or invalid craft job part itemId");
+      }
+      if (typeof p.type !== "string" || !p.type || !isIntIn(p.qty, 1, 64)) {
+        throw new Error("Invalid craft job part type/qty");
+      }
+      seen.add(p.itemId);
+      totals.set(p.type, (totals.get(p.type) || 0) + p.qty);
+    }
+    const sortedTotals = [...totals.entries()]
+      .map(([type, qty]) => ({ type, qty }))
+      .sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
+    if (!sameInputs(sortedTotals, inputs)) {
+      throw new Error("Craft job parts do not match candidate inputs");
+    }
+    return;
+  }
+  throw new Error(`Unknown job kind: ${job.kind}`);
+}
+
+function verifyInvariants(state) {
+  const mfg = Boolean(state.manufacturing?.enabled);
+
+  // 1. Occupancy, bounds, life-boundary, and job integrity
+  const occupied = new Set();
+  let sumCurrentE = 0;
+  for (const b of state.bodies.values()) {
+    const bodyDelta = Math.abs(
+      b.energyLedger.initial +
+        b.energyLedger.intake -
+        (b.E + b.energyLedger.spent + b.energyLedger.clippedOrLost)
+    );
+    if (bodyDelta > 1e-9) {
+      throw new Error(`Body ${b.id} energy conservation violated: delta=${bodyDelta}`);
+    }
+    sumCurrentE += b.E;
+
+    if (mfg && b.job !== null) {
+      if (!b.alive) throw new Error(`Dead body ${b.id} holds active job`);
+      validateCraftJob(b.job, mfg, state.tick);
+      if (b.job.kind === "compiling" ? b.busyUntil !== null : b.busyUntil < b.job.due) {
+        throw new Error(`Body ${b.id} invalid busyUntil for job`);
+      }
+    }
+
+    if (!b.alive) {
+      if (b.E !== 0 || b.C !== 0) throw new Error(`Dead body ${b.id} has non-zero E/C`);
+      continue;
+    }
+    if (b.S <= 10 || b.L <= 0) throw new Error(`Alive body ${b.id} violates lethal boundary S=${b.S}`);
+    if (b.C <= 0) throw new Error(`Alive body ${b.id} has non-positive C=${b.C} at S=${b.S}`);
+    const k = posKey(b.x, b.z);
+    if (occupied.has(k)) throw new Error(`Tile collision at ${k}`);
+    occupied.add(k);
+    if (!passable(state, b.x, b.z)) throw new Error(`Body ${b.id} on impassable tile ${k}`);
+    if (b.E < -1e-9 || b.E > b.C + 1e-9) throw new Error(`Body ${b.id} energy out of bounds: ${b.E}/${b.C}`);
+  }
+
+  const worldEDelta = Math.abs(
+    state.ledger.initialTotalE +
+      state.ledger.totalIntakeE -
+      (sumCurrentE + state.ledger.totalSpentE + state.ledger.totalClippedOrLostE)
+  );
+  if (worldEDelta > 1e-9) {
+    throw new Error(`World energy conservation violated: delta=${worldEDelta}`);
+  }
+
+  // 2. Registered recipes validity and canonical recipeRef collision check (when manufacturing enabled)
+  if (mfg) {
+    const seenRecipeRefs = new Set();
+    for (const [sig, rec] of state.recipes.entries()) {
+      const vr = validateRecipeDefinition(rec);
+      if (!vr.ok || vr.candidate.signature !== sig) {
+        throw new Error(`Invalid registered recipe: ${sig}`);
+      }
+      const ref = recipeRefFor(sig);
+      if (seenRecipeRefs.has(ref)) {
+        throw new Error(`Canonical recipeRef collision: ${ref}`);
+      }
+      seenRecipeRefs.add(ref);
+    }
+  }
+
+  // 3. Item invariants & conservation
+  const load = new Map();
+  let currentBerryItems = 0;
+
+  if (!mfg) {
+    const currentNonBerryByType = new Map();
+    for (const it of state.items.values()) {
+      if (it.loc.kind === "body") {
+        const holder = state.bodies.get(it.loc.id);
+        if (!holder || !holder.alive) throw new Error(`Item ${it.id} held by dead/missing ${it.loc.id}`);
+        load.set(holder.id, (load.get(holder.id) || 0) + 1);
+      } else if (it.loc.kind === "ground") {
+        if (!passable(state, it.loc.x, it.loc.z)) {
+          throw new Error(`Ground item ${it.id} on impassable/bush tile (${it.loc.x},${it.loc.z})`);
+        }
+      } else if (it.loc.kind === "consumed") {
+        if (it.type !== "berry") throw new Error(`Non-edible item ${it.id} marked consumed`);
+      } else {
+        throw new Error(`Invalid loc for ${it.id}`);
+      }
+
+      if (it.type === "berry") {
+        currentBerryItems += 1;
+      } else {
+        if (!currentNonBerryByType.has(it.type)) currentNonBerryByType.set(it.type, new Set());
+        currentNonBerryByType.get(it.type).add(it.id);
+      }
+    }
+    for (const [type, initSet] of state.ledger.initialItemsByType.entries()) {
+      if (type === "berry") continue;
+      const curSet = currentNonBerryByType.get(type) || new Set();
+      if (curSet.size !== initSet.size || [...initSet].some((id) => !curSet.has(id))) {
+        throw new Error(`Non-berry conservation violated for type=${type}`);
+      }
+    }
+    for (const type of currentNonBerryByType.keys()) {
+      if (!state.ledger.initialItemsByType.has(type)) {
+        throw new Error(`Conjured unexpected item type=${type}`);
+      }
+    }
+  } else {
+    const accountedUnits = new Map();
+    const partialUnits = new Map();
+    for (const it of state.items.values()) {
+      if (!isIntIn(it.qty, 1, 64)) throw new Error(`Invalid qty for item ${it.id}`);
+      if (it.loc.kind === "body") {
+        const holder = state.bodies.get(it.loc.id);
+        if (!holder || !holder.alive) throw new Error(`Item ${it.id} held by dead/missing ${it.loc.id}`);
+        load.set(holder.id, (load.get(holder.id) || 0) + 1);
+      } else if (it.loc.kind === "ground") {
+        if (!passable(state, it.loc.x, it.loc.z)) {
+          throw new Error(`Ground item ${it.id} on impassable/bush tile (${it.loc.x},${it.loc.z})`);
+        }
+      } else if (it.loc.kind === "consumed") {
+        if (it.type !== "berry") throw new Error(`Non-edible item ${it.id} marked consumed`);
+      } else if (it.loc.kind === "crafted_into") {
+        if (it.type === "berry" || it.tool) throw new Error(`Invalid crafted_into item ${it.id}`);
+        const target = state.items.get(it.loc.id);
+        if (!target || !target.tool || !Array.isArray(target.craftedFrom)) {
+          throw new Error(`Dangling crafted_into ${it.id} -> ${it.loc.id}`);
+        }
+        const match = target.craftedFrom.find((p) => p.itemId === it.id && p.type === it.type && p.qty === it.qty);
+        if (!match) throw new Error(`Mismatched crafted_into back-ref ${it.id} -> ${it.loc.id}`);
+      } else {
+        throw new Error(`Invalid loc for ${it.id}`);
+      }
+
+      if (it.tool) {
+        if (it.type !== "harvest_hook") throw new Error(`Unexpected tool type ${it.type}`);
+        if (it.loc.kind !== "body" && it.loc.kind !== "ground") {
+          throw new Error(`Invalid tool loc for ${it.id}`);
+        }
+        const rec = state.recipes.get(it.tool.signature);
+        if (!rec || rec.id !== it.tool.recipeId || rec.output.type !== it.type) {
+          throw new Error(`Tool ${it.id} lacks valid registered recipe`);
+        }
+        if (!isIntIn(it.tool.uses, 0, 1000000)) throw new Error(`Invalid tool uses on ${it.id}`);
+        if (it.tool.maxUses !== null && it.tool.uses > it.tool.maxUses) {
+          throw new Error(`Tool ${it.id} exceeds maxUses`);
+        }
+        if (!Array.isArray(it.craftedFrom) || it.craftedFrom.length === 0) {
+          throw new Error(`Tool ${it.id} missing craftedFrom`);
+        }
+        const totals = new Map();
+        for (const p of it.craftedFrom) {
+          const src = state.items.get(p.itemId);
+          if (!src || src.type !== p.type) {
+            throw new Error(`Tool ${it.id} references missing/mismatched source ${p.itemId}`);
+          }
+          totals.set(p.type, (totals.get(p.type) || 0) + p.qty);
+          if (!(src.loc.kind === "crafted_into" && src.loc.id === it.id)) {
+            partialUnits.set(p.type, (partialUnits.get(p.type) || 0) + p.qty);
+          }
+        }
+        const sortedTotals = [...totals.entries()]
+          .map(([type, qty]) => ({ type, qty }))
+          .sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
+        if (!sameInputs(sortedTotals, rec.inputs)) {
+          throw new Error(`Tool ${it.id} craftedFrom does not match recipe inputs`);
+        }
+      } else if (it.type === "berry") {
+        currentBerryItems += 1;
+      } else {
+        accountedUnits.set(it.type, (accountedUnits.get(it.type) || 0) + it.qty);
+      }
+    }
+
+    const allTypes = new Set([
+      ...state.ledger.initialNonBerryUnits.keys(),
+      ...state.ledger.exogenousAddedUnits.keys(),
+      ...state.ledger.exogenousRemovedUnits.keys(),
+      ...accountedUnits.keys(),
+      ...partialUnits.keys(),
+    ]);
+    for (const type of allTypes) {
+      const expected =
+        (state.ledger.initialNonBerryUnits.get(type) || 0) +
+        (state.ledger.exogenousAddedUnits.get(type) || 0) -
+        (state.ledger.exogenousRemovedUnits.get(type) || 0);
+      const actual = (accountedUnits.get(type) || 0) + (partialUnits.get(type) || 0);
+      if (expected !== actual) {
+        throw new Error(`Unit conservation violated for type=${type}: expected=${expected}, actual=${actual}`);
+      }
+    }
+  }
+
+  for (const [id, count] of load.entries()) {
+    const body = state.bodies.get(id);
+    if (count > body.capacity) throw new Error(`Body ${id} exceeds capacity ${count}/${body.capacity}`);
+  }
+
+  // 4. Berry conservation
+  let onBushes = 0;
+  let totalRegen = 0;
+  for (const bush of state.bushes.values()) {
+    if (bush.berries < 0 || bush.berries > bush.max) {
+      throw new Error(`Bush ${bush.id} berries out of bounds: ${bush.berries}/${bush.max}`);
+    }
+    onBushes += bush.berries;
+    totalRegen += bush.regenerated;
+  }
+  const initialItemBerries = state.ledger.initialItemsByType.get("berry")?.size || 0;
+  const totalBerrySupply = state.ledger.initialBushBerries + initialItemBerries + totalRegen;
+  if (totalBerrySupply !== onBushes + currentBerryItems) {
+    throw new Error(
+      `Berry conservation violated: supply=${totalBerrySupply}, onBushes=${onBushes}, items=${currentBerryItems}`
+    );
+  }
+
+  return true;
+}
+
+function fingerprint(state, { labelInvariant = false } = {}) {
+  const mfg = Boolean(state.manufacturing?.enabled);
+  const bodies = [...state.bodies.values()]
+    .sort((a, b) => a.z - b.z || a.x - b.x || (labelInvariant ? 0 : a.id.localeCompare(b.id)))
+    .map((b) => {
+      const row = {
+        ...(labelInvariant ? {} : { id: b.id }),
+        x: b.x,
+        z: b.z,
+        alive: b.alive,
+        E: Math.round(b.E * 1e6) / 1e6,
+        C: Math.round(b.C * 1e6) / 1e6,
+        S: Math.round(b.S * 1e6) / 1e6,
+        load: inventoryOf(state, b.id).length,
+      };
+      if (mfg) {
+        row.busyUntil = b.busyUntil;
+        row.jobKind = b.job ? b.job.kind : null;
+        row.held = inventoryOf(state, b.id)
+          .map((it) => ({
+            type: it.type,
+            qty: it.qty,
+            uses: it.tool ? it.tool.uses : null,
+          }))
+          .sort((a, b2) =>
+            a.type.localeCompare(b2.type) || a.qty - b2.qty || (a.uses ?? -1) - (b2.uses ?? -1)
+          );
+      }
+      return row;
+    });
+  const bushes = [...state.bushes.values()]
+    .sort((a, b) => a.z - b.z || a.x - b.x)
+    .map((b) => ({ x: b.x, z: b.z, berries: b.berries, regenerated: b.regenerated }));
+  const groundItems = [...state.items.values()]
+    .filter((it) => it.loc.kind === "ground")
+    .map((it) => {
+      const g = { type: it.type, x: it.loc.x, z: it.loc.z };
+      if (mfg) {
+        g.qty = it.qty;
+        g.uses = it.tool ? it.tool.uses : null;
+      }
+      return g;
+    })
+    .sort((a, b) => a.z - b.z || a.x - b.x || a.type.localeCompare(b.type));
+  const payload = { tick: state.tick, bodies, bushes, groundItems, stats: state.stats };
+  if (mfg) {
+    payload.recipes = [...state.recipes.keys()].sort();
+  }
+  return fnv1a32(JSON.stringify(payload));
+}
+
+function replay(config, journal, _options = {}) {
+  const w = createWorld(config);
+  for (const entry of journal) {
+    if (w.tick !== entry.tick) throw new Error(`Replay tick mismatch: ${w.tick} !== ${entry.tick}`);
+    if (!w.manufacturing.enabled && Object.hasOwn(entry, "compilerDecisions") && entry.compilerDecisions !== undefined) {
+      throw new Error("Unexpected compilerDecisions in non-manufacturing replay");
+    }
+    const policies = {};
+    for (const [id, intent] of Object.entries(entry.intents)) {
+      if (intent && intent.op === "__busy__") {
+        if (intent.attempted) policies[id] = () => intent.attempted;
+        continue;
+      }
+      policies[id] = () => intent;
+    }
+    if (entry.compilerPending !== undefined && !Array.isArray(entry.compilerPending)) {
+      throw new Error("Invalid recorded pending list");
+    }
+    stepTick(w, policies, {
+      replayMode: true,
+      replayDecisions: entry.compilerDecisions || null,
+      replayPending: entry.compilerPending,
+      compilerReplies: entry.compilerReplies,
+      interventions: entry.interventions || null,
+    });
+    if (entry.compilerPending !== undefined &&
+        canonicalJson(w.journal.at(-1).compilerPending ?? []) !== canonicalJson(entry.compilerPending)) {
+      throw new Error("Unmatched recorded pending proposal");
+    }
+  }
+  return w;
+}
+
+function mapEntriesSorted(map) {
+  return [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
+
+function saveCheckpoint(state) {
+  const mfg = Boolean(state.manufacturing?.enabled);
+  const refs = mapEntriesSorted(state.refs).map(([bodyId, tbl]) => [
+    bodyId,
+    {
+      seq: deepClone(tbl.seq),
+      toLocal: [...tbl.toLocal.entries()],
+      toWorld: [...tbl.toWorld.entries()],
+    },
+  ]);
+  const ledger = {
+    initialBushBerries: state.ledger.initialBushBerries,
+    initialItemsByType: mapEntriesSorted(state.ledger.initialItemsByType).map(([k, set]) => [
+      k,
+      [...set].sort(),
+    ]),
+    initialTotalE: state.ledger.initialTotalE,
+    totalIntakeE: state.ledger.totalIntakeE,
+    totalSpentE: state.ledger.totalSpentE,
+    totalClippedOrLostE: state.ledger.totalClippedOrLostE,
+  };
+  if (mfg) {
+    ledger.initialNonBerryUnits = mapEntriesSorted(state.ledger.initialNonBerryUnits);
+    ledger.exogenousAddedUnits = mapEntriesSorted(state.ledger.exogenousAddedUnits);
+    ledger.exogenousRemovedUnits = mapEntriesSorted(state.ledger.exogenousRemovedUnits);
+  }
+  const payload = {
+    format: CHECKPOINT_FORMAT,
+    config: deepClone(state.config),
+    tick: state.tick,
+    width: state.width,
+    height: state.height,
+    map: state.map.slice(),
+    visibility: state.visibility,
+    tactileSense: state.tactileSense,
+    contact: state.contact,
+    halfLife: state.halfLife,
+    sliceCost: state.sliceCost,
+    moveCost: state.moveCost,
+    berryNutrition: { e: state.berryNutrition.e, s: state.berryNutrition.s },
+    initialConflictOffset: state.initialConflictOffset,
+    manufacturing: deepClone(state.manufacturing),
+    bodies: [...state.bodies.entries()].map(([k, v]) => [k, deepClone(v)]),
+    bushes: [...state.bushes.entries()].map(([k, v]) => [k, deepClone(v)]),
+    items: [...state.items.entries()].map(([k, v]) => [k, deepClone(v)]),
+    recipes: mfg ? mapEntriesSorted(state.recipes).map(([k, v]) => [k, deepClone(v)]) : [],
+    craftOutcomes: mfg ? deepClone(state.craftOutcomes) : [],
+    refs,
+    nextWorldItemSeq: state.nextWorldItemSeq,
+    conflictCounts: mapEntriesSorted(state.conflictCounts),
+    ledger,
+    events: deepClone(state.events),
+    journal: deepClone(state.journal),
+    stats: deepClone(state.stats),
+  };
+  const serialized = canonicalJson(payload);
+  return JSON.stringify({ payload, digest: sha256Hex(serialized) });
+}
+
+function loadCheckpoint(serialized) {
+  const raw = typeof serialized === "string" ? parseStrictJson(serialized, 4 * 1024 * 1024) : serialized;
+  if (!isPlainObject(raw) || Object.keys(raw).length !== 2 ||
+      !Object.hasOwn(raw, "payload") || !Object.hasOwn(raw, "digest")) {
+    throw new Error("Invalid checkpoint envelope");
+  }
+  const { payload, digest } = raw;
+  if (!isPlainObject(payload) || payload.format !== CHECKPOINT_FORMAT) {
+    throw new Error("Invalid checkpoint format");
+  }
+  if (sha256Hex(canonicalJson(payload)) !== digest) {
+    throw new Error("Checkpoint digest mismatch");
+  }
+  const manufacturing = normalizeManufacturingConfig(payload.manufacturing);
+  const mfg = manufacturing.enabled;
+
+  // Strictly re-validate every recipe even if digest matched.
+  const recipes = mfg ? new Map() : undefined;
+  if (mfg) {
+    if (!Array.isArray(payload.recipes)) throw new Error("Invalid checkpoint recipes");
+    for (const [sig, rec] of payload.recipes) {
+      const vr = validateRecipeDefinition(rec);
+      if (!vr.ok || vr.candidate.signature !== sig) {
+        throw new Error(`Invalid checkpoint recipe: ${sig}`);
+      }
+      if (!Object.hasOwn(rec, "signature") || rec.signature !== sig) {
+        throw new Error(`Checkpoint recipe signature mismatch: ${sig}`);
+      }
+      recipes.set(sig, deepClone(vr.candidate));
+    }
+  } else if (Array.isArray(payload.recipes) && payload.recipes.length > 0) {
+    throw new Error("Recipes present in non-manufacturing checkpoint");
+  }
+
+  const bodies = new Map();
+  for (const [id, b] of payload.bodies) {
+    const body = deepClone(b);
+    if (mfg && body.job !== null) {
+      validateCraftJob(body.job, mfg, payload.tick);
+    }
+    bodies.set(id, body);
+  }
+
+  const bushes = new Map(payload.bushes.map(([id, b]) => [id, deepClone(b)]));
+  const items = new Map(payload.items.map(([id, it]) => [id, deepClone(it)]));
+  const refs = new Map(
+    payload.refs.map(([bodyId, tbl]) => [
+      bodyId,
+      {
+        seq: deepClone(tbl.seq),
+        toLocal: new Map(tbl.toLocal),
+        toWorld: new Map(tbl.toWorld.map(([k, v]) => [k, deepClone(v)])),
+      },
+    ])
+  );
+  const ledger = {
+    initialBushBerries: payload.ledger.initialBushBerries,
+    initialItemsByType: new Map(payload.ledger.initialItemsByType.map(([k, arr]) => [k, new Set(arr)])),
+    initialTotalE: payload.ledger.initialTotalE,
+    totalIntakeE: payload.ledger.totalIntakeE,
+    totalSpentE: payload.ledger.totalSpentE,
+    totalClippedOrLostE: payload.ledger.totalClippedOrLostE,
+  };
+  if (mfg) {
+    ledger.initialNonBerryUnits = new Map(payload.ledger.initialNonBerryUnits);
+    ledger.exogenousAddedUnits = new Map(payload.ledger.exogenousAddedUnits);
+    ledger.exogenousRemovedUnits = new Map(payload.ledger.exogenousRemovedUnits);
+  }
+
+  if (!Array.isArray(payload.journal)) throw new Error("Invalid checkpoint journal");
+  for (const entry of payload.journal) {
+    if (!isPlainObject(entry)) throw new Error("Invalid checkpoint journal entry");
+    if (entry.compilerPending !== undefined && (!mfg || !Array.isArray(entry.compilerPending) ||
+        entry.compilerPending.some(id => !bodies.has(id)))) throw new Error("Invalid pending compiler journal");
+    if (entry.compilerReplies !== undefined) {
+      if (!mfg || !Array.isArray(entry.compilerReplies)) throw new Error("Invalid compiler replies");
+      for (const reply of entry.compilerReplies) {
+        if (!bodies.has(reply.id) || !isIntIn(reply.startedAt, 0, entry.tick)) throw new Error("Invalid compiler ticket");
+        validateRecordedCompilerDecision(reply.decision);
+      }
+    }
+    if (Object.hasOwn(entry, "compilerDecisions") && entry.compilerDecisions !== undefined) {
+      if (!mfg) throw new Error("compilerDecisions present in non-manufacturing checkpoint");
+      if (!isPlainObject(entry.compilerDecisions)) {
+        throw new Error("Invalid checkpoint compilerDecisions");
+      }
+      for (const dec of Object.values(entry.compilerDecisions)) {
+        validateRecordedCompilerDecision(dec);
+      }
+    }
+  }
+
+  const state = {
+    config: deepClone(payload.config),
+    tick: payload.tick,
+    width: payload.width,
+    height: payload.height,
+    map: payload.map.slice(),
+    visibility: payload.visibility,
+    tactileSense: payload.tactileSense,
+    contact: payload.contact,
+    halfLife: payload.halfLife,
+    sliceCost: payload.sliceCost,
+    moveCost: payload.moveCost,
+    berryNutrition: Object.freeze({ e: payload.berryNutrition.e, s: payload.berryNutrition.s }),
+    initialConflictOffset: payload.initialConflictOffset,
+    manufacturing,
+    bodies,
+    bushes,
+    items,
+    recipes,
+    craftOutcomes: mfg ? deepClone(payload.craftOutcomes) : undefined,
+    refs,
+    nextWorldItemSeq: payload.nextWorldItemSeq,
+    conflictCounts: new Map(payload.conflictCounts),
+    ledger,
+    events: deepClone(payload.events),
+    journal: deepClone(payload.journal),
+    stats: deepClone(payload.stats),
+  };
+
+  verifyInvariants(state);
+  return state;
+}
+
+module.exports = {
+  DIRS,
+  CHECKPOINT_FORMAT,
+  createWorld,
+  observe,
+  stepTick,
+  isReady,
+  verifyInvariants,
+  computeCapacity,
+  currentSatiety,
+  inventoryOf,
+  manhattan,
+  fingerprint,
+  replay,
+  parseStrictJson,
+  COMPILER_REFUSAL_REASONS,
+  signatureFor,
+  recipeRefFor,
+  validateRecipeDefinition,
+  validateCompilerReply,
+  validateRecordedCompilerDecision,
+  compatibleRecipe,
+  saveCheckpoint,
+  loadCheckpoint,
+  deepFreeze,
+  canonicalJson,
+  sha256Hex,
+};
+
+  })(module,module.exports,require);
+  modules["../creature-world.cjs"]=module.exports;
+}
+{
+  const module={exports:{}};
+  (function(module,exports,require){
+  // Original player adapter. See README.md for frozen inputs and boundaries.
+"use strict";
+const W = require("../creature-world.cjs");
+const config = require("./cross.json");
+
+function category(item) {
+  if (item.tool || item.methods?.length || item.type === "harvest_hook") return "工具";
+  if (["stick", "fiber"].includes(item.type)) return "材料";
+  return item.type === "berry" ? "食物" : "未知";
+}
+
+const wait = { op: "wait" };
+const distance = o => Math.abs(o.dx) + Math.abs(o.dz);
+const workshop = "self:workshop";
+function choices(obs) {
+  const actions = { wait };
+  if (!obs || obs.self.busy || !obs.self.alive) return {};
+  for (const [dir,[dx,dz]] of Object.entries(W.DIRS)) {
+    if (obs.tiles.some(t => t.dx === dx && t.dz === dz))
+      actions[dir] = { op: "move", dir };
+  }
+  for (const it of obs.items) {
+    if (distance(it) <= config.contact)
+      actions["pick/"+it.ref] = { op:"pickup", itemRef:it.ref };
+  }
+  for (const bush of obs.bushes) {
+    if (distance(bush) <= config.contact)
+      actions["take/"+bush.ref] = { op:"harvest", bushRef:bush.ref };
+    for (const it of obs.inventory) {
+      if (it.methods?.includes("reap") && (distance(bush) <= config.contact ||
+        (distance(bush) === it.reach && (!bush.dx || !bush.dz))))
+        actions["reap/"+bush.ref+"/"+it.ref] = { op:"invoke", carrier:it.ref, method:"reap", args:[bush.ref] };
+    }
+  }
+  for (const it of obs.inventory) {
+    if (it.type === "berry") actions["eat/"+it.ref] = { op:"eat", itemRef:it.ref };
+  }
+  const parts = ["stick","fiber"].map(type => obs.inventory.find(it => it.type === type));
+  if (parts.every(Boolean)) actions.bind = { op:"invoke", carrier:workshop, method:"propose",
+    args:[parts.map(it => ({item:it.ref, qty:1})), "bind", "harvest hook"] };
+  return actions;
+}
+
+function submitCompiler({inputs}) {
+  return JSON.stringify({ status:"accept", artifact:{ id:"harvest_hook", inputs, steps:["bind"], duration:3,
+    output:{type:"harvest_hook", method:"reap", target:"bush", reach:2, maxUses:null} } });
+}
+
+// Fixed seats seek the hub first, then patrol their original axis.
+function patrol(id) {
+  const axis = {A:["south","north"], B:["east","west"], C:["west","east"]}[id];
+  let toward = 0;
+  return obs => {
+    const opts = choices(obs);
+    const meal = obs.inventory.find(i => i.type === "berry");
+    if (meal) return opts["eat/"+meal.ref];
+    const near = obs.bushes.find(b => distance(b) === 1);
+    if (near) {
+      if (near.berries) return opts["take/"+near.ref];
+      const [dx,dz] = W.DIRS[axis[toward]];
+      if (near.dx === dx && near.dz === dz) toward = 1-toward;
+    }
+    return opts[axis[toward]] || wait;
+  };
+}
+
+function create() {
+  const s = W.createWorld(config);
+  const bots = Object.fromEntries([...s.bodies.keys()].map(id => [id,patrol(id)]));
+  const controls = [];
+  function view(id) {
+    const body = s.bodies.get(id);
+    // Observation assigns refs. Allocate them only in a disposable table while viewing.
+    const obs = body?.alive ? W.observe({...s,refs:structuredClone(s.refs)},id) : null;
+    if (id) {
+      if (!obs) return {tick:s.tick,obs:null,actions:{}};
+      // Presentation only. Capacity begins declining below S=50 in this world.
+      const {S,...self}=obs.self;
+      return {tick:s.tick, map:s.map, obs:{...obs,self}, hungry:S<50, actions:choices(obs)};
+    }
+    return { tick:s.tick, map:s.map, obs, actions:{},
+      bodies:[...s.bodies.values()].map(b => ({id:b.id,x:b.x,z:b.z,alive:b.alive,E:b.E,S:b.S,C:b.C,
+        busyUntil:b.busyUntil,inventory:W.inventoryOf(s,b.id)})), bushes:[...s.bushes.values()],
+      items:[...s.items.values()].filter(i=>i.loc.kind==="ground").map(i=>({...i,...i.loc})),
+      events:s.events.slice(-30) };
+  }
+  function step(id=null,key="wait") {
+    if (id && !s.bodies.get(id)?.alive) throw Error("Inactive creature");
+    if (id && key !== "wait" && !Object.hasOwn(view(id).actions,key)) throw Error("Unavailable action");
+    const policies = {};
+    for (const b of s.bodies.values()) {
+      if (!b.alive || !W.isReady(s,b.id)) continue;
+      policies[b.id] = id === b.id ? obs => choices(obs)[key] : bots[b.id];
+    }
+    W.stepTick(s, policies, {submitCompiler});
+    controls.push({tick:s.tick-1,id,key:id ? key : null});
+  }
+  function record() {
+    return {config,controls,journal:s.journal,events:s.events,fingerprint:W.fingerprint(s)};
+  }
+  return {view,step,record};
+}
+module.exports = {create,category};
+
+  })(module,module.exports,require);
+  modules["./session.cjs"]=module.exports;
+}
+const traces=[{"version":1,"source":"coordinator-redacted-status","frozenCommit":"40edf67f0f4cdefae9da2e179cd4a474f1bc12f8","frozenTree":"a38192f9e486f1a5d9fd9a93a5e09aa30b841c61","actorOrder":["A","B","C"],"timeline":[{"from":0,"to":1,"phase":"model","slots":[1,2,3],"roundIndex":0},{"from":1,"to":2,"phase":"model","slots":[4,5,6],"roundIndex":1},{"from":2,"to":3,"phase":"model","slots":[7,8,9],"roundIndex":2},{"from":3,"to":4,"phase":"model","slots":[10,11,12],"roundIndex":3},{"from":4,"to":5,"phase":"model","slots":[13,14,15],"roundIndex":4},{"from":5,"to":6,"phase":"model","slots":[16,17,18],"roundIndex":5},{"from":6,"to":13,"phase":"passive","slots":[],"roundIndex":null}],"status":{"origin":"model","locked":true,"complete":true,"slots":[{"slot":1,"actor":"A","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":908,"H":0,"O":286,"R":256,"T":1194,"CNY":"0.0004104","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":2,"actor":"B","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":908,"H":0,"O":273,"R":243,"T":1181,"CNY":"0.0004","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":3,"actor":"C","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":949,"H":0,"O":206,"R":176,"T":1155,"CNY":"0.0003546","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":4,"actor":"A","tick":1,"previous":1,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1402,"H":0,"O":286,"R":256,"T":1688,"CNY":"0.0005092","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":5,"actor":"B","tick":1,"previous":2,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1377,"H":0,"O":98,"R":68,"T":1475,"CNY":"0.0003538","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":6,"actor":"C","tick":1,"previous":3,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1459,"H":0,"O":91,"R":61,"T":1550,"CNY":"0.0003646","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":7,"actor":"A","tick":2,"previous":4,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1912,"H":1152,"O":80,"R":50,"T":1992,"CNY":"0.00026208","gates":true,"envelope":true,"legal":true,"action":"eat"},{"slot":8,"actor":"B","tick":2,"previous":5,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1872,"H":1152,"O":80,"R":50,"T":1952,"CNY":"0.00025408","gates":true,"envelope":true,"legal":true,"action":"eat"},{"slot":9,"actor":"C","tick":2,"previous":6,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1970,"H":896,"O":161,"R":145,"T":2131,"CNY":"0.00037944","gates":true,"envelope":true,"legal":true,"action":"wait"},{"slot":10,"actor":"A","tick":3,"previous":7,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2391,"H":1728,"O":91,"R":75,"T":2482,"CNY":"0.00027452","gates":true,"envelope":true,"legal":true,"action":"wait"},{"slot":11,"actor":"B","tick":3,"previous":8,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2336,"H":1728,"O":284,"R":256,"T":2620,"CNY":"0.00041792","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":12,"actor":"C","tick":3,"previous":9,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2474,"H":1792,"O":182,"R":166,"T":2656,"CNY":"0.00035368","gates":true,"envelope":true,"legal":true,"action":"wait"},{"slot":13,"actor":"A","tick":4,"previous":10,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2834,"H":2304,"O":119,"R":89,"T":2953,"CNY":"0.00029336","gates":true,"envelope":true,"legal":true,"action":"eat"},{"slot":14,"actor":"B","tick":4,"previous":11,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2738,"H":2304,"O":284,"R":256,"T":3022,"CNY":"0.00040616","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":15,"actor":"C","tick":4,"previous":12,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2927,"H":1792,"O":108,"R":80,"T":3035,"CNY":"0.00038508","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":16,"actor":"A","tick":5,"previous":13,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":3240,"H":2304,"O":69,"R":53,"T":3309,"CNY":"0.00033456","gates":true,"envelope":true,"legal":true,"action":"wait"},{"slot":17,"actor":"B","tick":5,"previous":14,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":3042,"H":2304,"O":107,"R":79,"T":3149,"CNY":"0.00032536","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":18,"actor":"C","tick":5,"previous":15,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":3400,"H":2688,"O":61,"R":33,"T":3461,"CNY":"0.00029872","gates":true,"envelope":true,"legal":true,"action":"move"}],"legal":18,"recorded_attempts":18,"reserved":18,"legal_per_reserved":1,"prior_CNY":{"known":"0.29774460","historical":"3.6582912","flight":"1.8291456","stage1_slot11":"0.0080384","behavior_slot1":"0.0080384"},"observed_CNY":"0.00637756","known_CNY":"0.30412216","unresolved_slot_caps_CNY":"0","world":{"start":{"tick":0,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":40,"S":80},{"id":"B","x":4,"z":2,"alive":true,"E":40,"S":80},{"id":"C","x":3,"z":3,"alive":true,"E":40,"S":80}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":1},{"id":"plant1","x":2,"z":3,"berries":1},{"id":"plant2","x":4,"z":3,"berries":1}]},"rounds":[{"settlements":[{"actor":"A","action":"take","target":"plant0","ok":true,"event":"harvested","item":"wberry-0001","sourceBush":"plant0"},{"actor":"B","action":"take","target":"plant0","ok":false,"reason":"depleted"},{"actor":"C","action":"take","target":"plant0","ok":false,"reason":"depleted"}],"world":{"tick":1,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":39,"S":67.27171322029716},{"id":"B","x":4,"z":2,"alive":true,"E":39,"S":67.27171322029716},{"id":"C","x":3,"z":3,"alive":true,"E":39,"S":67.27171322029716}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":1},{"id":"plant2","x":4,"z":3,"berries":1}]}},{"settlements":[{"actor":"A","action":"take","target":"plant1","ok":true,"event":"harvested","item":"wberry-0002","sourceBush":"plant1"},{"actor":"B","action":"take","target":"plant2","ok":true,"event":"harvested","item":"wberry-0003","sourceBush":"plant2"},{"actor":"C","action":"take","target":"plant1","ok":false,"reason":"depleted"}],"world":{"tick":2,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":38,"S":56.568542494923804},{"id":"B","x":4,"z":2,"alive":true,"E":38,"S":56.568542494923804},{"id":"C","x":3,"z":3,"alive":true,"E":38,"S":56.568542494923804}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}},{"settlements":[{"actor":"A","action":"eat","target":"wberry-0001","ok":true,"event":"ate","item":"wberry-0001"},{"actor":"B","action":"eat","target":"wberry-0003","ok":true,"event":"ate","item":"wberry-0003"},{"actor":"C","action":"wait","target":null,"ok":true}],"world":{"tick":3,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":57,"S":92.56828460010884},{"id":"B","x":4,"z":2,"alive":true,"E":57,"S":92.56828460010884},{"id":"C","x":3,"z":3,"alive":true,"E":38,"S":47.56828460010884}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}},{"settlements":[{"actor":"A","action":"wait","target":null,"ok":true},{"actor":"B","action":"move","target":"east","ok":true},{"actor":"C","action":"wait","target":null,"ok":true}],"world":{"tick":4,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":57,"S":77.84033868641714},{"id":"B","x":5,"z":2,"alive":true,"E":55,"S":77.84033868641714},{"id":"C","x":3,"z":3,"alive":true,"E":38,"S":40}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}},{"settlements":[{"actor":"A","action":"eat","target":"wberry-0002","ok":true,"event":"ate","item":"wberry-0002"},{"actor":"B","action":"move","target":"north","ok":true},{"actor":"C","action":"move","target":"south","ok":true}],"world":{"tick":5,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":76,"S":100},{"id":"B","x":5,"z":1,"alive":true,"E":53,"S":65.45566176354322},{"id":"C","x":3,"z":4,"alive":true,"E":36,"S":33.63585661014858}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}},{"settlements":[{"actor":"A","action":"wait","target":null,"ok":true},{"actor":"B","action":"move","target":"west","ok":true},{"actor":"C","action":"move","target":"south","ok":true}],"world":{"tick":6,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":76,"S":84.08964152537145},{"id":"B","x":4,"z":1,"alive":true,"E":51,"S":55.04143133502312},{"id":"C","x":3,"z":5,"alive":true,"E":34,"S":28.284271247461902}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}}],"end":{"tick":13,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":37.5,"S":25},{"id":"B","x":4,"z":1,"alive":true,"E":15.909788602214514,"S":16.363915440885805},{"id":"C","x":3,"z":5,"alive":false,"E":0,"S":10}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]},"actors":[{"id":"A","collisions":[],"meals":[{"item":"wberry-0001","acquired":0,"ate":2},{"item":"wberry-0002","acquired":1,"ate":4}],"alive":true,"next":null,"recoveryLag":null},{"id":"B","collisions":[0],"meals":[{"item":"wberry-0003","acquired":1,"ate":2}],"alive":true,"next":{"actor":"B","action":"take","target":"plant2","ok":true,"event":"harvested","item":"wberry-0003","sourceBush":"plant2"},"recoveryLag":2},{"id":"C","collisions":[0,1],"meals":[],"alive":false,"next":{"actor":"C","action":"take","target":"plant1","ok":false,"reason":"depleted"},"recoveryLag":null}],"summary":{"settled":18,"successful":15,"eligible":2,"recovered":1,"censored":[],"eaters":2,"survivors":2}}}},{"version":1,"source":"coordinator-redacted-status","frozenCommit":"c7c36a8365a571a697e9a375a1d2ac975e873b8e","frozenTree":"c660cdd21c6bfebf42bc86d791cc597e50e1386f","actorOrder":["A","B","C"],"timeline":[{"from":0,"to":1,"phase":"model","slots":[1,2,3],"roundIndex":0},{"from":1,"to":2,"phase":"model","slots":[4,5,6],"roundIndex":1},{"from":2,"to":13,"phase":"passive","slots":[],"roundIndex":null}],"status":{"origin":"model","locked":true,"complete":true,"slots":[{"slot":1,"actor":"A","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":931,"H":0,"O":286,"R":256,"T":1217,"CNY":"0.000415","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":2,"actor":"B","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":931,"H":0,"O":286,"R":256,"T":1217,"CNY":"0.000415","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":3,"actor":"C","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":972,"H":0,"O":286,"R":256,"T":1258,"CNY":"0.0004232","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":4,"actor":"A","tick":1,"previous":1,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1425,"H":896,"O":98,"R":68,"T":1523,"CNY":"0.00022004","gates":true,"envelope":true,"legal":true,"action":"eat"},{"slot":5,"actor":"B","tick":1,"previous":2,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1400,"H":896,"O":284,"R":256,"T":1684,"CNY":"0.00036384","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":6,"actor":"C","tick":1,"previous":3,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1482,"H":0,"O":101,"R":71,"T":1583,"CNY":"0.0003772","gates":true,"envelope":true,"legal":true,"action":"take"}],"legal":6,"recorded_attempts":6,"reserved":6,"legal_per_reserved":1,"prior_CNY":{"known":"0.29553032","historical":"3.6582912","flight":"1.8291456","stage1_slot11":"0.0080384","behavior_slot1":"0.0080384"},"observed_CNY":"0.00221428","known_CNY":"0.29774460","unresolved_slot_caps_CNY":"0","world":{"start":{"tick":0,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":40},{"id":"B","x":4,"z":2,"alive":true,"E":40},{"id":"C","x":3,"z":3,"alive":true,"E":40}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":1},{"id":"plant1","x":2,"z":3,"berries":1},{"id":"plant2","x":4,"z":3,"berries":1}]},"rounds":[{"settlements":[{"actor":"A","action":"take","target":"plant0","ok":true,"event":"harvested","item":"wberry-0001","sourceBush":"plant0"},{"actor":"B","action":"take","target":"plant0","ok":false,"reason":"depleted"},{"actor":"C","action":"take","target":"plant0","ok":false,"reason":"depleted"}],"world":{"tick":1,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":39},{"id":"B","x":4,"z":2,"alive":true,"E":39},{"id":"C","x":3,"z":3,"alive":true,"E":39}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":1},{"id":"plant2","x":4,"z":3,"berries":1}]}},{"settlements":[{"actor":"A","action":"eat","target":"wberry-0001","ok":true,"event":"ate","item":"wberry-0001"},{"actor":"B","action":"move","target":"east","ok":true},{"actor":"C","action":"take","target":"plant1","ok":true,"event":"harvested","item":"wberry-0002","sourceBush":"plant1"}],"world":{"tick":2,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":58},{"id":"B","x":5,"z":2,"alive":true,"E":37},{"id":"C","x":3,"z":3,"alive":true,"E":38}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":1}]}}],"scores":[{"alive":true,"goal":true,"depleted":false},{"alive":false,"goal":false,"depleted":true},{"alive":false,"goal":false,"depleted":true}],"joint":false,"end":{"tick":13,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":12.16272234383503},{"id":"B","x":5,"z":2,"alive":false,"E":0},{"id":"C","x":3,"z":3,"alive":false,"E":0}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":1}]},"harvesters":1,"matched":1,"conversion":1}}}];
+const {create,category}=require("./session.cjs");
+const $=id=>document.getElementById(id);
+let game=create(), player="A", timer=null, focus=null, feedback="", index=0, trace=null, frames=[];
+const names={fiber:"纤维",stick:"木枝",berry:"果",harvest_hook:"采果钩"};
+const directions={north:"北",west:"西",wait:"等",east:"东",south:"南"};
+const title=it=>names[it.type] || it.type;
+const itemLabel=it=>category(it)+" · "+title(it)+" ×"+it.qty+" "+(it.ref||it.id);
+function button(parent,text,fn,active=false) {
+  const b=document.createElement("button");
+  b.textContent=text;
+  if (active) b.className="on";
+  b.disabled=!fn;
+  b.onclick=fn;
+  $(parent).append(b);
+  return b;
+}
+function stop(){
+  clearInterval(timer);
+  timer=null;
+}
+function take(id){
+  stop();
+  if (id && !game.view(id).obs) {
+    feedback=id+" 已死亡，无法接管";
+    render();
+    return;
+  }
+  player=id;
+  focus=null;
+  feedback="";
+  render();
+}
+function delta(x){
+  const n=Number(x.toFixed(1));
+  return (n>0?"+":"")+n;
+}
+function receipt(before,after){
+  if (!after) return "已死亡";
+  const r=after.lastResult;
+  if (!r || after.busy) return "";
+  const verbs={move:"移动",harvest:"采果",pickup:"拾取",eat:"进食",reap:"钩取",propose:"制造"};
+  const reasons={blocked:"受阻",depleted:"无果",conflict:"争用",no_energy:"精力不足",
+    inaccessible:"无法触及",full:"已满",capacity:"负重已满",unavailable:"不可用"};
+  if (!r.ok) return (verbs[r.op]||r.op)+"失败 · "+(reasons[r.reason]||r.reason);
+  if (r.op==="eat") return "精力 "+delta(after.E-before.E);
+  if (r.op==="harvest" || r.op==="reap") return "果 +1";
+  if (r.type) return title(r)+" +1";
+  return "";
+}
+function advance(key="wait"){
+  focus=null;
+  if (trace) index=Math.min(index+1,frames.length-1);
+  else {
+    const old=game.view(player).obs;
+    game.step(player,key);
+    const now=game.view(player);
+    feedback=player?receipt(old.self,now.obs?.self):"";
+    if (player && !now.obs) {
+      feedback=player+" 已死亡";
+      player=null;
+      stop();
+    } else if (old?.self.busy && !now.obs.self.busy) stop();
+  }
+  render();
+}
+$("run").onclick=()=>{
+  if (trace) {index=Math.max(0,index-1);focus=null;}
+  else if (timer) stop();
+  else timer=setInterval(()=>advance(),1200);
+  render();
+};
+$("next").onclick=()=>{stop();advance()};
+$("reset").onclick=()=>{
+  stop();
+  render();
+  if (game.view(null).tick && !confirm("开始新局？当前试玩记录将清空。")) return;
+  game=create();
+  take("A");
+};
+$("mode").onchange=()=>{
+  trace=traces[$("mode").selectedIndex-1] || null;
+  if (trace) {
+    const w=trace.status.world;
+    frames=[w.start,...w.rounds.map(r=>r.world),w.end];
+  }
+  index=0;
+  take(null);
+};
+$("save").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(trace||game.record())],{type:"application/json"}));
+  a.download=trace?"trace.json":"genesis-play.json";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+function inspect(it){
+  $("inspect").replaceChildren();
+  const pre=document.createElement("pre");
+  pre.textContent=JSON.stringify(it,null,2);
+  $("inspect").append(pre);
+}
+function drawBoard(v){
+  const o=v.obs;
+  const visible=new Set(o?.tiles.map(t=>[t.dx+o.self.x,t.dz+o.self.z].join()));
+  const abs=it=>({...it,x:o.self.x+it.dx,z:o.self.z+it.dz});
+  const bodies=o?[{...o.self,id:player},...o.others.map(abs)]:v.bodies.filter(b=>b.alive);
+  const bushes=o?o.bushes.map(abs):v.bushes;
+  const items=o?o.items.map(abs):v.items;
+  const entities=[
+    ...bodies.map(b=>[b,b.id||"人","pawn"+(b.id===player?"":" peer"),"个体 "+(b.id||b.ref)]),
+    ...bushes.map(b=>[b,b.berries,"plant"+(b.berries?"":" empty"),"果丛 "+(b.id||b.ref)+" ×"+b.berries]),
+    ...items.map(i=>[i,({fiber:"丝",stick:"枝",berry:"果",harvest_hook:"钩"})[i.type]||"?","",itemLabel(i)])
+  ];
+  const board=$("board");
+  board.style.gridTemplateColumns="repeat("+v.map[0].length+",1fr)";
+  v.map.forEach((row,z)=>[...row].forEach((_,x)=>{
+    const pos=x+","+z,seen=!o||visible.has(pos);
+    const list=entities.filter(([e])=>e.x===x && e.z===z);
+    const b=button("board","",seen?()=>{stop();focus=pos;render()}:null);
+    b.className="cell"+((x+z)%2?" alt":"")+(focus===pos?" chosen":"");
+    b.ariaLabel=pos+" "+(seen?list.map(a=>a[3]).join(" "):"不可见");
+    if (!seen) return;
+    if (list.length) {
+      const icon=document.createElement("span");
+      icon.className=list[0][2];
+      icon.textContent=list[0][1];
+      b.append(icon);
+      if (list.length>1) {
+        const count=document.createElement("sup");
+        count.textContent="+"+(list.length-1);
+        b.append(count);
+      }
+    }
+    if (focus===pos) {
+      $("things").textContent="("+pos+")";
+      for (const [e,,,label] of list) {
+        button("things",label,()=>inspect(e));
+        if (!trace && !player && bodies.includes(e)) {
+          button("things","接管 "+e.id,()=>take(e.id),true);
+          for (const i of e.inventory) button("things",e.id+" 持有 "+itemLabel(i),()=>inspect(i));
+        }
+      }
+    }
+  }));
+}
+function render(){
+  for (const id of ["roles","board","things","inspect","stats","actions","pad","bag","hint"]) $(id).replaceChildren();
+  const v=trace?{...frames[index],items:[],map:Array(7).fill(".......")}:game.view(player);
+  const ended=!player && !v.bodies.some(b=>b.alive);
+  if (ended) stop();
+  $("clock").textContent="T "+String(v.tick).padStart(2,"0")+(trace?" · 只读":timer?" · 运行":ended?" · 结束":" · 暂停");
+  $("run").textContent=trace?"上一帧":timer?"暂停":"继续";
+  $("run").disabled=trace?!index:ended;
+  $("next").textContent=trace?"下一帧":"一步";
+  $("next").disabled=trace?index===frames.length-1:ended;
+  $("reset").hidden=!!trace;
+  $("feedback").textContent=trace?"":feedback;
+  if (!trace) {
+    button("roles",player?"交还 · 全局":"全局",()=>take(null),!player);
+    for (const id of ["A","B","C"]) {
+      const alive=player || v.bodies.find(b=>b.id===id).alive;
+      button("roles",player===id?id+" · 我":"接管 "+id,alive?()=>take(id):null,player===id);
+    }
+  } else {
+    const gap=v.tick-frames[index-1]?.tick;
+    $("roles").textContent="原始帧 "+(index+1)+" / "+frames.length+(gap>1?"　跳拍 T"+frames[index-1].tick+" → T"+v.tick+" · 无中间帧":"");
+  }
+  drawBoard(v);
+  $("legend").textContent=trace?"仅记录个体和果丛，背包未知":"● 果数　枝 木枝　丝 纤维　钩 采果钩　+ 同格更多";
+  $("save").hidden=!!player;
+  $("pad").hidden=!player;
+  if (player) {
+    const o=v.obs,s=o.self;
+    const hunger = v.hungry ? "　饥饿" : "";
+    $("status").textContent=player+" · 局部感知 ("+s.x+","+s.z+")"+hunger+(s.busy?"　忙碌 · 接管等待至 T"+s.busyUntil:"");
+    $("stats").innerHTML="<span>精力 / 上限<b>"+s.E.toFixed(1)+" / "+Number(s.C.toFixed(1))+"</b></span><span>负重<b>"+s.load+" / "+s.capacity+"</b></span>";
+    for (const [key,d] of Object.entries(directions)) {
+      const b=button("pad",d,v.actions[key]?()=>{stop();advance(key)}:null);
+      if (key==="north"||key==="south") b.style.gridColumn="2 / 3";
+      if (key==="west") b.style.gridColumn="1 / 2";
+    }
+    for (const key of Object.keys(v.actions)) {
+      if (directions[key]) continue;
+      const [verb,ref,tool]=key.split("/");
+      const target=[...o.bushes,...o.items,...o.inventory].find(t=>t.ref===ref);
+      const label=({pick:"拾"+(target?title(target):""),eat:"吃果",take:"采果",reap:"钩取",bind:"制造采果钩"})[verb];
+      const where=target?.dx==null?"":" ("+(target.dx+s.x)+","+(target.dz+s.z)+")";
+      button("actions",label+where+(tool?" "+tool:"")+(verb==="pick" && o.items.filter(i=>i.type===target.type && i.dx===target.dx && i.dz===target.dz).length>1?" "+ref:""),()=>{stop();advance(key)},true);
+    }
+    $("bag").textContent=o.inventory.length?"持有":"背包空";
+    for (const it of o.inventory) button("bag",itemLabel(it),()=>inspect(it));
+    $("hint").textContent=(v.tick===0?"先向"+({A:"北",B:"西",C:"东"})[player]+"走一步采果。":"")+"方向键移动，空格暂停或继续。继续时你等待，其他个体固定巡采。木枝 + 纤维可提案制钩（离线模拟审批）。";
+    $("raw").textContent=JSON.stringify(o,null,2);
+  } else {
+    $("status").textContent=trace?"历史观测 · 只读":"观察者全局 · 全员固定巡采";
+    for (const b of v.bodies) {
+      const line=document.createElement("p");
+      line.textContent=b.id+"　"+(b.alive?"精力 "+b.E.toFixed(1)+(b.S==null?"":"　饱腹 "+b.S.toFixed(1)):"死亡");
+      $("bag").append(line);
+      for (const i of b.inventory||[]) button("bag",b.id+" 持有 "+itemLabel(i),()=>inspect(i));
+    }
+    $("hint").textContent=trace?"仅显示已记录的时点。切回实时试玩可继续原局。":"点棋子或上方按钮接管。接管后只显示该个体的感知。";
+    $("raw").textContent=JSON.stringify(trace?{frame:frames[index],interval:trace.timeline[index-1],settlements:trace.status.world.rounds[index-1]?.settlements}:{bodies:v.bodies,events:v.events},null,2);
+  }
+}
+document.addEventListener("keydown",e=>{
+  if (trace||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.matches("select,summary")) return;
+  const dir={ArrowUp:"north",ArrowDown:"south",ArrowLeft:"west",ArrowRight:"east"}[e.key];
+  if (dir && player) {
+    e.preventDefault();
+    if (game.view(player).actions[dir]) {stop();advance(dir)}
+  } else if (e.code==="Space" && (!e.target.matches("button")||e.target.id==="run")) {
+    e.preventDefault();
+    $("run").click();
+  }
+});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();render()}});
+render();
+
+})();
+</script>
+</html>

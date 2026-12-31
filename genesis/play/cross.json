@@ -1,0 +1,130 @@
+{
+  "map": [
+    ".........",
+    ".........",
+    ".........",
+    ".........",
+    "........."
+  ],
+  "visibility": 2,
+  "contact": 1,
+  "halfLife": 4,
+  "sliceCost": 1,
+  "moveCost": 1,
+  "baseCapacity": 4,
+  "berryNutrition": {
+    "e": 20,
+    "s": 45
+  },
+  "initialConflictOffset": 0,
+  "manufacturing": {
+    "enabled": true,
+    "proposeDuration": 2,
+    "craftDuration": 3
+  },
+  "bodies": [
+    {
+      "id": "A",
+      "x": 4,
+      "z": 2,
+      "S": 80,
+      "E": 40
+    },
+    {
+      "id": "B",
+      "x": 2,
+      "z": 4,
+      "S": 80,
+      "E": 40
+    },
+    {
+      "id": "C",
+      "x": 6,
+      "z": 4,
+      "S": 80,
+      "E": 40
+    }
+  ],
+  "bushes": [
+    {
+      "id": "bush-c",
+      "x": 4,
+      "z": 4,
+      "berries": 1,
+      "max": 2,
+      "regenEvery": 6,
+      "phase": 0
+    },
+    {
+      "id": "bush-n",
+      "x": 4,
+      "z": 0,
+      "berries": 1,
+      "max": 1,
+      "regenEvery": 12,
+      "phase": 0
+    },
+    {
+      "id": "bush-w",
+      "x": 0,
+      "z": 4,
+      "berries": 1,
+      "max": 1,
+      "regenEvery": 12,
+      "phase": 0
+    },
+    {
+      "id": "bush-e",
+      "x": 8,
+      "z": 4,
+      "berries": 1,
+      "max": 1,
+      "regenEvery": 12,
+      "phase": 0
+    }
+  ],
+  "items": [
+    {
+      "id": "stick-A",
+      "type": "stick",
+      "qty": 1,
+      "x": 3,
+      "z": 2
+    },
+    {
+      "id": "stick-B",
+      "type": "stick",
+      "qty": 1,
+      "x": 2,
+      "z": 3
+    },
+    {
+      "id": "stick-C",
+      "type": "stick",
+      "qty": 1,
+      "x": 6,
+      "z": 3
+    },
+    {
+      "id": "fiber-A",
+      "type": "fiber",
+      "qty": 1,
+      "x": 4,
+      "z": 1
+    },
+    {
+      "id": "fiber-B",
+      "type": "fiber",
+      "qty": 1,
+      "x": 1,
+      "z": 4
+    },
+    {
+      "id": "fiber-C",
+      "type": "fiber",
+      "qty": 1,
+      "x": 7,
+      "z": 4
+    }
+  ]
+}
