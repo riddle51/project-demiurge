@@ -12,6 +12,7 @@
 // - Inspired by SWARM_STEP (bounded deterministic tick execution and preemption), TOONTALK_LOGO (world-object carriers),
 //   and PZ_PARALLEL (simultaneous start-of-tick observation and atomic step settlement).
 // - Compared against SWM_HANDOFF (deferred semantic crafting contract).
+// - Original opt-in hungerProjection mode hides private satiety S from observe() and emits hungry: true only when alive && S < HUNGER_THRESHOLD_S (adapted from HUNGER.md/INTAKE.md/PROJECTION.md; preserves legacy observe/checkpoint payloads when disabled).
 // - Original project promotion; zero external dependencies, zero edits to frozen experiments, zero model API calls.
 "use strict";
 
@@ -79,9 +80,21 @@ function deepClone(obj) {
   return obj === undefined ? undefined : JSON.parse(JSON.stringify(obj));
 }
 
+const HUNGER_THRESHOLD_S = 50;
+
+function isHungrySatiety(S) {
+  return typeof S === "number" && Number.isFinite(S) && S < HUNGER_THRESHOLD_S;
+}
+
+function normalizeHungerProjectionConfig(raw) {
+  if (raw === undefined || raw === false) return false;
+  if (raw === true) return true;
+  throw new Error("hungerProjection must be a boolean");
+}
+
 function computeCapacity(L, S) {
   if (L <= 0 || S <= 10) return 0;
-  const loss = clamp((50 - S) / 40, 0, 1);
+  const loss = clamp((HUNGER_THRESHOLD_S - S) / 40, 0, 1);
   return L * (1 - loss);
 }
 
@@ -559,6 +572,7 @@ function createWorld(config) {
   });
   const initialConflictOffset = config.initialConflictOffset ?? 0;
   const manufacturing = normalizeManufacturingConfig(config.manufacturing);
+  const hungerProjection = normalizeHungerProjectionConfig(config.hungerProjection);
 
   const bushes = new Map();
   let initialBushBerries = 0;
@@ -706,6 +720,7 @@ function createWorld(config) {
     berryNutrition,
     initialConflictOffset,
     manufacturing,
+    ...(hungerProjection ? { hungerProjection: true } : {}),
     bodies,
     bushes,
     items,
@@ -863,12 +878,13 @@ function observe(state, bodyId) {
       }
     : null;
 
+  const hideSatiety = state.hungerProjection === true;
   const selfObj = {
     x: me.x,
     z: me.z,
     E: me.E,
     C: me.C,
-    S: me.S,
+    ...(hideSatiety ? (me.alive && isHungrySatiety(me.S) ? { hungry: true } : {}) : { S: me.S }),
     alive: me.alive,
     load: inv.length,
     capacity: me.capacity,
@@ -2332,6 +2348,7 @@ function saveCheckpoint(state) {
     berryNutrition: { e: state.berryNutrition.e, s: state.berryNutrition.s },
     initialConflictOffset: state.initialConflictOffset,
     manufacturing: deepClone(state.manufacturing),
+    ...(state.hungerProjection === true ? { hungerProjection: true } : {}),
     bodies: [...state.bodies.entries()].map(([k, v]) => [k, deepClone(v)]),
     bushes: [...state.bushes.entries()].map(([k, v]) => [k, deepClone(v)]),
     items: [...state.items.entries()].map(([k, v]) => [k, deepClone(v)]),
@@ -2364,6 +2381,11 @@ function loadCheckpoint(serialized) {
   }
   const manufacturing = normalizeManufacturingConfig(payload.manufacturing);
   const mfg = manufacturing.enabled;
+  const hungerProjection = normalizeHungerProjectionConfig(payload.hungerProjection);
+  const configHungerProjection = normalizeHungerProjectionConfig(payload.config?.hungerProjection);
+  if (hungerProjection !== configHungerProjection) {
+    throw new Error("Checkpoint hungerProjection mismatch");
+  }
 
   // Strictly re-validate every recipe even if digest matched.
   const recipes = mfg ? new Map() : undefined;
@@ -2456,6 +2478,7 @@ function loadCheckpoint(serialized) {
     berryNutrition: Object.freeze({ e: payload.berryNutrition.e, s: payload.berryNutrition.s }),
     initialConflictOffset: payload.initialConflictOffset,
     manufacturing,
+    ...(hungerProjection ? { hungerProjection: true } : {}),
     bodies,
     bushes,
     items,
@@ -2482,6 +2505,8 @@ module.exports = {
   stepTick,
   isReady,
   verifyInvariants,
+  HUNGER_THRESHOLD_S,
+  isHungrySatiety,
   computeCapacity,
   currentSatiety,
   inventoryOf,
