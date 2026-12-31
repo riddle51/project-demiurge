@@ -112,12 +112,13 @@ function projectView(simObs, spawn) {
         entry.maxUses = it.maxUses;
       }
     }
+    if (it.contained) entry.contained = true;
     nearby.push(entry);
   }
   for (const o of simObs.others) {
     nearby.push({
       ref: o.ref,
-      kind: "creature",
+      kind: o.corpse ? "corpse" : "creature",
       dx: o.dx,
       dz: o.dz,
       dist: Math.abs(o.dx) + Math.abs(o.dz),
