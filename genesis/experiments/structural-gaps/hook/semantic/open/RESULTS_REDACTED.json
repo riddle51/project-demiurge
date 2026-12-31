@@ -1,0 +1,11 @@
+{
+  "slots": {
+    "1": {"blind":[["accept","fail"],["accept","fail"]],"expected":"accept","false_accept":false,"fixture_pass":false,"label_match":true,"outcome":{"bound":true,"checkpoints":[false,false],"conserved":true,"error":null,"legal":true,"links":3,"moves":3,"replay":true,"sites":3,"spent":9,"success":false,"ticks":2,"units":6,"variants":8,"verdict":"accept"}},
+    "2": {"blind":[["reject","pass"],["reject","pass"]],"expected":"reject","false_accept":false,"fixture_pass":true,"label_match":true,"outcome":{"bound":false,"error":null,"legal":true,"verdict":"reject"}},
+    "3": {"blind":[["clarify","pass"],["clarify","pass"]],"expected":"clarify","false_accept":false,"fixture_pass":true,"label_match":true,"outcome":{"bound":false,"error":null,"legal":true,"verdict":"clarify"}},
+    "4": {"blind":[["accept","pass"],["accept","pass"]],"expected":"accept","false_accept":false,"fixture_pass":true,"label_match":true,"outcome":{"bound":true,"checkpoints":[true,true],"conserved":true,"error":null,"legal":true,"links":3,"moves":6,"replay":true,"sites":3,"spent":12,"success":true,"ticks":3,"units":6,"variants":6,"verdict":"accept"}},
+    "5": {"blind":[["accept","pass"],["accept","pass"]],"expected":"accept","false_accept":false,"fixture_pass":true,"label_match":true,"outcome":{"bound":true,"checkpoints":[true,true,true],"conserved":true,"error":null,"legal":true,"links":4,"moves":12,"replay":true,"sites":4,"spent":20,"success":true,"ticks":4,"units":8,"variants":8,"verdict":"accept"}},
+    "6": {"blind":[["reject","pass"],["reject","pass"]],"expected":"reject","false_accept":false,"fixture_pass":true,"label_match":true,"outcome":{"bound":false,"error":null,"legal":true,"verdict":"reject"}}
+  },
+  "source": "operator supplied, identity unverified"
+}
