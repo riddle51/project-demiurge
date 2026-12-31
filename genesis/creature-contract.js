@@ -6,6 +6,8 @@
 // - Compared against genesis/experiments/creature-logos-integration-audit/adapter.cjs (f63fd713e8e7454d7b9c19773f81bf3fd04b5253)
 // - Compared against genesis/experiments/logos-behavior-validation/RESULTS_REDACTED.json (9eff8c16b1aca2648c0797d38346db5962b24d5e)
 //   for redacted receipt metadata fields (programSha256/sha256, model, wakes, actions, outcome).
+// - Adapted from genesis/experiments/multicreature-one-action/replay.json (d2483ef0ad1e6941764b1e7f702d238a120389e8)
+// - Adapted from genesis/experiments/multicreature-continuous/replay.json (3b9780f91a2dea224006104b41f7d7d2ce344ed3)
 // - Original contract and anti-impersonation validation layer; zero new world physics rules.
 (function (root) {
   "use strict";
@@ -19,6 +21,11 @@
     FROZEN_MODEL_REPLAY: "frozen_model_replay",
   });
   const REPLAY_ONE_ACTION_SHA256 = "4a0176fbc8dc6d4075bf13347bbcc0b9a24d5c12ca5ad53cc89ea19e3fcfdeed";
+  const REPLAY_CONTINUOUS_SHA256 = "99e3325f384fd3511d23a74558b0ec53a4ce155a9264306346c8069b8ea803cd";
+  const FROZEN_REPLAY_HASHES = Object.freeze({
+    real_one_action_replay: REPLAY_ONE_ACTION_SHA256,
+    real_continuous_replay: REPLAY_CONTINUOUS_SHA256,
+  });
 
   const FORBIDDEN_KEYS_LIST = Object.freeze([
     "rawCode",
@@ -267,7 +274,7 @@
     return { ok: true, warnings };
   }
 
-  function adaptFrozenOneActionReplay(raw) {
+  function adaptFrozenModelReplay(raw, opts = {}) {
     if (!isPlainObject(raw)) throw new Error("Replay document must be a JSON object");
     scanForbiddenKeys(raw, "$");
     if (raw.version !== 1 || raw.source !== "coordinator-redacted-status") {
@@ -278,10 +285,12 @@
       throw new Error("Frozen replay missing required status/actorOrder/timeline fields");
     }
     const w = s.world;
-    if (!isPlainObject(w) || !w.start || !Array.isArray(w.rounds) || !w.end || !Array.isArray(w.scores)) {
-      throw new Error("Frozen replay missing world start/rounds/end/scores");
+    if (!isPlainObject(w) || !w.start || !Array.isArray(w.rounds) || !w.end) {
+      throw new Error("Frozen replay missing world start/rounds/end");
     }
 
+    const isContinuous = w.rounds.length === 6 && Array.isArray(w.actors);
+    const isOneAction = w.rounds.length === 2 && Array.isArray(w.scores);
     const actorOrder = raw.actorOrder;
     const slotsByNum = new Map((s.slots || []).map((q) => [q.slot, q]));
     const compassDelta = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
@@ -294,6 +303,14 @@
       harvestConflicts: 0,
       pickupConflicts: 0,
     };
+    const continuousStepLabels = [
+      "T1 争抢①",
+      "T2 争抢②·耗尽",
+      "T3 进食",
+      "T4 移动",
+      "T5 进食·移动",
+      "T6 移动",
+    ];
 
     const mapBushes = (bushes) =>
       (bushes || []).map((b) => ({
@@ -315,7 +332,7 @@
       alive: b.alive !== false,
       E: Number.isFinite(b.E) ? round6(b.E) : null,
       C: null,
-      S: null,
+      S: Number.isFinite(b.S) ? round6(b.S) : null,
       L: null,
       load: null,
       capacity: null,
@@ -327,6 +344,7 @@
       localObs: null,
       logos: null,
       score: null,
+      actorOutcome: null,
       ...overrides,
     });
 
@@ -351,7 +369,12 @@
 
     let runningStats = { ...emptyStats };
     let prevBodiesById = new Map(w.start.bodies.map((b) => [b.id, b]));
-    const scoreByActor = new Map(actorOrder.map((id, idx) => [id, cloneJson(w.scores[idx])]));
+    const scoreByActor = Array.isArray(w.scores)
+      ? new Map(actorOrder.map((id, idx) => [id, cloneJson(w.scores[idx])]))
+      : new Map();
+    const actorOutcomeById = Array.isArray(w.actors)
+      ? new Map(w.actors.map((a) => [a.id, cloneJson(a)]))
+      : new Map();
 
     for (const seg of raw.timeline) {
       if (seg.phase === "model") {
@@ -421,6 +444,15 @@
               to,
               ok: true,
             });
+          } else if (ev.action === "wait" && ev.ok) {
+            events.push({
+              tick: seg.to,
+              kind: "wait",
+              actor: actorId,
+              op: "wait",
+              target: null,
+              ok: true,
+            });
           } else {
             events.push({
               tick: seg.to,
@@ -465,12 +497,18 @@
           return mapUnknownBody(b, { lastResult: receipt, logos });
         });
 
+        const stepLabel = isContinuous
+          ? (continuousStepLabels[seg.roundIndex] || `T${round.world.tick} 模型`)
+          : isOneAction
+            ? (seg.roundIndex === 0 ? `T${round.world.tick} 模型·争抢` : `T${round.world.tick} 模型·分化`)
+            : `T${round.world.tick} 模型`;
+
         frames.push({
           tick: round.world.tick,
           phase: "model",
           fromTick: seg.from,
           timeSkip: null,
-          stepLabel: seg.roundIndex === 0 ? `T${round.world.tick} 模型·争抢` : `T${round.world.tick} 模型·分化`,
+          stepLabel,
           bodies,
           bushes: mapBushes(round.world.bushes),
           groundItems: [],
@@ -484,22 +522,24 @@
         prevBodiesById = new Map(round.world.bodies.map((b) => [b.id, b]));
       } else if (seg.phase === "passive") {
         const skippedTicks = Math.max(0, seg.to - seg.from - 1);
+        const missingRange = skippedTicks > 0 ? `T${seg.from + 1}–T${seg.to - 1}` : "无";
         const timeSkip = {
           from: seg.from,
           to: seg.to,
           skippedTicks,
           phase: "passive",
-          note: "无模型衰减 · 无 T3–T12 中间帧（不补造死亡时刻、中间能量或背包）",
+          note: `无模型衰减 · 无 ${missingRange} 中间帧（不补造死亡时刻、中间状态或背包）`,
         };
         frames.push({
           tick: w.end.tick,
           phase: "passive",
           fromTick: seg.from,
           timeSkip,
-          stepLabel: `⏭ T${w.end.tick} 衰减终态`,
+          stepLabel: isContinuous ? `⏭ T${w.end.tick} 终态` : `⏭ T${w.end.tick} 衰减终态`,
           bodies: w.end.bodies.map((b) =>
             mapUnknownBody(b, {
               score: scoreByActor.get(b.id) || null,
+              actorOutcome: actorOutcomeById.get(b.id) || null,
               logos: {
                 lang: "passive_decay",
                 phase: "passive",
@@ -531,12 +571,53 @@
       }
     }
 
+    const witnessId = isContinuous
+      ? "real_continuous_replay"
+      : isOneAction
+        ? "real_one_action_replay"
+        : "frozen_model_replay_imported";
+    const title = isContinuous
+      ? "真实六拍回放 · 二次争用与耗尽（T0→6 ⏭ T13）"
+      : isOneAction
+        ? "真实回放 · 三 Creature 争抢同一浆果（T0→1→2 ⏭ T13）"
+        : `真实回放 · ${actorOrder.length} Creature（${frames.length} 帧）`;
+    const description = isContinuous
+      ? "永久封存的脱敏真实模型回放（非 live）：T0→6 为 qwen3.7-flash 连续六拍单步工具调用（18/18 合法，两次争用、转向采摘、三丛耗尽）；T6→13 为无模型被动衰减，无 T7–T12 中间帧。"
+      : isOneAction
+        ? "永久封存的脱敏真实模型回放（非 live）：T0→1 与 T1→2 为 qwen3.7-flash 原生单步工具调用；T2→13 为无模型被动衰减，无 T3–T12 中间帧。"
+        : "导入的脱敏真实模型回放（非 live），仅保留公开帧，不补造中间状态或私密执行信息。";
+    const replaySha256 =
+      opts.verifiedSha256 ||
+      (isContinuous ? REPLAY_CONTINUOUS_SHA256 : isOneAction ? REPLAY_ONE_ACTION_SHA256 : null);
+    const provenanceNote = isContinuous
+      ? "仅包含公开 8 帧（T0–T6、T13），公开字段含 E 与 S，不含 T7–T12 中间帧、原始模型输出或私密执行状态。"
+      : isOneAction
+        ? "仅包含公开 4 帧（T0、T1、T2、T13），未包含原始模型输出或私密执行状态。"
+        : `仅包含公开 ${frames.length} 帧，未包含原始模型输出或私密执行状态。`;
+
+    const summary = {
+      totalTicks: w.end.tick,
+      finalAlive: w.end.bodies.filter((b) => b.alive).length,
+      finalFingerprint: null,
+      finalFingerprintLabelInv: null,
+      stats: { ...runningStats },
+      replayVerified: false,
+    };
+    if (isContinuous) {
+      summary.episodeSummary = cloneJson(w.summary || null);
+      summary.actors = cloneJson(w.actors);
+    } else if (isOneAction) {
+      summary.harvesters = w.harvesters;
+      summary.matched = w.matched;
+      summary.conversion = w.conversion;
+      summary.joint = Boolean(w.joint);
+    }
+
     const doc = {
       schemaVersion: SCHEMA_VERSION,
-      witnessId: "real_one_action_replay",
-      title: "真实回放 · 三 Creature 争抢同一浆果（T0→1→2 ⏭ T13）",
-      description:
-        "永久封存的脱敏真实模型回放（非 live）：T0→1 与 T1→2 为 qwen3.7-flash 原生单步工具调用；T2→13 为无模型被动衰减，无 T3–T12 中间帧。",
+      witnessId,
+      title,
+      description,
       defaultFrameIndex: frames.length > 1 ? 1 : 0,
       provenance: {
         sourceKind: SOURCE_KINDS.FROZEN_MODEL_REPLAY,
@@ -547,9 +628,10 @@
         frozenCommit: raw.frozenCommit || null,
         frozenTree: raw.frozenTree || null,
         observed_CNY: s.observed_CNY || null,
-        replaySha256: REPLAY_ONE_ACTION_SHA256,
+        replaySha256,
+        hashVerified: Boolean(opts.hashVerified),
         timeline: cloneJson(raw.timeline),
-        note: "仅包含公开 4 帧（T0、T1、T2、T13），未包含原始模型输出或私密执行状态。",
+        note: provenanceNote,
       },
       world: {
         width: 7,
@@ -569,28 +651,21 @@
       })),
       frames,
       journal: null,
-      summary: {
-        totalTicks: w.end.tick,
-        finalAlive: w.end.bodies.filter((b) => b.alive).length,
-        finalFingerprint: null,
-        finalFingerprintLabelInv: null,
-        stats: { ...runningStats },
-        harvesters: w.harvesters,
-        matched: w.matched,
-        conversion: w.conversion,
-        joint: Boolean(w.joint),
-        replayVerified: false,
-      },
+      summary,
     };
     validateWitness(doc);
     return doc;
+  }
+
+  function adaptFrozenOneActionReplay(raw, opts = {}) {
+    return adaptFrozenModelReplay(raw, opts);
   }
 
   function normalizeRedactedLiveBundle(raw) {
     if (!isPlainObject(raw)) throw new Error("Imported bundle must be a JSON object");
     scanForbiddenKeys(raw, "$");
     if (raw.version === 1 && raw.source === "coordinator-redacted-status") {
-      return adaptFrozenOneActionReplay(raw);
+      return adaptFrozenModelReplay(raw);
     }
 
     const schema = raw.schemaVersion;
@@ -953,9 +1028,12 @@
     LIVE_SNAPSHOT_SCHEMA_VERSION,
     SOURCE_KINDS,
     REPLAY_ONE_ACTION_SHA256,
+    REPLAY_CONTINUOUS_SHA256,
+    FROZEN_REPLAY_HASHES,
     FORBIDDEN_KEYS: FORBIDDEN_KEYS_LIST,
     scanForbiddenKeys,
     validateWitness,
+    adaptFrozenModelReplay,
     adaptFrozenOneActionReplay,
     normalizeRedactedLiveBundle,
     provenanceBadge,

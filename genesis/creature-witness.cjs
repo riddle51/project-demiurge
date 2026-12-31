@@ -461,18 +461,45 @@ function collectEventKinds(witness) {
   return { counts, refusedReasons };
 }
 
-const REAL_REPLAY_PATH = path.join(__dirname, "experiments/multicreature-one-action/replay.json");
+const FROZEN_REPLAY_SPECS = Object.freeze({
+  real_continuous_replay: {
+    file: path.join(__dirname, "experiments/multicreature-continuous/replay.json"),
+    sha256: contract.REPLAY_CONTINUOUS_SHA256,
+  },
+  real_one_action_replay: {
+    file: path.join(__dirname, "experiments/multicreature-one-action/replay.json"),
+    sha256: contract.REPLAY_ONE_ACTION_SHA256,
+  },
+});
+
+function loadFrozenReplay(presetId) {
+  const spec = FROZEN_REPLAY_SPECS[presetId];
+  if (!spec) throw new Error(`Unknown frozen replay preset "${presetId}"`);
+  const normalized = fs.readFileSync(spec.file, "utf8").replace(/\r\n/g, "\n");
+  const actualSha256 = sha256(normalized);
+  if (actualSha256 !== spec.sha256) {
+    throw new Error(`Frozen replay SHA-256 mismatch for ${presetId}: expected ${spec.sha256}, got ${actualSha256}`);
+  }
+  const raw = JSON.parse(normalized);
+  return contract.adaptFrozenModelReplay(raw, {
+    verifiedSha256: actualSha256,
+    hashVerified: true,
+  });
+}
+
+function loadRealContinuousReplay() {
+  return loadFrozenReplay("real_continuous_replay");
+}
 
 function loadRealOneActionReplay() {
-  const raw = JSON.parse(fs.readFileSync(REAL_REPLAY_PATH, "utf8"));
-  return contract.adaptFrozenOneActionReplay(raw);
+  return loadFrozenReplay("real_one_action_replay");
 }
 
 function createCreatureService({ watchPath = null } = {}) {
   const resolvedWatch = watchPath ? path.resolve(watchPath) : null;
   let runner = null;
-  let currentWitness = loadRealOneActionReplay();
-  let activePreset = "real_one_action_replay";
+  let currentWitness = loadFrozenReplay("real_continuous_replay");
+  let activePreset = "real_continuous_replay";
   let sourceMode = "frozen_replay";
   let watchMtime = null;
   let watchError = null;
@@ -516,6 +543,7 @@ function createCreatureService({ watchPath = null } = {}) {
       watchError,
       replayCheck,
       presets: [
+        "real_continuous_replay",
         "real_one_action_replay",
         "exp4_logos_py",
         "exp4_logos_js",
@@ -538,10 +566,10 @@ function createCreatureService({ watchPath = null } = {}) {
 
     switch (msg.type) {
       case "select": {
-        const preset = String(msg.preset || "real_one_action_replay");
-        if (preset === "real_one_action_replay") {
+        const preset = String(msg.preset || "real_continuous_replay");
+        if (Object.hasOwn(FROZEN_REPLAY_SPECS, preset)) {
           runner = null;
-          currentWitness = loadRealOneActionReplay();
+          currentWitness = loadFrozenReplay(preset);
           activePreset = preset;
           sourceMode = "frozen_replay";
           watchError = null;
@@ -651,6 +679,9 @@ module.exports = {
   makeExp4Config,
   makeBridgeContentionConfig,
   makeStarvationDropConfig,
+  FROZEN_REPLAY_SPECS,
+  loadFrozenReplay,
+  loadRealContinuousReplay,
   loadRealOneActionReplay,
   createScenarioRunner,
   generateWitness,
