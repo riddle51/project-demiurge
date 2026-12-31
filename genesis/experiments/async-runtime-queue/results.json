@@ -1,0 +1,317 @@
+{
+  "schemaVersion": 1,
+  "isRealModel": false,
+  "provenance": "mock_offline_worker",
+  "environment": {
+    "nodeVersion": "v24.22.3",
+    "platform": "win32"
+  },
+  "frozenConditions": {
+    "baseCommit": "f63fd713e8e7454d7b9c19773f81bf3fd04b5253",
+    "worldEngine": "genesis/experiments/creature-bootstrap-repair/sim.cjs",
+    "adapterLayer": "genesis/experiments/creature-logos-integration-audit/adapter.cjs",
+    "logosVm": "genesis/experiments/logos-creature-boundary/vm.cjs",
+    "paidModelRequests": 0,
+    "credentialsAccessed": false
+  },
+  "exp0": {
+    "name": "exp0_zero_latency_parity",
+    "isRealModel": false,
+    "provenance": "mock_offline_worker",
+    "adaptedFingerprint": "1e39c8ce",
+    "runtimeFingerprint": "1e39c8ce",
+    "fingerprintMatch": true,
+    "completeDigestMatch": true,
+    "simFingerprintHeldTypeBlindSpotConfirmed": true,
+    "completeDigestClosesBlindSpot": true,
+    "alive": 3,
+    "berriesHarvested": 14,
+    "berriesConsumed": 12,
+    "invariantsOk": true
+  },
+  "exp1": {
+    "name": "exp1_delayed_wake_matrix",
+    "isRealModel": false,
+    "provenance": "mock_offline_worker",
+    "rows": [
+      {
+        "scenario": "exp4_repair",
+        "delayedActor": "A",
+        "delayTicks": 0,
+        "ticksRun": 20,
+        "ticksAdvancedWhileDelayed": 0,
+        "peerActionsWhileDelayed": 0,
+        "aliveCount": 3,
+        "berriesHarvested": 14,
+        "berriesConsumed": 12,
+        "harvestConflicts": 6,
+        "simFingerprint": "1e39c8ce",
+        "completeWorldDigest": "462bef790603a6127e2b2a2a00591dd684b8f1a87a3006c6b107885b0f6f211e",
+        "invariantsOk": true
+      },
+      {
+        "scenario": "exp4_repair",
+        "delayedActor": "A",
+        "delayTicks": 2,
+        "ticksRun": 20,
+        "ticksAdvancedWhileDelayed": 2,
+        "peerActionsWhileDelayed": 4,
+        "aliveCount": 3,
+        "berriesHarvested": 14,
+        "berriesConsumed": 12,
+        "harvestConflicts": 7,
+        "simFingerprint": "f037932a",
+        "completeWorldDigest": "e46bb99a5ccd18fc8674cbdc98a6a9b6ec1da21eace91b3825945235325dc878",
+        "invariantsOk": true
+      },
+      {
+        "scenario": "exp4_repair",
+        "delayedActor": "A",
+        "delayTicks": 4,
+        "ticksRun": 20,
+        "ticksAdvancedWhileDelayed": 4,
+        "peerActionsWhileDelayed": 8,
+        "aliveCount": 3,
+        "berriesHarvested": 14,
+        "berriesConsumed": 12,
+        "harvestConflicts": 6,
+        "simFingerprint": "2c3d9881",
+        "completeWorldDigest": "a1b7e6b44ff4b9cd1918f3e8d377ae007af00d8cf9dcf4342f23d233c586fd02",
+        "invariantsOk": true
+      },
+      {
+        "scenario": "exp4_repair",
+        "delayedActor": "A",
+        "delayTicks": 6,
+        "ticksRun": 20,
+        "ticksAdvancedWhileDelayed": 6,
+        "peerActionsWhileDelayed": 12,
+        "aliveCount": 3,
+        "berriesHarvested": 14,
+        "berriesConsumed": 12,
+        "harvestConflicts": 6,
+        "simFingerprint": "2c3d9881",
+        "completeWorldDigest": "a1b7e6b44ff4b9cd1918f3e8d377ae007af00d8cf9dcf4342f23d233c586fd02",
+        "invariantsOk": true
+      },
+      {
+        "scenario": "central_contention",
+        "delayedActor": "N",
+        "delayTicks": 0,
+        "ticksRun": 13,
+        "ticksAdvancedWhileDelayed": 0,
+        "peerActionsWhileDelayed": 0,
+        "aliveCount": 3,
+        "berriesHarvested": 4,
+        "berriesConsumed": 4,
+        "harvestConflicts": 0,
+        "simFingerprint": "88a39985",
+        "completeWorldDigest": "802d3f9e593b4906c1ed754929a9133c73a182bd3765132170dde371a91cc0ae",
+        "invariantsOk": true
+      },
+      {
+        "scenario": "central_contention",
+        "delayedActor": "N",
+        "delayTicks": 2,
+        "ticksRun": 13,
+        "ticksAdvancedWhileDelayed": 2,
+        "peerActionsWhileDelayed": 4,
+        "aliveCount": 3,
+        "berriesHarvested": 4,
+        "berriesConsumed": 4,
+        "harvestConflicts": 0,
+        "simFingerprint": "a3b24965",
+        "completeWorldDigest": "da46fc6f32822f8041a5642c9a0b9c65f1a3e8c7cb64050980d2ae06342ca513",
+        "invariantsOk": true
+      },
+      {
+        "scenario": "central_contention",
+        "delayedActor": "N",
+        "delayTicks": 4,
+        "ticksRun": 13,
+        "ticksAdvancedWhileDelayed": 4,
+        "peerActionsWhileDelayed": 8,
+        "aliveCount": 3,
+        "berriesHarvested": 4,
+        "berriesConsumed": 4,
+        "harvestConflicts": 0,
+        "simFingerprint": "e80c71f0",
+        "completeWorldDigest": "50cbdfd2d8c7a819bf5e3a035b48ac181e14d954a97d84728372705f4e79d7ee",
+        "invariantsOk": true
+      },
+      {
+        "scenario": "central_contention",
+        "delayedActor": "N",
+        "delayTicks": 6,
+        "ticksRun": 13,
+        "ticksAdvancedWhileDelayed": 6,
+        "peerActionsWhileDelayed": 12,
+        "aliveCount": 3,
+        "berriesHarvested": 4,
+        "berriesConsumed": 4,
+        "harvestConflicts": 0,
+        "simFingerprint": "7c0ddff1",
+        "completeWorldDigest": "4ebab87a2ead26e3aecf74d10e12c99f4e79a6b3efc1e134ab2a91523738dd1f",
+        "invariantsOk": true
+      }
+    ]
+  },
+  "exp2": {
+    "name": "exp2_wall_clock_async",
+    "isRealModel": false,
+    "provenance": "mock_offline_worker",
+    "tickIntervalMs": 20,
+    "actorADelayMs": 95,
+    "totalTicks": 10,
+    "aDispatchedAtTick": 0,
+    "aReceiptAppliedAtTick": 4,
+    "aWorkerElapsedMs": 95,
+    "ticksAdvancedWhileAPending": 4,
+    "bActionsWhileAPending": 4,
+    "cActionsWhileAPending": 4,
+    "peerActionsWhileAPending": 8,
+    "aActionsAfterReceipt": 6,
+    "pendingTimersAfterDispose": 0,
+    "invariantsOk": true
+  },
+  "exp3": {
+    "name": "exp3_compact_sleep_isolation",
+    "isRealModel": false,
+    "provenance": "mock_offline_worker",
+    "variants": [
+      {
+        "variant": "delay_1",
+        "ticksRun": 12,
+        "aMode": "dead",
+        "aCompactStatus": "ok",
+        "aMemoryVersion": 1,
+        "aCompactsDispatched": 1,
+        "aWaitsWhileAsync": 9,
+        "bcDigest": "f0cea63e15a92e904d3ca8671b68ec00b75daad972c96df7f5b52216206ebadd",
+        "berriesHarvested": 8,
+        "invariantsOk": true
+      },
+      {
+        "variant": "delay_3",
+        "ticksRun": 12,
+        "aMode": "dead",
+        "aCompactStatus": "ok",
+        "aMemoryVersion": 1,
+        "aCompactsDispatched": 1,
+        "aWaitsWhileAsync": 9,
+        "bcDigest": "f0cea63e15a92e904d3ca8671b68ec00b75daad972c96df7f5b52216206ebadd",
+        "berriesHarvested": 8,
+        "invariantsOk": true
+      },
+      {
+        "variant": "missing_timeout",
+        "ticksRun": 12,
+        "aMode": "dead",
+        "aCompactStatus": "failed",
+        "aMemoryVersion": 0,
+        "aCompactsDispatched": 1,
+        "aWaitsWhileAsync": 9,
+        "bcDigest": "f0cea63e15a92e904d3ca8671b68ec00b75daad972c96df7f5b52216206ebadd",
+        "berriesHarvested": 8,
+        "invariantsOk": true
+      },
+      {
+        "variant": "malformed",
+        "ticksRun": 12,
+        "aMode": "dead",
+        "aCompactStatus": "failed",
+        "aMemoryVersion": 0,
+        "aCompactsDispatched": 1,
+        "aWaitsWhileAsync": 9,
+        "bcDigest": "f0cea63e15a92e904d3ca8671b68ec00b75daad972c96df7f5b52216206ebadd",
+        "berriesHarvested": 8,
+        "invariantsOk": true
+      }
+    ],
+    "bcDigestIdenticalAcrossAllVariants": true,
+    "interruptSubcheck": {
+      "aModeAfter": "program_running",
+      "aCompactStatus": "ok",
+      "aMemoryVersion": 1,
+      "aCompactsDispatched": 1,
+      "invariantsOk": true
+    }
+  },
+  "exp4": {
+    "name": "exp4_settlement_reverification",
+    "isRealModel": false,
+    "provenance": "mock_offline_worker",
+    "grantRevokedMidFlight": {
+      "reason": "unauthorized",
+      "energySpent": 0,
+      "ok": true
+    },
+    "bushDepletedMidFlight": {
+      "reason": "depleted",
+      "ok": true
+    },
+    "groundItemSnatchedMidFlight": {
+      "reason": "unavailable",
+      "ok": true
+    },
+    "liveContentionOnArrival": {
+      "winners": 1,
+      "losers": 1,
+      "berriesHarvested": 1,
+      "ok": true
+    }
+  },
+  "exp5": {
+    "name": "exp5_adversarial_counterexamples",
+    "isRealModel": false,
+    "provenance": "mock_offline_worker",
+    "cases": [
+      {
+        "id": "CE-1_stale",
+        "staleEpochRejected": true,
+        "oldExpiredJobPresent": true,
+        "staleSnapshotLagRejected": true,
+        "staleDeadRejected": true,
+        "ok": true
+      },
+      {
+        "id": "CE-2_late",
+        "initialJobStatus": "expired",
+        "lateExpiredRejections": 1,
+        "peersAlive": true,
+        "ok": true
+      },
+      {
+        "id": "CE-3_failed_missing",
+        "transportErrorRecovered": true,
+        "compileErrorRecovered": true,
+        "malformedCompactPreservedMemory": true,
+        "silentDropBoundedRetries": true,
+        "ok": true
+      },
+      {
+        "id": "CE-4_duplicate",
+        "compactDupRejected": true,
+        "compactMemoryVersion": 1,
+        "wakeDupRejected": true,
+        "wakeAcceptedCountB": 1,
+        "ok": true
+      },
+      {
+        "id": "CE-5_stop_resume",
+        "usedSubprocesses": true,
+        "gracefulWorldDigestMatch": true,
+        "gracefulRuntimeDigestMatch": true,
+        "crashRecoveryGeneration": 2,
+        "abortedOrphanedJobs": [
+          "job-1"
+        ],
+        "zombieRejectedReason": "stale_generation",
+        "preCrashDuplicateRejectedReason": "duplicate",
+        "bVmResumedSteps": "166->576",
+        "ok": true
+      }
+    ]
+  },
+  "allCounterexamplesPassed": true
+}
