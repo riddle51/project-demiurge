@@ -1,0 +1,251 @@
+{
+  "endpoint": "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions",
+  "files": {
+    "logos-language-stage1-prep/MANIFEST.json": "65c8ad7be4c8ff6ed856c834577eb50be4aad656a22ff6b2a97b4e6b58da72e5",
+    "logos-behavior-validation/MANIFEST.json": "8407b6565bbcb6a99275a12b1b5252e267b246168bd7f40af9d3636ac2315391",
+    "multicreature-transfer/MANIFEST.json": "1eedf5c68effe035b0bdabaecd44958a2c104d270d6eb540bdeab9d0a2963f41",
+    "multicreature-short-program/MANIFEST.json": "e3129940b59b076154b73f6011892816e864254c7bce019bfc4f77b065be1564",
+    "multicreature-one-action/MANIFEST.json": "42cb751d431f7063316e12f0cd73d7c3ad875546ace2771dbfed221d8778d152",
+    "multicreature-continuous/README.md": "5135220d33290453636b7c007a7d92e48d5f8f9523b971a044bc590f583a3491",
+    "multicreature-continuous/smoke.py": "9312d3b2c929b85010bc37583e9b164c18f9722e44f3ae60d85151e60528a1f1",
+    "multicreature-continuous/reach.cjs": "31a7d7ce92f7bfcc433ceb0c7c2142065d2d3ff707e7171321fad34a5efc0d42",
+    "multicreature-one-action/replay.json": "4a0176fbc8dc6d4075bf13347bbcc0b9a24d5c12ca5ad53cc89ea19e3fcfdeed",
+    "multicreature-continuous/run.py": "1300e4f2c30e52606152c068ded90628f48f7205a70237857e4b638259b1e2c0",
+    "multicreature-continuous/offline.py": "717141e3126c56abf5a0bd24031495f0ac17aded5fd025831c4d740aa73ace4a",
+    "multicreature-continuous/audit.cjs": "6e2e934f3e6c9dbf2ec4d5f8f214171bde80eaa7b4f5b0a12ff2dc00d2d5c77e",
+    "multicreature-continuous/world.cjs": "b76939ad908732e935ace9d34777ce81f48fe1e2bf77457c185a77ea9cf9990f",
+    "flash.py": "3bc0c6396b89bc89bba318bf5bf7ce10cefe1cfe1e0d207e4cd3c56c1ed06995",
+    "creature-bootstrap-repair/sim.cjs": "5b8f5c8f349b8209bc87f3947f5614166754b53a26999fc4fabd931a6914adff",
+    "creature-logos-integration-audit/adapter.cjs": "afcf6ae631f2517c6b8fa65ed42f339c1534b256b4845d52b115d39e9ac1226c",
+    "logos-creature-boundary/vm.cjs": "4f4d9a523cf97af0643c6e0bc0ddd191fceeae496c2e278794785da7d6b5e434",
+    "logos-creature-boundary/world.cjs": "633772ea023e38d7ca7fec875d8e56d8266f8ee5a88c4809e718625844309e9f",
+    "logos-creature-boundary/parse_js.cjs": "aa2b5cc03471ff849ef56277e70f81f4046b5aa5e400a15f9630eb7b3c481b61",
+    "logos-creature-boundary/parse_py.cjs": "3ba3f281d8a3633439c98fdbcded538c28897a95dc673d2d8316c95fa7ab8032"
+  },
+  "template": {
+    "model": "qwen3.7-flash",
+    "stream": false,
+    "temperature": 0,
+    "seed": 42,
+    "max_completion_tokens": 2048,
+    "enable_thinking": true,
+    "preserve_thinking": false,
+    "thinking_budget": 256,
+    "tool_choice": "auto",
+    "parallel_tool_calls": false,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "move",
+          "description": "Step north, south, east or west.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "north",
+                  "south",
+                  "east",
+                  "west"
+                ]
+              }
+            },
+            "required": [
+              "direction"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "take",
+          "description": "Acquire from a bush or ground item within Manhattan distance 1.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ref"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "eat",
+          "description": "Consume an edible item held by you.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ref"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "wait",
+          "description": "Stay idle for this tick.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      }
+    ]
+  },
+  "task": "Three Creatures act simultaneously. No regrowth. East +x, south +z. Only one actor can receive each berry. You have one action this tick. Return exactly one tool call without prose.",
+  "schedule": [
+    {
+      "slot": 1,
+      "actor": "A",
+      "tick": 0,
+      "previous": null,
+      "sha256": "6b87a639901576f840d5aa86c0aa179db6f0d9154beab698aca5969090b13321",
+      "bytes": 2684
+    },
+    {
+      "slot": 2,
+      "actor": "B",
+      "tick": 0,
+      "previous": null,
+      "sha256": "8110786b2cdf2f4744c9cd673230883b01dee9f157f31ff76bbbd5a8daa37ced",
+      "bytes": 2687
+    },
+    {
+      "slot": 3,
+      "actor": "C",
+      "tick": 0,
+      "previous": null,
+      "sha256": "1ab3642a86b06826e253f08d61904084f19a3a550cc38023a1529130ce5c271d",
+      "bytes": 2824
+    },
+    {
+      "slot": 4,
+      "actor": "A",
+      "tick": 1,
+      "previous": 1
+    },
+    {
+      "slot": 5,
+      "actor": "B",
+      "tick": 1,
+      "previous": 2
+    },
+    {
+      "slot": 6,
+      "actor": "C",
+      "tick": 1,
+      "previous": 3
+    },
+    {
+      "slot": 7,
+      "actor": "A",
+      "tick": 2,
+      "previous": 4
+    },
+    {
+      "slot": 8,
+      "actor": "B",
+      "tick": 2,
+      "previous": 5
+    },
+    {
+      "slot": 9,
+      "actor": "C",
+      "tick": 2,
+      "previous": 6
+    },
+    {
+      "slot": 10,
+      "actor": "A",
+      "tick": 3,
+      "previous": 7
+    },
+    {
+      "slot": 11,
+      "actor": "B",
+      "tick": 3,
+      "previous": 8
+    },
+    {
+      "slot": 12,
+      "actor": "C",
+      "tick": 3,
+      "previous": 9
+    },
+    {
+      "slot": 13,
+      "actor": "A",
+      "tick": 4,
+      "previous": 10
+    },
+    {
+      "slot": 14,
+      "actor": "B",
+      "tick": 4,
+      "previous": 11
+    },
+    {
+      "slot": 15,
+      "actor": "C",
+      "tick": 4,
+      "previous": 12
+    },
+    {
+      "slot": 16,
+      "actor": "A",
+      "tick": 5,
+      "previous": 13
+    },
+    {
+      "slot": 17,
+      "actor": "B",
+      "tick": 5,
+      "previous": 14
+    },
+    {
+      "slot": 18,
+      "actor": "C",
+      "tick": 5,
+      "previous": 15
+    }
+  ],
+  "prior_CNY": {
+    "known": "0.29774460",
+    "historical": "3.6582912",
+    "flight": "1.8291456",
+    "stage1_slot11": "0.0080384",
+    "behavior_slot1": "0.0080384"
+  },
+  "cap_CNY": "0.1446912",
+  "slot_CNY": "0.0080384",
+  "risk_CNY": "5.94594940",
+  "limit_CNY": "10",
+  "max_P": 32000,
+  "max_bytes": 24000,
+  "models": [
+    "qwen3.7-flash",
+    "qwen3.7-flash-2026-07-15"
+  ],
+  "active_ticks": 6,
+  "horizon": 13
+}
