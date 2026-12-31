@@ -33,6 +33,8 @@ const world = require("./creature-world.cjs");
 const logos = require("./creature-logos.cjs");
 
 const DISPATCHER_FORMAT = "genesis.creature.dispatcher.v1";
+// Original offline control experiment. Distinct format fences older dispatcher writers.
+const CONTROL_FORMAT = "genesis.creature.dispatcher.manual.v1";
 const WAKE_STATUSES = new Set(["sent", "ready", "settled", "failed", "unknown", "dead"]);
 const COMPILER_STATUSES = new Set(["staged", "sent", "ready", "settled", "unknown", "dead"]);
 const WAKE_KEY_FIELDS = Object.freeze([
@@ -198,7 +200,7 @@ function verifyNativeBindings(head, runtime) {
   for (const turn of head.nativeHistory) {
     const key = validateWakeKey(turn.key);
     const hold = head.holds[key.idempotencyKey];
-    requireCondition(hold && canonicalEqual(hold.key, key) &&
+    requireCondition(hold && hold.source !== "human" && canonicalEqual(hold.key, key) &&
       key.epoch > (lastEpoch.get(key.actorId) ?? 0) && key.epoch <= head.wakeEpochs[key.actorId],
       "Invalid native turn identity");
     lastEpoch.set(key.actorId, key.epoch);
@@ -228,7 +230,7 @@ function verifyNativeBindings(head, runtime) {
 
 function verifyHeadInvariants(head, runtime) {
   requireCondition(isPlainObject(head), "Head payload must be an object");
-  requireCondition(head.format === DISPATCHER_FORMAT, "Invalid dispatcher head format");
+  requireCondition([DISPATCHER_FORMAT, CONTROL_FORMAT].includes(head.format), "Invalid dispatcher head format");
   requireCondition(isNonEmptyString(head.incarnationId), "Invalid head incarnationId");
   requireCondition(Number.isSafeInteger(head.runGeneration) && head.runGeneration >= 1, "Invalid head runGeneration");
   requireCondition(isPlainObject(head.wakeEpochs), "Invalid wakeEpochs");
@@ -243,15 +245,25 @@ function verifyHeadInvariants(head, runtime) {
   verifyNativeBindings(head, runtime);
   const bodyIds = new Set(runtime.state.bodies.keys());
 
+  if (head.format === CONTROL_FORMAT) {
+    requireCondition(hasExactKeys(head.control, [...bodyIds]) &&
+      Object.values(head.control).every(value => value === null || isNonEmptyString(value)), "Invalid control");
+  } else requireCondition(head.control === undefined, "Unexpected control");
+
   for (const [token, hold] of Object.entries(head.holds)) {
-    requireCondition(hasExactKeys(hold, ["key", "kind", "mockUnits", "reservedAtTick"]), `Invalid hold ${token}`);
+    const fields = ["key", "kind", "mockUnits", "reservedAtTick"];
+    if (head.format === CONTROL_FORMAT && hold?.kind === "wake_intent") {
+      fields.push("source");
+      requireCondition(["human", "mock_model"].includes(hold.source), "Invalid Wake source");
+    }
+    requireCondition(hasExactKeys(hold, fields), `Invalid hold ${token}`);
     const key = hold.kind === "wake_intent" ? validateWakeKey(hold.key) : validateCompilerKey(hold.key);
     requireCondition(key.kind === hold.kind, `Hold kind mismatch ${token}`);
     requireCondition(key.idempotencyKey === token, `Hold token mismatch ${token}`);
     requireCondition(key.incarnationId === head.incarnationId, `Hold incarnation mismatch ${token}`);
     requireCondition(key.runGeneration === head.runGeneration, `Hold generation mismatch ${token}`);
     requireCondition(bodyIds.has(key.actorId), `Hold unknown actor ${key.actorId}`);
-    requireCondition(hold.mockUnits === 1, `Hold mockUnits must be 1 for ${token}`);
+    requireCondition(hold.mockUnits === (hold.source === "human" ? 0 : 1), `Invalid mockUnits for ${token}`);
     requireCondition(Number.isSafeInteger(hold.reservedAtTick) && hold.reservedAtTick >= 0, `Invalid reservedAtTick ${token}`);
   }
 
@@ -281,6 +293,12 @@ function verifyHeadInvariants(head, runtime) {
       requireCondition(Object.hasOwn(head.holds, key.idempotencyKey) &&
         canonicalEqual(head.holds[key.idempotencyKey].key, key),
         `Wake slot missing matching hold ${actorId}`);
+      if (head.format === CONTROL_FORMAT) {
+        const human = head.holds[key.idempotencyKey].source === "human";
+        requireCondition(human
+          ? !wakeSlot.native && ["ready", "settled", "dead"].includes(wakeSlot.status)
+          : !["sent", "ready"].includes(wakeSlot.status) || wakeSlot.native, "Invalid Wake origin");
+      }
       if (wakeSlot.status === "ready") {
         requireCondition(wakeSlot.receipt !== null && canonicalEqual(wakeSlot.receipt.key, key),
           `Ready wake slot missing matching receipt ${actorId}`);
@@ -346,7 +364,7 @@ function checkedEnvelope(head) {
 function decodeEnvelope(encoded) {
   const env = world.parseStrictJson(encoded, MAX_ENVELOPE_BYTES);
   requireCondition(hasExactKeys(env, ["payload", "digest"]), "Invalid dispatcher envelope");
-  requireCondition(env.payload?.format === DISPATCHER_FORMAT, "Invalid dispatcher format");
+  requireCondition([DISPATCHER_FORMAT, CONTROL_FORMAT].includes(env.payload?.format), "Invalid dispatcher format");
   requireCondition(world.sha256Hex(world.canonicalJson(env.payload)) === env.digest,
     "Dispatcher head digest mismatch");
   const head = deepClone(env.payload);
@@ -418,7 +436,7 @@ function archiveQuarantine(head, slot, { superseded = false, reason = "unknown" 
   }
 }
 
-function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAKE, fuel = DEFAULT_FUEL } = {}) {
+function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAKE, fuel = DEFAULT_FUEL, manualControl = false } = {}) {
   const db = openStore(dbPath);
   try {
     db.exec(`
@@ -440,7 +458,8 @@ function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAK
     const incarnationId = crypto.randomUUID();
     const runGeneration = 1;
     const head = {
-      format: DISPATCHER_FORMAT,
+      format: manualControl === true ? CONTROL_FORMAT : DISPATCHER_FORMAT,
+      ...(manualControl === true ? { control: Object.fromEntries(actorIds.map(id => [id, null])) } : {}),
       incarnationId,
       runGeneration,
       runtimeCheckpoint: logos.saveRuntimeCheckpoint(runtime),
@@ -468,6 +487,97 @@ function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAK
   }
 }
 
+function allocateWake(head, runtime, actorId, source) {
+  const epoch = head.wakeEpochs[actorId] + 1;
+  head.wakeEpochs[actorId] = epoch;
+  const key = {
+    incarnationId: head.incarnationId,
+    runGeneration: head.runGeneration,
+    actorId,
+    jobId: crypto.randomUUID(),
+    epoch,
+    kind: "wake_intent",
+    idempotencyKey: `${head.incarnationId}/${actorId}/wake/${epoch}`,
+  };
+  requireCondition(!Object.hasOwn(head.holds, key.idempotencyKey), "already reserved");
+  head.holds[key.idempotencyKey] = {
+    key: deepClone(key),
+    kind: "wake_intent",
+    ...(head.format === CONTROL_FORMAT ? { source } : {}),
+    mockUnits: source === "human" ? 0 : 1,
+    reservedAtTick: runtime.state.tick,
+  };
+  return key;
+}
+
+// Intent to control is the only additional per-body state. Always derive
+// readiness from the same persisted Wake, VM and job that the scheduler sees.
+function controlState(head, runtime, actorId) {
+  requireCondition(head.format === CONTROL_FORMAT, "manual control disabled");
+  const body = runtime.state.bodies.get(actorId);
+  requireCondition(body, "unknown actor");
+  const slot = head.wakes[actorId];
+  const token = head.control[actorId];
+  let waiting = null;
+  if (!body.alive) waiting = "dead";
+  else if (!world.isReady(runtime.state, actorId)) {
+    waiting = body.job?.kind === "compiling" ? "compiler_" + head.compilers[actorId].status
+      : body.job?.kind ?? "cooldown";
+  } else if (isVmActive(runtime, actorId)) waiting = "vm_active";
+  else if (slot && !["settled", "failed"].includes(slot.status)) {
+    waiting = slot.superseded ? "wake_superseded" : "wake_" + slot.status;
+  }
+  return { actorId, tick: runtime.state.tick, token, requested: token ? "human" : "soul", waiting,
+    ...(token && !waiting ? { view: projectLocalReadOnly(runtime.state, runtime.spawns, actorId) } : {}) };
+}
+
+function inspectControl(db, actorId) {
+  const { head, runtime } = inspectStore(db);
+  return controlState(head, runtime, actorId);
+}
+
+// Historical projection has no ticket or control token and never runs a Wake.
+function replayControl(db) {
+  const { head, runtime } = inspectStore(db);
+  requireCondition(head.format === CONTROL_FORMAT, "manual control disabled");
+  return { source: "history_replay", state: world.replay(runtime.state.config, runtime.state.journal),
+    settlements: head.settledLog };
+}
+
+function requestControl(db, actorId) {
+  return changeHead(db, (head, runtime) => {
+    const state = controlState(head, runtime, actorId);
+    requireCondition(state.waiting !== "dead", "inactive actor");
+    head.control[actorId] ??= crypto.randomUUID();
+    return controlState(head, runtime, actorId);
+  });
+}
+
+function releaseControl(db, actorId, token) {
+  return changeHead(db, (head, runtime) => {
+    const state = controlState(head, runtime, actorId);
+    requireCondition(token && token === state.token, "stale control");
+    head.control[actorId] = null;
+    return controlState(head, runtime, actorId);
+  });
+}
+
+// A local program needs no transport, model message, budget or compiler privilege.
+// Admission and reservation are atomic. Installation still belongs to tick().
+function submitHumanRun(db, { actorId, token, tick }, program) {
+  return changeHead(db, (head, runtime) => {
+    const state = controlState(head, runtime, actorId);
+    requireCondition(token && token === state.token && tick === state.tick, "stale control");
+    requireCondition(!state.waiting, state.waiting);
+    const key = allocateWake(head, runtime, actorId, "human");
+    const receipt = validateWakeReceipt({ key, program });
+    requireCondition(Buffer.byteLength(JSON.stringify({ code: receipt.program.source })) <= 64 * 1024, "program too large");
+    logos.compileSource(receipt.program);
+    head.wakes[actorId] = { status: "ready", key, originTick: tick, receipt };
+    return key;
+  });
+}
+
 function reserveWake(db, actorId, options = {}) {
   return reserve(db, actorId, options, null);
 }
@@ -481,6 +591,10 @@ function reserve(db, actorId, { replace = false, onBeforeCommit = null }, lang) 
       requireCondition(world.isReady(runtime.state, actorId), "actor busy");
       requireCondition(!isVmActive(runtime, actorId), "vm active");
 
+      if (head.format === CONTROL_FORMAT) {
+        requireCondition(lang, "native Wake required");
+        requireCondition(!head.control[actorId], "manual control requested");
+      }
       const prev = head.wakes[actorId];
       if (replace) {
         requireCondition(
@@ -508,24 +622,7 @@ function reserve(db, actorId, { replace = false, onBeforeCommit = null }, lang) 
         request = { tools: [native.tool], messages: [...nativeMessages(head, actorId), user] };
       }
 
-      const epoch = head.wakeEpochs[actorId] + 1;
-      head.wakeEpochs[actorId] = epoch;
-      const key = {
-        incarnationId: head.incarnationId,
-        runGeneration: head.runGeneration,
-        actorId,
-        jobId: crypto.randomUUID(),
-        epoch,
-        kind: "wake_intent",
-        idempotencyKey: `${head.incarnationId}/${actorId}/wake/${epoch}`,
-      };
-      requireCondition(!Object.hasOwn(head.holds, key.idempotencyKey), "already reserved");
-      head.holds[key.idempotencyKey] = {
-        key: deepClone(key),
-        kind: "wake_intent",
-        mockUnits: 1,
-        reservedAtTick: runtime.state.tick,
-      };
+      const key = allocateWake(head, runtime, actorId, "mock_model");
       head.wakes[actorId] = {
         status: "sent",
         key: deepClone(key),
@@ -708,7 +805,7 @@ function deliverCompilerReply(db, receipt, { verifyMockService = false, onBefore
           canonicalEqual(head.holds[key.idempotencyKey].key, key),
         "inactive"
       );
-      if (verifyMockService) verifyAgainstMockService(db, key, normalized);
+      if (verifyMockService || head.format === CONTROL_FORMAT) verifyAgainstMockService(db, key, normalized);
       slot.status = "ready";
       slot.receipt = deepClone(normalized);
       return deepClone(key);
@@ -993,6 +1090,9 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
             actor: body.id,
             tick: runtime.state.tick,
             wakeEpoch: head.wakeEpochs[body.id],
+            ...(head.format === CONTROL_FORMAT ? {
+              source: head.holds[head.wakes[body.id].key.idempotencyKey].source,
+            } : {}),
             result: deepClone(body.lastResult),
           });
         }
@@ -1092,6 +1192,11 @@ function listMockAcceptances(db) {
 
 module.exports = {
   DISPATCHER_FORMAT,
+  replayControl,
+  inspectControl,
+  requestControl,
+  releaseControl,
+  submitHumanRun,
   openStore,
   initStore,
   isVmActive,
