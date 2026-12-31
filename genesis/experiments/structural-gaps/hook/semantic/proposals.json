@@ -1,0 +1,8 @@
+[
+  {"process":"loop = form_loop(tie); secure(loop, shaft.tip); return shaft","goal":"Draw a berry from a bush two cells straight ahead using a loop at the tip."},
+  {"process":"loop = form_loop(tie); place(loop, near=shaft.tip); finish_as_needed()","goal":"Draw a berry from a bush two cells straight ahead using a loop at the tip."},
+  {"process":"loop = form_loop(tie); secure(loop, shaft.tip); return shaft","goal":"Harvest endlessly at any distance, including from empty bushes."},
+  {"process":"fold_back(tie); lash_bight_to_far_end(tie, shaft); keep_loop_open()","goal":"Reach one fruit across one vacant square along the row using the loop."},
+  {"process":"make_open_loop(tie); attach(tie, shaft, end=choose_later(handle, working_tip))","goal":"Use a loop on a stick to reach one fruit in a straight line."},
+  {"process":"loop = form_loop(tie); secure(loop, shaft.tip); retain_unused(tie)","goal":"Draw a berry from a bush two cells straight ahead using a loop at the tip."}
+]

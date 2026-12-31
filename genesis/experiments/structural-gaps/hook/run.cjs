@@ -36,26 +36,33 @@ function fixture() {
     bushes:[{id:"bramble",x:4,z:2,berries:2}]
   };
 }
-function view(obs,spawn) {
+function view(obs,spawn,semantic) {
   const v = structuredClone(adapter.projectView(obs,spawn));
   for (const it of v.self.items) {
     if (it.kind !== "stick") continue;
     const raw = obs.inventory.find(x=>x.ref===it.ref);
-    if (raw.uses === undefined) it.methods = ["bind"];
+    if (raw.uses === undefined) it.methods = [semantic ? "propose" : "bind"];
     else Object.assign(it,{ methods:["reap"], uses:raw.uses });
   }
   return adapter.deepFreeze(v);
 }
-function run({cfg=fixture(), programs=[source,"pass","pass"], ticks=7, check=()=>{}}={}) {
+function run({cfg=fixture(), programs=[source,"pass","pass"], ticks=7, semantic=null, check=()=>{}}={}) {
   const w = sim.createWorld(cfg);
   const procs = programs.map(text=>vm.start(vm.compileProgram(parsePy(text)),{fuel:512,maxTicks:24}));
   for (let t=0; t<ticks; t++) {
     const policies = {};
+    const replies = new Map();
     for (const [i,b] of cfg.bodies.entries()) {
       policies[b.id] = obs => {
-        const v = view(obs,b);
+        const v = view(obs,b,semantic);
         const {intent,status} = vm.resume(procs[i],{sense:()=>v,allowInvent:false});
         assert.notEqual(status,"fault",procs[i].error);
+        if (semantic && intent?.op === "invoke" && intent.method !== "reap") {
+          const result = semantic(w,b.id,intent);
+          if (result.intent) return result.intent;
+          replies.set(b.id,{ok:false,op:"propose",reason:result.reason,tick:w.tick+1});
+          return {op:"wait"};
+        }
         return intent?.op === "invoke" ? intent : adapter.translateIntent(intent);
       };
     }
@@ -64,7 +71,7 @@ function run({cfg=fixture(), programs=[source,"pass","pass"], ticks=7, check=()=
     for (const [i,b] of cfg.bodies.entries()) {
       const p = procs[i];
       if (["awaiting_settlement","preempted"].includes(p.status))
-        vm.deliver(p,adapter.normalizeReceipt(w.bodies.get(b.id).lastResult,w.tick));
+        vm.deliver(p,replies.get(b.id) ?? adapter.normalizeReceipt(w.bodies.get(b.id).lastResult,w.tick));
     }
     check(w,t);
   }
