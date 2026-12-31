@@ -204,6 +204,9 @@ function completeRuntimeDigest(rt) {
         nextDeliverySeq: rt.queue.nextDeliverySeq,
         seenReceiptKeys: [...rt.queue.seenReceiptKeys].sort(),
         appliedIdempotencyKeys: [...rt.queue.appliedIdempotencyKeys].sort(),
+        reconciledDecisions: [...rt.queue.reconciledDecisions.entries()].sort((a, b) =>
+          a[0].localeCompare(b[0])
+        ),
         jobStatuses,
       },
     })
@@ -375,6 +378,7 @@ function serializeCheckpoint(rt, { allowDropLiveVms = false } = {}) {
       pendingInbox: JSON.parse(JSON.stringify(rt.queue.pendingInbox)),
       seenReceiptKeys: [...rt.queue.seenReceiptKeys],
       appliedIdempotencyKeys: [...rt.queue.appliedIdempotencyKeys],
+      reconciledDecisions: [...rt.queue.reconciledDecisions.entries()],
       globalRejections: { ...rt.queue.globalRejections },
       syncBlockWarnings: rt.queue.syncBlockWarnings,
     },
@@ -502,6 +506,7 @@ function restoreCheckpoint(
             jobId: job.jobId,
             idempotencyKey: job.idempotencyKey,
             oldIncarnationId: raw.incarnationId,
+            epoch: job.epoch,
             kind: job.kind,
             reason: "process_stop_unknown_outcome",
             atTick: world.tick,
@@ -520,6 +525,7 @@ function restoreCheckpoint(
             jobId: job.jobId,
             idempotencyKey: job.idempotencyKey,
             oldIncarnationId: raw.incarnationId,
+            epoch: job.epoch,
             kind: job.kind,
             reason: "process_stop_unknown_outcome",
             atTick: world.tick,
@@ -559,6 +565,12 @@ function restoreCheckpoint(
       pendingInbox,
       seenReceiptKeys: new Set(raw.queue.seenReceiptKeys),
       appliedIdempotencyKeys: new Set(raw.queue.appliedIdempotencyKeys),
+      reconciledDecisions: new Map(
+        (raw.queue.reconciledDecisions || []).map(([id, rec]) => [
+          id,
+          JSON.parse(JSON.stringify(rec)),
+        ])
+      ),
       globalRejections: { ...raw.queue.globalRejections },
       syncBlockWarnings: raw.queue.syncBlockWarnings || 0,
       lastTickSyncSubmits: 0,

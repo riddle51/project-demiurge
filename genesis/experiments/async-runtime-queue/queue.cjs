@@ -123,6 +123,7 @@ function createRuntime(config, options = {}) {
       pendingInbox: [], // [{ readyAtTick, deliverySeq, wallTimeMs, receipt }]
       seenReceiptKeys: new Set(),
       appliedIdempotencyKeys: new Set(),
+      reconciledDecisions: new Map(),
       globalRejections: {},
       syncBlockWarnings: 0,
       lastTickSyncSubmits: 0,
@@ -185,6 +186,7 @@ function quarantineUnknownOutcome(rt, slot, job, reason) {
       jobId: job.jobId,
       idempotencyKey: job.idempotencyKey,
       oldIncarnationId: job.incarnationId,
+      epoch: job.epoch,
       kind: job.kind,
       reason,
       atTick: rt.world.tick,
@@ -195,6 +197,7 @@ function quarantineUnknownOutcome(rt, slot, job, reason) {
       jobId: job.jobId,
       idempotencyKey: job.idempotencyKey,
       oldIncarnationId: job.incarnationId,
+      epoch: job.epoch,
       kind: job.kind,
       reason,
       atTick: rt.world.tick,
@@ -555,17 +558,61 @@ function sweepExpiredJobs(rt) {
   return expired;
 }
 
-// Explicit operator/reconciler gate to resolve a quarantined unknown-outcome job
-// without automatic blind re-dispatch.
-function reconcileUnknownJob(rt, actorId, lane, { outcome, receipt = null } = {}) {
+function rejectReconcile(rt, actorId, lane, decision, reason) {
+  rt.auditLog.push({
+    tick: rt.world.tick,
+    kind: "reconcile_rejected",
+    actorId,
+    lane,
+    jobId: decision?.jobId ?? decision?.receipt?.jobId ?? null,
+    reason,
+  });
+  return { ok: false, reason };
+}
+
+// Strict fail-closed operator/reconciler gate for quarantined unknown-outcome jobs.
+// Evidence must match the exact pending job identity and may be consumed at most once.
+function reconcileUnknownJob(rt, actorId, lane, decision = {}) {
   const slot = rt.creatures.get(actorId);
   const body = rt.world.bodies.get(actorId);
-  if (!slot || !body || !body.alive) return { ok: false, reason: "actor_dead_or_missing" };
+  if (!slot || !body || !body.alive) {
+    return rejectReconcile(rt, actorId, lane, decision, "actor_dead_or_missing");
+  }
   const isCompact = lane === "compact";
   const unresolved = isCompact ? slot.unresolvedCompact : slot.unresolvedWake;
-  if (!unresolved) return { ok: false, reason: "no_unresolved_job" };
+  if (!unresolved) {
+    return rejectReconcile(rt, actorId, lane, decision, "no_unresolved_job");
+  }
+  if (!decision || typeof decision !== "object") {
+    return rejectReconcile(rt, actorId, lane, decision, "invalid_decision");
+  }
+  if (rt.queue.reconciledDecisions.has(unresolved.jobId)) {
+    return rejectReconcile(rt, actorId, lane, decision, "already_reconciled");
+  }
 
+  const { outcome, receipt = null } = decision;
   if (outcome === "confirmed_absent" || outcome === "confirmed_failed") {
+    if (
+      typeof decision.jobId !== "string" ||
+      !decision.jobId ||
+      typeof decision.idempotencyKey !== "string" ||
+      !decision.idempotencyKey
+    ) {
+      return rejectReconcile(rt, actorId, lane, decision, "missing_reconcile_identity");
+    }
+    if (decision.jobId !== unresolved.jobId) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_job_mismatch");
+    }
+    if (decision.idempotencyKey !== unresolved.idempotencyKey) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_idempotency_mismatch");
+    }
+    if (decision.incarnationId !== undefined && decision.incarnationId !== unresolved.oldIncarnationId) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_incarnation_mismatch");
+    }
+    if (decision.epoch !== undefined && decision.epoch !== unresolved.epoch) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_epoch_mismatch");
+    }
+
     if (isCompact) {
       slot.unresolvedCompact = null;
       slot.activeCompactEpoch += 1;
@@ -576,31 +623,99 @@ function reconcileUnknownJob(rt, actorId, lane, { outcome, receipt = null } = {}
       slot.mode = "idle";
       slot.nextWakeEligibleTick = rt.world.tick;
     }
+    rt.queue.reconciledDecisions.set(unresolved.jobId, {
+      outcome,
+      idempotencyKey: unresolved.idempotencyKey,
+      oldIncarnationId: unresolved.oldIncarnationId,
+      epoch: unresolved.epoch,
+      atTick: rt.world.tick,
+    });
     rt.auditLog.push({
       tick: rt.world.tick,
       kind: "unknown_job_reconciled",
       actorId,
       lane,
       jobId: unresolved.jobId,
+      idempotencyKey: unresolved.idempotencyKey,
       outcome,
     });
-    return { ok: true, outcome };
+    return {
+      ok: true,
+      outcome,
+      jobId: unresolved.jobId,
+      idempotencyKey: unresolved.idempotencyKey,
+    };
   }
 
   if (outcome === "apply_reconciled") {
     if (!receipt || typeof receipt !== "object") {
-      return { ok: false, reason: "missing_receipt" };
+      return rejectReconcile(rt, actorId, lane, decision, "missing_receipt");
+    }
+    if (
+      typeof receipt.receiptId !== "string" ||
+      !receipt.receiptId ||
+      typeof receipt.incarnationId !== "string" ||
+      !receipt.incarnationId ||
+      typeof receipt.jobId !== "string" ||
+      !receipt.jobId ||
+      typeof receipt.idempotencyKey !== "string" ||
+      !receipt.idempotencyKey ||
+      typeof receipt.actorId !== "string" ||
+      !receipt.actorId ||
+      !Number.isInteger(receipt.epoch)
+    ) {
+      return rejectReconcile(rt, actorId, lane, decision, "missing_reconcile_identity");
+    }
+    if (decision.jobId !== undefined && decision.jobId !== unresolved.jobId) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_job_mismatch");
+    }
+    if (decision.idempotencyKey !== undefined && decision.idempotencyKey !== unresolved.idempotencyKey) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_idempotency_mismatch");
+    }
+    if (decision.incarnationId !== undefined && decision.incarnationId !== unresolved.oldIncarnationId) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_incarnation_mismatch");
+    }
+    if (decision.epoch !== undefined && decision.epoch !== unresolved.epoch) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_epoch_mismatch");
+    }
+    if (receipt.actorId !== actorId) {
+      return rejectReconcile(rt, actorId, lane, decision, "actor_mismatch");
+    }
+    if (receipt.jobId !== unresolved.jobId) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_job_mismatch");
+    }
+    if (receipt.idempotencyKey !== unresolved.idempotencyKey) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_idempotency_mismatch");
+    }
+    if (receipt.incarnationId !== unresolved.oldIncarnationId) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_incarnation_mismatch");
+    }
+    if (receipt.epoch !== unresolved.epoch) {
+      return rejectReconcile(rt, actorId, lane, decision, "reconcile_epoch_mismatch");
+    }
+
+    const receiptKey = makeReceiptKey(receipt.incarnationId, receipt.jobId, receipt.receiptId);
+    if (rt.queue.seenReceiptKeys.has(receiptKey)) {
+      return rejectReconcile(rt, actorId, lane, decision, "duplicate_receipt");
     }
     if (rt.queue.appliedIdempotencyKeys.has(unresolved.idempotencyKey)) {
-      return { ok: false, reason: "duplicate_idempotency_key" };
+      return rejectReconcile(rt, actorId, lane, decision, "duplicate_idempotency_key");
     }
+    const oldJob = rt.queue.jobs.get(unresolved.jobId);
+    if (oldJob && oldJob.status === "applied") {
+      return rejectReconcile(rt, actorId, lane, decision, "already_applied");
+    }
+    if (receipt.ok === false || receipt.error) {
+      return rejectReconcile(rt, actorId, lane, decision, "receipt_not_ok");
+    }
+
     if (isCompact) {
       const valid =
         receipt.valid === true &&
         typeof receipt.memorySummary === "string" &&
         receipt.memorySummary.trim().length > 0 &&
         receipt.memorySummary.length <= rt.options.maxCompactSummaryLen;
-      if (!valid) return { ok: false, reason: "malformed_compact" };
+      if (!valid) return rejectReconcile(rt, actorId, lane, decision, "malformed_compact");
       slot.memorySummary = receipt.memorySummary;
       slot.memoryVersion += 1;
       slot.compactStatus = "ok";
@@ -608,12 +723,12 @@ function reconcileUnknownJob(rt, actorId, lane, { outcome, receipt = null } = {}
       slot.stats.compactsAccepted += 1;
     } else if (unresolved.kind === "wake_intent") {
       if (!receipt.intent || typeof receipt.intent !== "object" || typeof receipt.intent.op !== "string") {
-        return { ok: false, reason: "malformed_intent" };
+        return rejectReconcile(rt, actorId, lane, decision, "malformed_intent");
       }
       slot.queuedIntent = {
         intent: JSON.parse(JSON.stringify(receipt.intent)),
         jobId: unresolved.jobId,
-        receiptId: receipt.receiptId ?? null,
+        receiptId: receipt.receiptId,
         dispatchedTick: unresolved.atTick,
       };
       slot.unresolvedWake = null;
@@ -621,10 +736,15 @@ function reconcileUnknownJob(rt, actorId, lane, { outcome, receipt = null } = {}
       slot.stats.wakesAccepted += 1;
     } else {
       if (typeof receipt.source !== "string" || !receipt.source.trim()) {
-        return { ok: false, reason: "missing_source" };
+        return rejectReconcile(rt, actorId, lane, decision, "missing_source");
       }
       const lang = receipt.lang || "py";
-      const compiled = compileLogosSource(receipt.source, lang);
+      let compiled;
+      try {
+        compiled = compileLogosSource(receipt.source, lang);
+      } catch {
+        return rejectReconcile(rt, actorId, lane, decision, "compile_error");
+      }
       slot.vm = {
         source: receipt.source,
         lang,
@@ -638,18 +758,21 @@ function reconcileUnknownJob(rt, actorId, lane, { outcome, receipt = null } = {}
       slot.stats.wakesAccepted += 1;
     }
 
-    const oldJob = rt.queue.jobs.get(unresolved.jobId);
     if (oldJob) {
       oldJob.status = "applied";
       oldJob.resolvedTick = rt.world.tick;
       oldJob.resolutionReason = "reconciled_applied";
     }
+    rt.queue.seenReceiptKeys.add(receiptKey);
     rt.queue.appliedIdempotencyKeys.add(unresolved.idempotencyKey);
-    if (typeof receipt.receiptId === "string" && receipt.receiptId) {
-      rt.queue.seenReceiptKeys.add(
-        makeReceiptKey(unresolved.oldIncarnationId, unresolved.jobId, receipt.receiptId)
-      );
-    }
+    rt.queue.reconciledDecisions.set(unresolved.jobId, {
+      outcome,
+      idempotencyKey: unresolved.idempotencyKey,
+      oldIncarnationId: unresolved.oldIncarnationId,
+      epoch: unresolved.epoch,
+      receiptKey,
+      atTick: rt.world.tick,
+    });
     rt.auditLog.push({
       tick: rt.world.tick,
       kind: "unknown_job_reconciled",
@@ -657,12 +780,18 @@ function reconcileUnknownJob(rt, actorId, lane, { outcome, receipt = null } = {}
       lane,
       jobId: unresolved.jobId,
       idempotencyKey: unresolved.idempotencyKey,
+      receiptKey,
       outcome,
     });
-    return { ok: true, outcome };
+    return {
+      ok: true,
+      outcome,
+      jobId: unresolved.jobId,
+      idempotencyKey: unresolved.idempotencyKey,
+    };
   }
 
-  return { ok: false, reason: "invalid_outcome" };
+  return rejectReconcile(rt, actorId, lane, decision, "invalid_outcome");
 }
 
 function enterSleep(rt, actorId, reason = "external_sleep_hook") {
@@ -913,6 +1042,17 @@ function verifyRuntimeInvariants(rt) {
     if (slot.unresolvedWake && slot.mode !== "unresolved_recovery" && slot.mode !== "sleeping") {
       throw new Error(`Actor ${slot.id} has unresolvedWake but mode=${slot.mode}`);
     }
+    for (const [label, u] of [["unresolvedWake", slot.unresolvedWake], ["unresolvedCompact", slot.unresolvedCompact]]) {
+      if (!u) continue;
+      if (
+        typeof u.jobId !== "string" || !u.jobId ||
+        typeof u.idempotencyKey !== "string" || !u.idempotencyKey ||
+        typeof u.oldIncarnationId !== "string" || !u.oldIncarnationId ||
+        !Number.isInteger(u.epoch)
+      ) {
+        throw new Error(`Actor ${slot.id} has incomplete ${label} identity`);
+      }
+    }
     if (slot.activeWakeJobId) {
       const j = rt.queue.jobs.get(slot.activeWakeJobId);
       if (!j || j.status !== "in_flight" || j.actorId !== slot.id || j.epoch !== slot.activeWakeEpoch) {
@@ -927,6 +1067,11 @@ function verifyRuntimeInvariants(rt) {
     }
   }
 
+  for (const [jobId, rec] of rt.queue.reconciledDecisions.entries()) {
+    if (rec.outcome === "apply_reconciled" && !rt.queue.appliedIdempotencyKeys.has(rec.idempotencyKey)) {
+      throw new Error(`Reconciled applied job ${jobId} missing idempotencyKey in appliedIdempotencyKeys`);
+    }
+  }
   for (const entry of rt.auditLog) {
     if (entry.kind === "receipt_applied" && typeof entry.receiptKey === "string") {
       if (!rt.queue.seenReceiptKeys.has(entry.receiptKey)) {

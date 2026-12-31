@@ -596,8 +596,13 @@ function runCE3FailedMissing() {
   });
   runDeterministic(rtDrop, { ticks: 6 });
   const dispatchedBeforeReconcile = rtDrop.creatures.get("A").stats.wakesDispatched;
-  const quarantinedBefore = rtDrop.creatures.get("A").unresolvedWake !== null;
-  const rec = reconcileUnknownJob(rtDrop, "A", "wake", { outcome: "confirmed_absent" });
+  const unresolvedDrop = rtDrop.creatures.get("A").unresolvedWake;
+  const quarantinedBefore = unresolvedDrop !== null;
+  const rec = reconcileUnknownJob(rtDrop, "A", "wake", {
+    outcome: "confirmed_absent",
+    jobId: unresolvedDrop.jobId,
+    idempotencyKey: unresolvedDrop.idempotencyKey,
+  });
   runDeterministic(rtDrop, { ticks: 2 });
   const aDrop = rtDrop.creatures.get("A").stats;
 
@@ -875,7 +880,11 @@ function runCE5StopResume({ includeSubprocessTest = true } = {}) {
     ok: true,
     intent: { op: "harvest", dir: "east" },
   });
-  const qRec = reconcileUnknownJob(rtQ, "A", "wake", { outcome: "confirmed_absent" });
+  const qRec = reconcileUnknownJob(rtQ, "A", "wake", {
+    outcome: "confirmed_absent",
+    jobId: orphanJob.jobId,
+    idempotencyKey: orphanJob.idempotencyKey,
+  });
   runDeterministic(rtQ, { ticks: 1 });
   const quarantineOk =
     rtQ.runGeneration === 2 &&
@@ -1416,6 +1425,144 @@ function runAudit2b4bfa24InvertedChecks() {
   };
 }
 
+// Rewritten inverted acceptance checks for Astra's recheck commit 7be10070 (cases 06-08).
+// Compared against genesis/experiments/async-runtime-audit/recheck-d18ab9e.cjs @ 7be10070ef51d4b312198c42aba921264794b17c.
+function runRecheck7be10070Checks() {
+  // Recheck 06: stale reconciled harvest receipt MUST NOT harvest a second berry across later unknown jobs.
+  const cfg06 = permissionContentionScenario();
+  cfg06.bushes[0].berries = 2;
+  cfg06.bushes[0].max = 2;
+  const calls06 = [];
+  const rt06 = createRuntime(cfg06, {
+    worker: { submit(job) { if (job.actorId === "A") calls06.push(job); } },
+    wakeKind: "wake_intent",
+    timeoutTicks: 1,
+  });
+  runDeterministic(rt06, { ticks: 3 });
+  const harvest06 = {
+    ...calls06[0],
+    receiptId: "old",
+    ok: true,
+    intent: { op: "harvest", dir: "east" },
+  };
+  const decision06 = { outcome: "apply_reconciled", receipt: harvest06 };
+  const firstApply06 = reconcileUnknownJob(rt06, "A", "wake", decision06);
+  const dupImmediate06 = reconcileUnknownJob(rt06, "A", "wake", decision06);
+  runDeterministic(rt06, { ticks: 1 });
+  const afterFirst06 = rt06.world.stats.berriesHarvested;
+  runDeterministic(rt06, { ticks: 3 });
+  const procReplay06 = processReceipt(rt06, harvest06);
+  const secondApply06 = reconcileUnknownJob(rt06, "A", "wake", decision06);
+  runDeterministic(rt06, { ticks: 1 });
+  const afterSecond06 = rt06.world.stats.berriesHarvested;
+  const recheck06 = {
+    callsCount: calls06.length,
+    firstApplyOk: firstApply06.ok,
+    immediateDupRejectedReason: dupImmediate06.reason,
+    berriesAfterFirst: afterFirst06,
+    processReceiptReplayAccepted: procReplay06.accepted,
+    secondApplyRejectedReason: secondApply06.reason,
+    berriesAfterSecond: afterSecond06,
+    secondJobRemainsQuarantined:
+      rt06.creatures.get("A").unresolvedWake?.jobId === calls06[1].jobId,
+    ok:
+      calls06.length === 2 &&
+      firstApply06.ok === true &&
+      dupImmediate06.ok === false &&
+      afterFirst06 === 1 &&
+      procReplay06.accepted === false &&
+      secondApply06.ok === false &&
+      secondApply06.reason === "reconcile_job_mismatch" &&
+      afterSecond06 === 1 &&
+      rt06.creatures.get("A").unresolvedWake?.jobId === calls06[1].jobId,
+  };
+
+  // Recheck 07: stale confirmed_absent carrying calls[0] MUST NOT release calls[1].
+  const calls07 = [];
+  const rt07 = createRuntime(exp4RepairScenario(), {
+    worker: { submit(job) { if (job.actorId === "A") calls07.push(job); } },
+    wakeKind: "wake_intent",
+    timeoutTicks: 1,
+  });
+  runDeterministic(rt07, { ticks: 3 });
+  const decision07 = {
+    outcome: "confirmed_absent",
+    jobId: calls07[0].jobId,
+    idempotencyKey: calls07[0].idempotencyKey,
+  };
+  const firstAbs07 = reconcileUnknownJob(rt07, "A", "wake", decision07);
+  runDeterministic(rt07, { ticks: 3 });
+  const replayAbs07 = reconcileUnknownJob(rt07, "A", "wake", decision07);
+  runDeterministic(rt07, { ticks: 1 });
+  const recheck07 = {
+    firstAbsentOk: firstAbs07.ok,
+    replayAbsentRejectedReason: replayAbs07.reason,
+    callsCount: calls07.length,
+    secondJobRemainsQuarantined:
+      rt07.creatures.get("A").unresolvedWake?.jobId === calls07[1].jobId,
+    ok:
+      firstAbs07.ok === true &&
+      replayAbs07.ok === false &&
+      replayAbs07.reason === "reconcile_job_mismatch" &&
+      calls07.length === 2 &&
+      rt07.creatures.get("A").unresolvedWake?.jobId === calls07[1].jobId,
+  };
+
+  // Recheck 08: crash quarantine holds, bare confirmed_absent fails closed,
+  // and repeated explicit rollback dispatches carry distinct attempt IDs with identical logical idempotencyKey.
+  const calls08 = [];
+  const cap08 = () => ({ submit(job) { if (job.actorId === "A") calls08.push(job); } });
+  const a08 = createRuntime(exp4RepairScenario(), { worker: cap08(), wakeKind: "wake_intent" });
+  runDeterministic(a08, { ticks: 1 });
+  const raw08 = JSON.parse(JSON.stringify(serializeCheckpoint(a08)));
+  const bareRejectReasons = [];
+  const explicitOks = [];
+  const callsBeforeReconcile = [];
+  for (let i = 0; i < 2; i++) {
+    const b = restoreCheckpoint(JSON.parse(JSON.stringify(raw08)), { worker: cap08() });
+    runDeterministic(b, { ticks: 3 });
+    callsBeforeReconcile.push(calls08.length);
+    const bare = reconcileUnknownJob(b, "A", "wake", { outcome: "confirmed_absent" });
+    bareRejectReasons.push(bare.reason);
+    const ex = reconcileUnknownJob(b, "A", "wake", {
+      outcome: "confirmed_absent",
+      jobId: calls08[0].jobId,
+      idempotencyKey: calls08[0].idempotencyKey,
+    });
+    explicitOks.push(ex.ok);
+    runDeterministic(b, { ticks: 1 });
+  }
+  const recheck08 = {
+    callsBeforeReconcile,
+    bareRejectReasons,
+    explicitOks,
+    callsCount: calls08.length,
+    payloadsIdentical: JSON.stringify(calls08[1].payload) === JSON.stringify(calls08[2].payload),
+    attemptIdsDistinct:
+      calls08[1].incarnationId !== calls08[2].incarnationId &&
+      calls08[1].jobId !== calls08[2].jobId,
+    logicalIdempotencyKeyStable: calls08[1].idempotencyKey === calls08[2].idempotencyKey,
+    ok:
+      callsBeforeReconcile[0] === 1 &&
+      callsBeforeReconcile[1] === 2 &&
+      bareRejectReasons.every((r) => r === "missing_reconcile_identity") &&
+      explicitOks.every(Boolean) &&
+      calls08.length === 3 &&
+      JSON.stringify(calls08[1].payload) === JSON.stringify(calls08[2].payload) &&
+      calls08[1].incarnationId !== calls08[2].incarnationId &&
+      calls08[1].jobId !== calls08[2].jobId &&
+      calls08[1].idempotencyKey === calls08[2].idempotencyKey,
+  };
+
+  return {
+    name: "recheck_7be10070",
+    auditCommit: "7be10070ef51d4b312198c42aba921264794b17c",
+    ...FIXTURE_META,
+    cases: { recheck06, recheck07, recheck08 },
+    ok: recheck06.ok && recheck07.ok && recheck08.ok,
+  };
+}
+
 async function runAllExperiments({ includeSubprocessTest = true } = {}) {
   const exp0 = runExp0ZeroLatencyParity();
   const exp1 = runExp1DelayedWakeMatrix();
@@ -1437,6 +1584,7 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
     ],
   };
   const audit2b4bfa24Inverted = runAudit2b4bfa24InvertedChecks();
+  const recheck7be10070 = runRecheck7be10070Checks();
 
   return {
     schemaVersion: 2,
@@ -1449,6 +1597,7 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
       baseCommit: "f63fd713e8e7454d7b9c19773f81bf3fd04b5253",
       priorAuditedCommit: "c0177507df1eb8a5c2b5be73f40d12be1ab3f5bd",
       auditCommit: "2b4bfa244ad7d3f1767be70697d56a713be70393",
+      recheckCommit: "7be10070ef51d4b312198c42aba921264794b17c",
       worldEngine: "genesis/experiments/creature-bootstrap-repair/sim.cjs",
       adapterLayer: "genesis/experiments/creature-logos-integration-audit/adapter.cjs",
       logosVm: "genesis/experiments/logos-creature-boundary/vm.cjs",
@@ -1462,7 +1611,9 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
     exp4,
     exp5,
     audit2b4bfa24Inverted,
-    allCounterexamplesPassed: exp5.cases.every((c) => c.ok) && audit2b4bfa24Inverted.ok,
+    recheck7be10070,
+    allCounterexamplesPassed:
+      exp5.cases.every((c) => c.ok) && audit2b4bfa24Inverted.ok && recheck7be10070.ok,
   };
 }
 
@@ -1481,5 +1632,6 @@ module.exports = {
   runCE7WorldDigestConfigSensitivity,
   runCE8WorkerIsolationAndSyncBoundary,
   runAudit2b4bfa24InvertedChecks,
+  runRecheck7be10070Checks,
   runAllExperiments,
 };

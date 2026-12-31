@@ -10,6 +10,7 @@
     "baseCommit": "f63fd713e8e7454d7b9c19773f81bf3fd04b5253",
     "priorAuditedCommit": "c0177507df1eb8a5c2b5be73f40d12be1ab3f5bd",
     "auditCommit": "2b4bfa244ad7d3f1767be70697d56a713be70393",
+    "recheckCommit": "7be10070ef51d4b312198c42aba921264794b17c",
     "worldEngine": "genesis/experiments/creature-bootstrap-repair/sim.cjs",
     "adapterLayer": "genesis/experiments/creature-logos-integration-audit/adapter.cjs",
     "logosVm": "genesis/experiments/logos-creature-boundary/vm.cjs",
@@ -169,7 +170,7 @@
     "totalTicks": 10,
     "aDispatchedAtTick": 0,
     "aReceiptAppliedAtTick": 4,
-    "aWorkerElapsedMs": 108,
+    "aWorkerElapsedMs": 103,
     "ticksAdvancedWhileAPending": 4,
     "bActionsWhileAPending": 3,
     "cActionsWhileAPending": 3,
@@ -307,8 +308,8 @@
         "id": "CE-5_stop_resume",
         "usedSubprocesses": true,
         "p0RepeatedCrashOk": true,
-        "run1JobId": "job-482c92a7-g2-4",
-        "run2JobId": "job-ce57d288-g2-4",
+        "run1JobId": "job-684f0dff-g2-4",
+        "run2JobId": "job-a48d4d88-g2-4",
         "logicalIdempotencyKeyStable": true,
         "crossRunHarvestRejectedReason": "stale_incarnation",
         "run2BerriesHarvested": 0,
@@ -402,6 +403,52 @@
         "thirdArgUndefined": true,
         "requestFrozen": true,
         "payloadFrozen": true,
+        "ok": true
+      }
+    },
+    "ok": true
+  },
+  "recheck7be10070": {
+    "name": "recheck_7be10070",
+    "auditCommit": "7be10070ef51d4b312198c42aba921264794b17c",
+    "isRealModel": false,
+    "provenance": "mock_offline_worker",
+    "cases": {
+      "recheck06": {
+        "callsCount": 2,
+        "firstApplyOk": true,
+        "immediateDupRejectedReason": "no_unresolved_job",
+        "berriesAfterFirst": 1,
+        "processReceiptReplayAccepted": false,
+        "secondApplyRejectedReason": "reconcile_job_mismatch",
+        "berriesAfterSecond": 1,
+        "secondJobRemainsQuarantined": true,
+        "ok": true
+      },
+      "recheck07": {
+        "firstAbsentOk": true,
+        "replayAbsentRejectedReason": "reconcile_job_mismatch",
+        "callsCount": 2,
+        "secondJobRemainsQuarantined": true,
+        "ok": true
+      },
+      "recheck08": {
+        "callsBeforeReconcile": [
+          1,
+          2
+        ],
+        "bareRejectReasons": [
+          "missing_reconcile_identity",
+          "missing_reconcile_identity"
+        ],
+        "explicitOks": [
+          true,
+          true
+        ],
+        "callsCount": 3,
+        "payloadsIdentical": true,
+        "attemptIdsDistinct": true,
+        "logicalIdempotencyKeyStable": true,
         "ok": true
       }
     },

@@ -27,6 +27,7 @@ const {
   runCE7WorldDigestConfigSensitivity,
   runCE8WorkerIsolationAndSyncBoundary,
   runAudit2b4bfa24InvertedChecks,
+  runRecheck7be10070Checks,
 } = require("./experiments.cjs");
 const {
   createRuntime,
@@ -222,6 +223,26 @@ test("Astra 2b4bfa24 inverted acceptance checks: all 5 audit cases pass rewritte
   assert.equal(res.cases.audit04.digestsDistinct, true);
   assert.equal(res.cases.audit05.ok, true);
   assert.equal(res.cases.audit05.thirdArgUndefined, true);
+});
+
+test("Astra 7be10070 recheck (06-08): strict reconciliation identity, single receipt consumption, and stable logical key", () => {
+  const res = runRecheck7be10070Checks();
+  assert.equal(res.ok, true);
+  assert.equal(res.cases.recheck06.ok, true);
+  assert.equal(res.cases.recheck06.berriesAfterFirst, 1);
+  assert.equal(res.cases.recheck06.berriesAfterSecond, 1);
+  assert.equal(res.cases.recheck06.secondApplyRejectedReason, "reconcile_job_mismatch");
+  assert.equal(res.cases.recheck06.secondJobRemainsQuarantined, true);
+  assert.equal(res.cases.recheck07.ok, true);
+  assert.equal(res.cases.recheck07.replayAbsentRejectedReason, "reconcile_job_mismatch");
+  assert.equal(res.cases.recheck07.callsCount, 2);
+  assert.equal(res.cases.recheck08.ok, true);
+  assert.deepEqual(res.cases.recheck08.bareRejectReasons, [
+    "missing_reconcile_identity",
+    "missing_reconcile_identity",
+  ]);
+  assert.equal(res.cases.recheck08.attemptIdsDistinct, true);
+  assert.equal(res.cases.recheck08.logicalIdempotencyKeyStable, true);
 });
 
 test("Checkpoint integrity: tampered energy fails conservation and tampered grants fails SHA-256 digest", () => {
