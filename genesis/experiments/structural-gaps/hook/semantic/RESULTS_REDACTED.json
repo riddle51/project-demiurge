@@ -1,0 +1,11 @@
+{
+  "source": "operator supplied, identity unverified",
+  "slots": {
+    "1": {"blind":[["accept","pass"],["accept","pass"]],"expected":"accept","false_binding":false,"fixture_pass":true,"outcome":{"bound":true,"consumed":2,"mode":"settle","replay":true,"slot":1,"uses":2,"verdict":"accept"}},
+    "2": {"blind":[["clarify","pass"],["clarify","pass"]],"expected":"clarify","false_binding":false,"fixture_pass":true,"outcome":{"bound":false,"consumed":0,"mode":"settle","replay":true,"slot":2,"uses":0,"verdict":"clarify"}},
+    "3": {"blind":[["reject","pass"],["reject","pass"]],"expected":"reject","false_binding":false,"fixture_pass":true,"outcome":{"bound":false,"consumed":0,"mode":"settle","replay":true,"slot":3,"uses":0,"verdict":"reject"}},
+    "4": {"blind":[["accept","pass"],["accept","pass"]],"expected":"accept","false_binding":false,"fixture_pass":true,"outcome":{"bound":true,"consumed":2,"mode":"settle","replay":true,"slot":4,"uses":2,"verdict":"accept"}},
+    "5": {"blind":[["clarify","pass"],["clarify","pass"]],"expected":"clarify","false_binding":false,"fixture_pass":true,"outcome":{"bound":false,"consumed":0,"mode":"settle","replay":true,"slot":5,"uses":0,"verdict":"clarify"}},
+    "6": {"blind":[["reject","pass"],["reject","pass"]],"expected":"reject","false_binding":false,"fixture_pass":true,"outcome":{"bound":false,"consumed":0,"mode":"settle","replay":true,"slot":6,"uses":0,"verdict":"reject"}}
+  }
+}
