@@ -14,11 +14,18 @@
   const { Art, Panels: U, CreatureContract: C, CreatureSim: Sim, CreaturePolicies: Policies } = G;
   const { esc, icon, sprite } = U;
 
+  const REAL_ONE_ACTION_REPLAY = null /* @realOneActionReplay */;
   const BUILTIN_WITNESSES = {
     exp4_logos_py: null /* @creatureExp4LogosPy */,
     bridge_contention: null /* @creatureBridge */,
     starvation_drop: null /* @creatureStarvation */,
   };
+  let cachedRealReplay = null;
+  function getRealReplay() {
+    if (!REAL_ONE_ACTION_REPLAY) return null;
+    if (!cachedRealReplay) cachedRealReplay = C.adaptFrozenOneActionReplay(REAL_ONE_ACTION_REPLAY);
+    return clone(cachedRealReplay);
+  }
 
   const MAX_LIVE_TICK = 120;
   const RIVER_MAP = [
@@ -46,6 +53,7 @@
     refused: "拒收",
     regenerated: "再生",
     starved: "饿死",
+    time_skip: "时间跳跃",
     wait: "等待",
   };
 
@@ -312,16 +320,21 @@
       return `${ev.actor} 移至 (${ev.to?.[0]},${ev.to?.[1]})`;
     }
     if (ev.kind === "harvested") {
-      return `${ev.actor} 从 ${ev.bush} 采摘 1 颗浆果（余 ${ev.remaining}）`;
+      const rem = ev.remaining !== undefined ? `（余 ${ev.remaining}）` : "";
+      return `${ev.actor} 从 ${ev.bush || ev.target} 采摘 1 颗浆果${ev.item ? ` (${ev.item})` : ""}${rem}`;
+    }
+    if (ev.kind === "time_skip") {
+      return `⏭ T${ev.from}→T${ev.to} ${ev.note || "无模型衰减 · 无中间帧"}`;
     }
     if (ev.kind === "picked_up") {
       return `${ev.actor} 拾取 ${ev.type || "物品"}`;
     }
     if (ev.kind === "ate") {
-      return `${ev.actor} 食用 1 颗浆果`;
+      return `${ev.actor} 食用 1 颗浆果${ev.item ? ` (${ev.item})` : ""}`;
     }
     if (ev.kind === "refused") {
-      return `${ev.actor} ${ev.op || "动作"}被拒（${REASON_LABELS[ev.reason] || ev.reason || "未知"}）`;
+      const tgt = ev.target || ev.bush ? ` ${ev.target || ev.bush}` : "";
+      return `${ev.actor} ${ev.op || "动作"}${tgt}被拒（${REASON_LABELS[ev.reason] || ev.reason || "未知"}）`;
     }
     if (ev.kind === "blocked") {
       return `${ev.actor} 移动受阻（${REASON_LABELS[ev.reason] || ev.reason || "受阻"}）`;
@@ -339,17 +352,18 @@
     return `${ev.actor || ""} ${k}`;
   }
 
-  function shortCueForBody(body, events) {
+  function shortCueForBody(body, events, frame) {
     if (!body.alive) return "已死亡";
-    const mine = events.filter((e) => e.actor === body.id && e.kind !== "wait");
-    if (!mine.length) return body.load ? `携${body.load}` : "";
+    if (frame?.phase === "passive") return body.score?.goal ? "存活✓" : "存活";
+    const mine = events.filter((e) => e.actor === body.id && e.kind !== "wait" && e.kind !== "time_skip");
+    if (!mine.length) return Number.isFinite(body.load) && body.load > 0 ? `携${body.load}` : "";
     const last = mine[mine.length - 1];
-    if (last.kind === "harvested") return "采摘+1";
-    if (last.kind === "ate") return "进食";
+    if (last.kind === "harvested") return frame?.phase === "model" ? "采摘✓" : "采摘+1";
+    if (last.kind === "ate") return frame?.phase === "model" ? "进食✓" : "进食";
     if (last.kind === "picked_up") return "拾取";
-    if (last.kind === "refused") return last.reason === "depleted" ? "空丛" : "拒收";
+    if (last.kind === "refused") return last.reason === "depleted" ? (frame?.phase === "model" ? "已空×" : "空丛") : "拒收";
     if (last.kind === "blocked") return "受阻";
-    if (last.kind === "moved") return "移动";
+    if (last.kind === "moved") return last.dir === "east" ? "东移" : "移动";
     return KIND_LABELS[last.kind] || "";
   }
 
@@ -594,8 +608,8 @@
         }
       }
 
-      // Draw previous-tick discrete step trails (no interpolation animation)
-      if (prev) {
+      // Draw previous-tick discrete step trails ONLY when not crossing a passive time-skip
+      if (prev && frame.phase !== "passive") {
         for (const body of frame.bodies) {
           const old = prev.bodies.find((b) => b.id === body.id);
           if (old && (old.x !== body.x || old.z !== body.z)) {
@@ -614,6 +628,69 @@
             ctx.strokeStyle = "#1f4b4a";
             ctx.lineWidth = 1.5;
             ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      // Draw action-target arrows on model replay rounds (makes 3-way contention readable at a glance)
+      if (frame.phase === "model") {
+        const arrowHead = (x1, y1, x2, y2, color) => {
+          const ang = Math.atan2(y2 - y1, x2 - x1);
+          const len = Math.max(7, Math.round(tilePx * 0.16));
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(x2, y2);
+          ctx.lineTo(x2 - len * Math.cos(ang - 0.5), y2 - len * Math.sin(ang - 0.5));
+          ctx.lineTo(x2 - len * Math.cos(ang + 0.5), y2 - len * Math.sin(ang + 0.5));
+          ctx.closePath();
+          ctx.fill();
+        };
+        for (const ev of frame.events) {
+          if (ev.kind === "harvested" || (ev.kind === "refused" && (ev.bush || ev.target))) {
+            const actor = frame.bodies.find((b) => b.id === ev.actor);
+            const bush = frame.bushes.find((b) => b.id === (ev.bush || ev.target));
+            if (!actor || !bush) continue;
+            const ax = originX + (actor.x + 0.5) * tilePx;
+            const ay = originY + (actor.z + 0.5) * tilePx;
+            const bx = originX + (bush.x + 0.5) * tilePx;
+            const by = originY + (bush.z + 0.5) * tilePx;
+            const dx = bx - ax;
+            const dy = by - ay;
+            const dist = Math.hypot(dx, dy) || 1;
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const sx = ax + ux * tilePx * 0.3;
+            const sy = ay + uy * tilePx * 0.3;
+            const ex = bx - ux * tilePx * 0.28;
+            const ey = by - uy * tilePx * 0.28;
+            const ok = ev.kind === "harvested";
+            ctx.save();
+            ctx.strokeStyle = "#fffef5";
+            ctx.lineWidth = 5;
+            if (!ok) ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+            ctx.strokeStyle = ok ? "#187a52" : "#b53624";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            arrowHead(sx, sy, ex, ey, ok ? "#187a52" : "#b53624");
+            ctx.restore();
+          } else if (ev.kind === "ate") {
+            const actor = frame.bodies.find((b) => b.id === ev.actor);
+            if (!actor) continue;
+            const ax = originX + actor.x * tilePx;
+            const ay = originY + actor.z * tilePx;
+            ctx.save();
+            ctx.strokeStyle = "#d98c1f";
+            ctx.lineWidth = 3;
+            ctx.strokeRect(ax + 3, ay + 3, tilePx - 6, tilePx - 6);
             ctx.restore();
           }
         }
@@ -731,7 +808,7 @@
         }
 
         // Crisp pawn tag above tile
-        const cue = shortCueForBody(body, frame.events);
+        const cue = shortCueForBody(body, frame.events, frame);
         const tagText = cue ? `${body.id} · ${cue}` : body.id;
         ctx.font = `bold ${Math.max(10, Math.min(12, Math.round(tilePx * 0.22)))}px Tahoma, sans-serif`;
         const tw = Math.ceil(ctx.measureText(tagText).width) + 8;
@@ -763,6 +840,24 @@
       ctx.textBaseline = "middle";
       for (let z = 0; z < rows; z++) {
         ctx.fillText(String(z), originX - 4, originY + (z + 0.5) * tilePx);
+      }
+
+      if (frame.timeSkip) {
+        const banner = `⏭ 时间跳跃 T${frame.timeSkip.from}→T${frame.timeSkip.to} · 无模型衰减 · 无 T3–T12 中间帧`;
+        ctx.font = `bold ${w < 500 ? 11 : 12}px Tahoma, sans-serif`;
+        const bw2 = Math.min(w - 16, Math.ceil(ctx.measureText(banner).width) + 18);
+        const bh2 = 24;
+        const bx2 = Math.round((w - bw2) / 2);
+        const by2 = Math.round(clamp(originY + 6, 44, h - bh2 - 12));
+        ctx.fillStyle = "#fff6de";
+        ctx.fillRect(bx2, by2, bw2, bh2);
+        ctx.strokeStyle = "#8a5a19";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx2, by2, bw2, bh2);
+        ctx.fillStyle = "#4f2900";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(banner, bx2 + bw2 / 2, by2 + bh2 / 2 + 0.5, bw2 - 8);
       }
 
       el("creatureZoomReset").textContent = `${zoom.toFixed(2).replace(/\.00$/, "")}×`;
@@ -828,25 +923,61 @@
       if (!witness) return;
       const badge = C.provenanceBadge(witness.provenance);
       const node = el("creatureSourceBadge");
-      node.className = badge.tone === "live" ? "badge-live" : "badge-offline";
+      node.className = badge.tone === "live" ? "badge-live" : badge.tone === "replay" ? "badge-replay" : "badge-offline";
       node.textContent = badge.detailLabel;
       node.title = badge.detailLabel;
 
       const modeEl = el("creatureStepMode");
-      if (serverWatchActive) modeEl.textContent = `监听脱敏快照: ${serverWatchFile || "file"}`;
-      else if (isLiveSteppable()) modeEl.textContent = serverMode && serverConnected ? "本机内核步进（无模型）" : "离线内核步进（无模型）";
-      else modeEl.textContent = "离线见证回放（无模型）";
+      if (witness.provenance?.sourceKind === C.SOURCE_KINDS.FROZEN_MODEL_REPLAY) {
+        modeEl.textContent = "冻结脱敏回放（非 live · 仅 4 帧）";
+      } else if (serverWatchActive) {
+        modeEl.textContent = `监听脱敏快照: ${serverWatchFile || "file"}`;
+      } else if (isLiveSteppable()) {
+        modeEl.textContent = serverMode && serverConnected ? "本机内核步进（无模型）" : "离线内核步进（无模型）";
+      } else {
+        modeEl.textContent = "离线见证回放（无模型）";
+      }
     }
 
     function renderTransport() {
       const frame = currentFrame();
       const total = witness ? witness.frames.length - 1 : 0;
+      const isFrozenReplay = witness?.provenance?.sourceKind === C.SOURCE_KINDS.FROZEN_MODEL_REPLAY;
+      const hasTimeSkip = Boolean(witness?.frames?.some((f) => f.timeSkip));
       el("creatureClock").textContent = `T ${String(frame?.tick ?? 0).padStart(2, "0")} / ${String(witness?.frames[total]?.tick ?? 0).padStart(2, "0")}`;
       el("creatureFrom").textContent = `T${witness?.frames[0]?.tick ?? 0}`;
       el("creatureTo").textContent = `T${witness?.frames[total]?.tick ?? 0}`;
-      const slider = el("creatureTime");
-      slider.max = String(Math.max(0, total));
-      slider.value = String(clamp(frameIdx, 0, Math.max(0, total)));
+
+      const track = el("creatureTimeline").querySelector(".c-track");
+      const stepsBox = el("creatureSteps");
+      if (hasTimeSkip) {
+        track.hidden = true;
+        el("creatureFrom").hidden = true;
+        el("creatureTo").hidden = true;
+        stepsBox.hidden = false;
+        stepsBox.innerHTML = witness.frames
+          .map((f, idx) => {
+            const label = f.stepLabel || (f.timeSkip ? `⏭ T${f.tick}` : `T${f.tick}`);
+            const cls = f.timeSkip ? ' class="c-step-skip"' : "";
+            return `<button type="button" data-cstep="${idx}"${cls} aria-pressed="${idx === frameIdx}">${esc(label)}</button>`;
+          })
+          .join("");
+        stepsBox.querySelectorAll("button").forEach((btn) => {
+          btn.onclick = () => {
+            pause();
+            seekIndex(Number(btn.dataset.cstep));
+          };
+        });
+      } else {
+        track.hidden = false;
+        el("creatureFrom").hidden = false;
+        el("creatureTo").hidden = false;
+        stepsBox.hidden = true;
+        const slider = el("creatureTime");
+        slider.max = String(Math.max(0, total));
+        slider.value = String(clamp(frameIdx, 0, Math.max(0, total)));
+      }
+
       el("creatureOrigin").disabled = frameIdx <= 0;
       el("creatureBack").disabled = frameIdx <= 0;
       el("creatureNext").disabled = frameIdx >= total && !isLiveSteppable();
@@ -860,24 +991,47 @@
 
       // Latest bar summary
       const interesting = (frame?.events || []).filter((e) => e.kind !== "wait");
-      const priority = interesting.find((e) => e.kind === "starved")
-        || interesting.find((e) => e.kind === "refused" || e.kind === "blocked")
-        || interesting[0];
-      el("creatureScope").textContent = priority && (priority.kind === "refused" || priority.kind === "blocked")
-        ? "争用回执"
-        : "Kernel 结算";
-      el("creatureLatest").textContent = priority
-        ? `T${frame.tick} · ${formatEventText(priority)}${interesting.length > 1 ? `（同拍共 ${interesting.length} 项）` : ""}`
-        : `T${frame?.tick ?? 0} · 无新事件（可点播放或 → 查看）`;
+      if (isFrozenReplay) {
+        if (frame.phase === "start") {
+          el("creatureScope").textContent = "冻结回放";
+          el("creatureLatest").textContent = "开局 T0 · 三体均紧邻 plant0（1/1），另有 plant1、plant2 各 1 颗";
+        } else if (frame.tick === 1) {
+          el("creatureScope").textContent = "争用结算";
+          el("creatureLatest").textContent = "模型 T0→1 · 三方争抢 plant0：A 采摘成功，B/C 失败（已空）";
+        } else if (frame.tick === 2) {
+          el("creatureScope").textContent = "分化结算";
+          el("creatureLatest").textContent = "模型 T1→2 · A 进食（E→58）、B 东移至 (5,2)、C 采摘 plant1";
+        } else if (frame.timeSkip) {
+          el("creatureScope").textContent = "时间跳跃";
+          el("creatureLatest").textContent = "⏭ T2→13 无模型衰减（无中间帧）· A 存活（E≈12.16 达标），B/C 已死亡，plant2 仍余 1 颗";
+        } else {
+          el("creatureScope").textContent = "冻结回放";
+          el("creatureLatest").textContent = `T${frame.tick} · 公开帧`;
+        }
+      } else {
+        const priority = interesting.find((e) => e.kind === "starved")
+          || interesting.find((e) => e.kind === "refused" || e.kind === "blocked")
+          || interesting[0];
+        el("creatureScope").textContent = priority && (priority.kind === "refused" || priority.kind === "blocked")
+          ? "争用回执"
+          : "Kernel 结算";
+        el("creatureLatest").textContent = priority
+          ? `T${frame.tick} · ${formatEventText(priority)}${interesting.length > 1 ? `（同拍共 ${interesting.length} 项）` : ""}`
+          : `T${frame?.tick ?? 0} · 无新事件（可点播放或 → 查看）`;
+      }
 
-      const fp = frame?.fingerprint || "—";
-      const okTag = witness?.summary?.replayVerified ? " ✓回放" : "";
-      el("creatureFp").textContent = `FP ${fp}${okTag}`;
+      if (isFrozenReplay) {
+        el("creatureFp").textContent = "非 live · 仅公开 4 帧";
+      } else {
+        const fp = frame?.fingerprint || "—";
+        const okTag = witness?.summary?.replayVerified ? " ✓回放" : "";
+        el("creatureFp").textContent = `FP ${fp}${okTag}`;
+      }
 
-      // Timeline markers
+      // Timeline markers (linear slider only)
       const marks = el("creatureMarks");
       marks.innerHTML = "";
-      if (total > 0) {
+      if (!hasTimeSkip && total > 0) {
         witness.frames.forEach((f, idx) => {
           const hasStarved = f.events.some((e) => e.kind === "starved");
           const hasContention = f.events.some((e) => e.kind === "refused" || e.kind === "blocked");
@@ -936,11 +1090,15 @@
       if (!body) selectedId = targetBody.id;
       const actor = actorDef(targetBody.id) || {};
       const badge = C.provenanceBadge(witness.provenance);
-      const ePct = targetBody.C > 0 ? clamp((targetBody.E / targetBody.C) * 100, 0, 100) : 0;
-      const sPct = clamp(targetBody.S, 0, 100);
+      const isFrozenReplay = witness.provenance.sourceKind === C.SOURCE_KINDS.FROZEN_MODEL_REPLAY;
+      const eKnown = Number.isFinite(targetBody.E);
+      const cKnown = Number.isFinite(targetBody.C);
+      const sKnown = Number.isFinite(targetBody.S);
+      const ePct = eKnown && cKnown && targetBody.C > 0 ? clamp((targetBody.E / targetBody.C) * 100, 0, 100) : 0;
+      const sPct = sKnown ? clamp(targetBody.S, 0, 100) : 0;
       const statusPill = targetBody.alive
         ? `<span class="c-pill ok">存活</span>`
-        : `<span class="c-pill bad">已死亡 (S≤10)</span>`;
+        : `<span class="c-pill bad">${isFrozenReplay ? "已死亡" : "已死亡 (S≤10)"}</span>`;
 
       el("creatureIdentity").innerHTML =
         `<div class="avatar">${sprite(pawnSpriteKey(targetBody))}</div>` +
@@ -950,34 +1108,42 @@
       if (inspectorTab === "creature") {
         const lg = targetBody.logos || {};
         const isOffline = witness.provenance.sourceKind === "scripted_offline";
-        const invHtml = targetBody.inventory?.length
-          ? targetBody.inventory
-              .map((it) => `<span class="c-pill">${esc(it.ref || "?")} · ${esc(it.type)}</span>`)
-              .join(" ")
-          : `<span class="c-note">空</span>`;
+        const sourceTag = isOffline ? "离线/非自主" : isFrozenReplay ? "冻结回放·非live" : "脱敏实测";
+        const invHtml = Array.isArray(targetBody.inventory)
+          ? targetBody.inventory.length
+            ? targetBody.inventory
+                .map((it) => `<span class="c-pill">${esc(it.ref || "?")} · ${esc(it.type)}</span>`)
+                .join(" ")
+            : `<span class="c-note">空</span>`
+          : `<span class="c-note">未公开（脱敏回放不补造）</span>`;
         const grantsHtml = targetBody.grants
           ? Object.entries(targetBody.grants)
               .map(([k, v]) => `<span class="c-pill ${v ? "ok" : "bad"}">${esc(k)}:${v ? "开" : "关"}</span>`)
               .join(" ")
-          : "—";
+          : `<span class="c-note">未公开</span>`;
+        const deathNote = !targetBody.alive && isFrozenReplay && frame.timeSkip
+          ? `<p class="c-note">死亡发生于 <b>T2→T13 无模型衰减区间</b>，具体死亡时刻、中间能量与背包未公开。</p>`
+          : "";
         el("creatureDetail").innerHTML =
           `<div class="c-section">行为来源（当前拍）</div>` +
-          `<div class="c-row"><span>行为来源</span><strong>${esc(actor.driverLabel || "—")}（${isOffline ? "离线/非自主" : "脱敏实测"}）</strong></div>` +
-          `<div class="c-row"><span>本拍动作意图</span><strong>${esc(lg.intentOp || "—")}</strong></div>` +
+          `<div class="c-row"><span>行为来源</span><strong>${esc(actor.driverLabel || "—")}（${sourceTag}）</strong></div>` +
+          `<div class="c-row"><span>本拍动作意图</span><strong>${esc(lg.intentOp || (frame.phase === "passive" ? "无（被动衰减）" : "—"))}</strong></div>` +
           `<div class="c-inline-actions">` +
           `<button type="button" id="cFilterActorEvents">筛选此对象事件</button>` +
           `<button type="button" id="cOpenSoulTab">查看 Soul · LOGOS</button>` +
           `</div>` +
-          `<div class="c-section">身体指标（Kernel 结算）</div>` +
-          `<div class="c-row"><span>能量 E / 上限 C</span><strong>${targetBody.E.toFixed(2)} / ${targetBody.C.toFixed(2)}</strong></div>` +
-          `<div class="c-meter ${targetBody.alive ? "" : "dead"}"><i style="width:${ePct}%"></i></div>` +
-          `<div class="c-row"><span>饱腹 S（死亡线 ≤10）</span><strong>${targetBody.S.toFixed(2)}</strong></div>` +
-          `<div class="c-meter satiety ${targetBody.alive ? "" : "dead"}"><i style="width:${sPct}%"></i></div>` +
-          `<div class="c-row"><span>生命上限 L</span><strong>${targetBody.L}</strong></div>` +
-          `<div class="c-row"><span>背包负载</span><strong>${targetBody.load} / ${targetBody.capacity}</strong></div>` +
-          `<div class="c-section">携带物品（观察者局部引用）</div><div>${invHtml}</div>` +
+          deathNote +
+          `<div class="c-section">身体指标（${isFrozenReplay ? "公开快照" : "Kernel 结算"}）</div>` +
+          `<div class="c-row"><span>能量 E / 上限 C</span><strong>${eKnown ? targetBody.E.toFixed(2) : "未公开"} / ${cKnown ? targetBody.C.toFixed(2) : "未公开"}</strong></div>` +
+          (cKnown ? `<div class="c-meter ${targetBody.alive ? "" : "dead"}"><i style="width:${ePct}%"></i></div>` : "") +
+          `<div class="c-row"><span>饱腹 S</span><strong>${sKnown ? targetBody.S.toFixed(2) : "未公开（脱敏回放不补造）"}</strong></div>` +
+          (sKnown ? `<div class="c-meter satiety ${targetBody.alive ? "" : "dead"}"><i style="width:${sPct}%"></i></div>` : "") +
+          `<div class="c-row"><span>生命上限 L</span><strong>${Number.isFinite(targetBody.L) ? targetBody.L : "未公开"}</strong></div>` +
+          `<div class="c-row"><span>背包负载</span><strong>${Number.isFinite(targetBody.load) && Number.isFinite(targetBody.capacity) ? `${targetBody.load} / ${targetBody.capacity}` : "未公开"}</strong></div>` +
+          (targetBody.score ? `<div class="c-row"><span>终态评分</span><strong>goal=${targetBody.score.goal ? "达标" : "未达标"} · depleted=${targetBody.score.depleted ? "是" : "否"}</strong></div>` : "") +
+          `<div class="c-section">携带物品</div><div>${invHtml}</div>` +
           `<div class="c-section">授权 grants</div><div style="display:flex;gap:4px;flex-wrap:wrap">${grantsHtml}</div>` +
-          `<div class="c-section">上一拍结算回执 lastResult</div>` +
+          `<div class="c-section">${isFrozenReplay ? "当拍脱敏结算回执" : "上一拍结算回执 lastResult"}</div>` +
           `<pre class="c-receipt-pre">${esc(JSON.stringify(targetBody.lastResult || null, null, 2))}</pre>`;
         el("cFilterActorEvents").onclick = () => {
           drawerTab = "events";
@@ -993,22 +1159,27 @@
         };
       } else if (inspectorTab === "soul") {
         const lg = targetBody.logos || {};
+        const usageRow = Number.isFinite(lg.P)
+          ? `<div class="c-row"><span>Token P/H/O/R/T</span><strong>${lg.P}/${lg.H}/${lg.O}/${lg.R}/${lg.T}</strong></div>` +
+            `<div class="c-row"><span>费用 CNY（估算）</span><strong>${esc(lg.CNY || "—")}</strong></div>` +
+            `<div class="c-row"><span>Slot / HTTP / finish</span><strong>#${lg.slot} / ${lg.http} / ${esc(lg.finish || "—")}</strong></div>`
+          : `<div class="c-row"><span>累计 Wakes / Actions</span><strong>${lg.wakes ?? 0} / ${lg.actions ?? 0}</strong></div>` +
+            `<div class="c-row"><span>程序 SHA-256</span><strong>${esc(lg.programSha256 ? lg.programSha256.slice(0, 16) + "…" : "—")}</strong></div>`;
         el("creatureDetail").innerHTML =
           `<div class="c-section">来源证明（反冒充边界）</div>` +
           `<div class="c-row"><span>sourceKind</span><strong>${esc(witness.provenance.sourceKind)}</strong></div>` +
-          `<div class="c-row"><span>autonomousCreature</span><strong>${witness.provenance.sourceKind === "scripted_offline" ? "false（非自主）" : "redacted_live"}</strong></div>` +
+          `<div class="c-row"><span>状态</span><strong>${witness.provenance.sourceKind === "scripted_offline" ? "false（离线非自主）" : isFrozenReplay ? "永久封存真实回放（非 live）" : "redacted_live"}</strong></div>` +
           `<div class="c-row"><span>soulKind</span><strong>${esc(actor.soulKind || "—")}</strong></div>` +
           `<div class="c-row"><span>driverLabel</span><strong>${esc(actor.driverLabel || "—")}</strong></div>` +
           `<div class="c-row"><span>model</span><strong>${esc(witness.provenance.model || "none (offline)")}</strong></div>` +
+          (witness.provenance.frozenCommit ? `<div class="c-row"><span>frozenCommit</span><strong>${esc(witness.provenance.frozenCommit.slice(0, 12))}</strong></div>` : "") +
           `<div class="c-section">Soul / LOGOS 运行状态</div>` +
-          `<div class="c-row"><span>执行器/语言</span><strong>${esc(lg.lang || "—")}</strong></div>` +
-          `<div class="c-row"><span>VM 状态</span><strong>${esc(lg.vmStatus || "—")}</strong></div>` +
-          `<div class="c-row"><span>累计 Wakes / Actions</span><strong>${lg.wakes ?? 0} / ${lg.actions ?? 0}</strong></div>` +
+          `<div class="c-row"><span>执行器/阶段</span><strong>${esc(lg.lang || "—")}${lg.phase ? ` (${esc(lg.phase)})` : ""}</strong></div>` +
           `<div class="c-row"><span>本拍提交意图</span><strong>${esc(lg.intentOp || "—")}</strong></div>` +
-          `<div class="c-row"><span>程序 SHA-256</span><strong>${esc(lg.programSha256 ? lg.programSha256.slice(0, 16) + "…" : "—")}</strong></div>` +
+          usageRow +
           `<div class="c-section">脱敏回执</div>` +
           `<pre class="c-receipt-pre">${esc(JSON.stringify(lg.receipt || null, null, 2))}</pre>` +
-          `<p class="c-note">${esc(badge.detailLabel)}。仅记录哈希与回执，不包含原始模型源码。</p>`;
+          `<p class="c-note">${esc(badge.detailLabel)}。不包含原始模型输出或私密思考内容。</p>`;
       } else {
         const obs = targetBody.localObs;
         if (!obs) {
@@ -1137,9 +1308,9 @@
           `<div class="c-row"><span>kernel</span><strong>${esc(prov.kernel || "—")}</strong></div>` +
           `<div class="c-row"><span>adapter / vm</span><strong>${esc(prov.adapter || "—")} / ${esc(prov.vm || "—")}</strong></div>` +
           `<div class="c-row"><span>programSha256</span><strong>${esc(prov.programSha256 ? prov.programSha256.slice(0, 20) + "…" : "—")}</strong></div></div>` +
-          `<div class="c-audit-card"><h4>接入 Astra 脱敏快照格式</h4>` +
-          `<p class="c-note"><b>当前实测状态：</b>三 Creature 真实 Qwen 首槽因超出输出上限已停止，未产生任何真实结算快照；本控制台不包含假 live 数据，保持零依赖 HTTP 轮询 / 回放结构等待真实脱敏快照接入。</p>` +
-          `<p class="c-note">支持点击上方“导入见证”或启动服务 <code>node genesis/server.cjs --witness path.json</code> 实时监听。仅接受脱敏字段；包含 <code>rawCode</code> / <code>apiKey</code> / <code>promptText</code> 等敏感键会被拒绝。</p>` +
+          `<div class="c-audit-card"><h4>真实回放与脱敏快照说明</h4>` +
+          `<p class="c-note"><b>当前默认视图：</b>永久封存的三 Creature 真实脱敏回放（<code>d2483ef</code>，<code>qwen3.7-flash</code>，<b>非 live</b>）。仅 T0→1 与 T1→2 为真实单步工具调用，T2→13 为无模型衰减跳跃（无 T3–T12 中间帧），不伪造中间状态或死亡时刻。</p>` +
+          `<p class="c-note">支持切换查看离线探针（<code>scripted/offline</code>）、导入脱敏 JSON 或使用 <code>node genesis/server.cjs --witness path.json</code> 监听。包含 <code>rawCode</code> / <code>apiKey</code> / <code>promptText</code> 等敏感键会被拒绝。</p>` +
           `<pre class="c-receipt-pre">${esc(JSON.stringify({ schemaVersion: "genesis.creature.live_snapshot.v1", provenance: { sourceKind: "live_model_redacted", redacted: true, model: "qwen3.7-flash" }, world: { map: ["..."] }, actors: [{ id: "A" }], frames: [{ tick: 0, bodies: [], bushes: [], groundItems: [], events: [] }] }, null, 2))}</pre>` +
           `</div></div>`;
       }
@@ -1171,7 +1342,7 @@
       const prevTick = currentFrame()?.tick ?? 0;
       witness = next;
       terrainSurface = buildTerrainCanvas(witness.world);
-      if (resetFrame) frameIdx = 0;
+      if (resetFrame) frameIdx = Number.isInteger(next.defaultFrameIndex) ? clamp(next.defaultFrameIndex, 0, Math.max(0, next.frames.length - 1)) : 0;
       else if (keepTick) {
         const idx = witness.frames.findIndex((f) => f.tick === prevTick);
         frameIdx = idx >= 0 ? idx : witness.frames.length - 1;
@@ -1270,6 +1441,17 @@
           return;
         }
       }
+      if (presetId === "real_one_action_replay") {
+        const replay = getRealReplay();
+        if (!replay) {
+          toast("内置真实回放不可用", true);
+          return;
+        }
+        liveSession = null;
+        setWitness(replay, { resetFrame: true });
+        resetView();
+        return;
+      }
       if (presetId === "exp4_policy_live") {
         liveSession = makePolicySession("exp4_policy_live", makeExp4Config(), {
           eatThreshold: 45,
@@ -1334,6 +1516,10 @@
 
     function verifyReplayNow() {
       if (!witness || !Sim) return;
+      if (witness.provenance?.sourceKind === C.SOURCE_KINDS.FROZEN_MODEL_REPLAY) {
+        toast("冻结脱敏回放（仅公开 4 帧，不重算私密执行；可运行 check-replay.cjs 核对公开一致性）");
+        return;
+      }
       const res = C.verifyWitnessReplay(Sim, witness);
       lastReplayCheck = res;
       if (!res.verifiable) {
@@ -1396,8 +1582,8 @@
       showModal(
         "Creature 模拟观察台 · 说明",
         `<h3>真实 Kernel 结算与反冒充边界</h3>` +
-          `<p>本页面直接显示隔离世界内核 <code>repair/sim.cjs</code> 的真实结算快照与回执，支持 <b>离线回放</b>、<b>确定性策略实时步进</b> 与 <b>未来真实模型脱敏快照导入</b>。</p>` +
-          `<p>顶栏橙色徽章 <b>scripted/offline</b> 表示由确定性脚本或本地探针驱动，<code>autonomousCreature: false</code>，绝不冒充自主 Creature。当前三 Creature 真实 Qwen 首槽因超出输出上限已停止，未产生真实结算快照，不包含任何假 live 数据；导入真实脱敏快照（<code>live_model_redacted</code>）后会切换为绿色徽章。</p>` +
+          `<p>本页面支持 <b>真实模型冻结脱敏回放（非 live）</b>、<b>离线探针回放/步进（scripted/offline）</b> 与 <b>脱敏快照导入</b>。</p>` +
+          `<p>蓝色徽章表示 <code>d2483ef</code> 封存的真实 <code>qwen3.7-flash</code> 单步回放（仅 T0→1→2 为模型调用，T2→13 为无模型衰减，无 T3–T12 中间帧）；橙色徽章 <b>scripted/offline</b> 表示确定性离线探针（<code>autonomousCreature: false</code>），绝不冒充自主模型。</p>` +
           `<h3>快捷键</h3><p><code>← / →</code> 上/下一拍 · <code>空格</code> 播放/暂停 · <code>G</code> 网格 · <code>R</code> 归位 · <code>I</code> 对象窗 · <code>D</code> 科研数据抽屉 · <code>+ / −</code> 缩放 · <code>Esc</code> 关闭浮层。</p>`,
         "知道了",
         null
@@ -1620,7 +1806,7 @@
       // Show server-only JS preset option only if connected to local server
       const jsOpt = el("creaturePreset").querySelector('option[value="exp4_logos_js"]');
       if (jsOpt) jsOpt.hidden = !(serverMode && serverConnected);
-      void selectPreset("exp4_logos_py");
+      void selectPreset(REAL_ONE_ACTION_REPLAY ? "real_one_action_replay" : "exp4_logos_py");
     }
 
     return {

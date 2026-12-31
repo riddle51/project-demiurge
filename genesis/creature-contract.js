@@ -16,7 +16,9 @@
   const SOURCE_KINDS = Object.freeze({
     SCRIPTED_OFFLINE: "scripted_offline",
     LIVE_MODEL_REDACTED: "live_model_redacted",
+    FROZEN_MODEL_REPLAY: "frozen_model_replay",
   });
+  const REPLAY_ONE_ACTION_SHA256 = "4a0176fbc8dc6d4075bf13347bbcc0b9a24d5c12ca5ad53cc89ea19e3fcfdeed";
 
   const FORBIDDEN_KEYS_LIST = Object.freeze([
     "rawCode",
@@ -48,6 +50,7 @@
     "live_model",
     "model_redacted",
   ]);
+  const REPLAY_SOUL_KINDS = new Set(["frozen_model_replay"]);
   const DEFAULT_PALETTES = Object.freeze(["ceramic", "ochre", "plum"]);
 
   function round6(n) {
@@ -99,12 +102,26 @@
     // Provenance & anti-impersonation invariants
     const prov = doc.provenance;
     if (!isPlainObject(prov)) throw new Error("provenance must be an object");
-    if (prov.sourceKind !== SOURCE_KINDS.SCRIPTED_OFFLINE && prov.sourceKind !== SOURCE_KINDS.LIVE_MODEL_REDACTED) {
+    if (
+      prov.sourceKind !== SOURCE_KINDS.SCRIPTED_OFFLINE &&
+      prov.sourceKind !== SOURCE_KINDS.LIVE_MODEL_REDACTED &&
+      prov.sourceKind !== SOURCE_KINDS.FROZEN_MODEL_REPLAY
+    ) {
       throw new Error(`Invalid provenance.sourceKind: "${prov.sourceKind}"`);
     }
     if (prov.sourceKind === SOURCE_KINDS.SCRIPTED_OFFLINE) {
       if (prov.autonomousCreature !== false) {
         throw new Error("Anti-impersonation violation: scripted_offline witness must have provenance.autonomousCreature === false");
+      }
+    } else if (prov.sourceKind === SOURCE_KINDS.FROZEN_MODEL_REPLAY) {
+      if (prov.redacted !== true) {
+        throw new Error("Redaction violation: frozen_model_replay witness must have provenance.redacted === true");
+      }
+      if (prov.live !== false) {
+        throw new Error("Anti-impersonation violation: frozen_model_replay must have provenance.live === false");
+      }
+      if (typeof prov.model !== "string" || !prov.model.trim()) {
+        throw new Error("frozen_model_replay witness must declare non-empty provenance.model");
       }
     } else {
       if (prov.redacted !== true) {
@@ -143,7 +160,11 @@
     }
     const actorIds = new Set();
     const expectedSoulKinds =
-      prov.sourceKind === SOURCE_KINDS.SCRIPTED_OFFLINE ? OFFLINE_SOUL_KINDS : LIVE_SOUL_KINDS;
+      prov.sourceKind === SOURCE_KINDS.SCRIPTED_OFFLINE
+        ? OFFLINE_SOUL_KINDS
+        : prov.sourceKind === SOURCE_KINDS.FROZEN_MODEL_REPLAY
+          ? REPLAY_SOUL_KINDS
+          : LIVE_SOUL_KINDS;
     for (let i = 0; i < doc.actors.length; i++) {
       const actor = doc.actors[i];
       if (!isPlainObject(actor) || typeof actor.id !== "string" || !actor.id.trim()) {
@@ -246,9 +267,331 @@
     return { ok: true, warnings };
   }
 
+  function adaptFrozenOneActionReplay(raw) {
+    if (!isPlainObject(raw)) throw new Error("Replay document must be a JSON object");
+    scanForbiddenKeys(raw, "$");
+    if (raw.version !== 1 || raw.source !== "coordinator-redacted-status") {
+      throw new Error("Unsupported frozen replay format");
+    }
+    const s = raw.status;
+    if (!isPlainObject(s) || s.origin !== "model" || !Array.isArray(raw.actorOrder) || !Array.isArray(raw.timeline)) {
+      throw new Error("Frozen replay missing required status/actorOrder/timeline fields");
+    }
+    const w = s.world;
+    if (!isPlainObject(w) || !w.start || !Array.isArray(w.rounds) || !w.end || !Array.isArray(w.scores)) {
+      throw new Error("Frozen replay missing world start/rounds/end/scores");
+    }
+
+    const actorOrder = raw.actorOrder;
+    const slotsByNum = new Map((s.slots || []).map((q) => [q.slot, q]));
+    const compassDelta = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
+    const map = Array(7).fill("ggggggg");
+    const emptyStats = {
+      berriesHarvested: 0,
+      berriesConsumed: 0,
+      berriesRegenerated: 0,
+      moveConflicts: 0,
+      harvestConflicts: 0,
+      pickupConflicts: 0,
+    };
+
+    const mapBushes = (bushes) =>
+      (bushes || []).map((b) => ({
+        id: b.id,
+        x: b.x,
+        z: b.z,
+        berries: b.berries,
+        max: 1,
+        regenEvery: 0,
+        regenAmount: 0,
+        phase: 0,
+        regenerated: 0,
+      }));
+
+    const mapUnknownBody = (b, overrides = {}) => ({
+      id: b.id,
+      x: b.x,
+      z: b.z,
+      alive: b.alive !== false,
+      E: Number.isFinite(b.E) ? round6(b.E) : null,
+      C: null,
+      S: null,
+      L: null,
+      load: null,
+      capacity: null,
+      visibility: 2,
+      tactileSense: null,
+      grants: null,
+      inventory: null,
+      lastResult: null,
+      localObs: null,
+      logos: null,
+      score: null,
+      ...overrides,
+    });
+
+    const frames = [
+      {
+        tick: w.start.tick,
+        phase: "start",
+        fromTick: null,
+        timeSkip: null,
+        stepLabel: `T${w.start.tick} 开局`,
+        bodies: w.start.bodies.map((b) => mapUnknownBody(b)),
+        bushes: mapBushes(w.start.bushes),
+        groundItems: [],
+        events: [],
+        stats: { ...emptyStats },
+        ledger: null,
+        fingerprint: null,
+        fingerprintLabelInv: null,
+        invariantsOk: null,
+      },
+    ];
+
+    let runningStats = { ...emptyStats };
+    let prevBodiesById = new Map(w.start.bodies.map((b) => [b.id, b]));
+    const scoreByActor = new Map(actorOrder.map((id, idx) => [id, cloneJson(w.scores[idx])]));
+
+    for (const seg of raw.timeline) {
+      if (seg.phase === "model") {
+        const round = w.rounds[seg.roundIndex];
+        if (!round) throw new Error(`Missing roundIndex ${seg.roundIndex}`);
+        const slotByActor = new Map();
+        for (const num of seg.slots || []) {
+          const sl = slotsByNum.get(num);
+          if (sl) slotByActor.set(sl.actor, sl);
+        }
+        const settleByActor = new Map((round.settlements || []).map((ev) => [ev.actor, ev]));
+        const nextStats = { ...runningStats };
+        const events = [];
+
+        for (const actorId of actorOrder) {
+          const ev = settleByActor.get(actorId);
+          if (!ev) continue;
+          const prevB = prevBodiesById.get(actorId);
+          if (ev.action === "take" && ev.ok && ev.event === "harvested") {
+            nextStats.berriesHarvested += 1;
+            events.push({
+              tick: seg.to,
+              kind: "harvested",
+              actor: actorId,
+              op: "take",
+              target: ev.target,
+              bush: ev.sourceBush || ev.target,
+              sourceBush: ev.sourceBush || ev.target,
+              item: ev.item,
+              ok: true,
+            });
+          } else if (ev.action === "take" && !ev.ok) {
+            if (ev.reason === "depleted") nextStats.harvestConflicts += 1;
+            events.push({
+              tick: seg.to,
+              kind: "refused",
+              actor: actorId,
+              op: "take",
+              target: ev.target,
+              bush: ev.target,
+              reason: ev.reason || "refused",
+              ok: false,
+            });
+          } else if (ev.action === "eat" && ev.ok) {
+            nextStats.berriesConsumed += 1;
+            events.push({
+              tick: seg.to,
+              kind: "ate",
+              actor: actorId,
+              op: "eat",
+              target: ev.target,
+              item: ev.item || ev.target,
+              ok: true,
+            });
+          } else if (ev.action === "move" && ev.ok) {
+            const d = compassDelta[ev.target] || [0, 0];
+            const from = prevB ? [prevB.x, prevB.z] : null;
+            const to = prevB ? [prevB.x + d[0], prevB.z + d[1]] : null;
+            events.push({
+              tick: seg.to,
+              kind: "moved",
+              actor: actorId,
+              op: "move",
+              dir: ev.target,
+              target: ev.target,
+              from,
+              to,
+              ok: true,
+            });
+          } else {
+            events.push({
+              tick: seg.to,
+              kind: ev.ok ? (ev.event || ev.action) : "refused",
+              actor: actorId,
+              op: ev.action,
+              target: ev.target,
+              reason: ev.reason || null,
+              ok: Boolean(ev.ok),
+            });
+          }
+        }
+        runningStats = nextStats;
+
+        const bodies = round.world.bodies.map((b) => {
+          const sl = slotByActor.get(b.id) || null;
+          const ev = settleByActor.get(b.id) || null;
+          const receipt = ev ? cloneJson(ev) : null;
+          const logos = sl
+            ? {
+                lang: "native_tool_call",
+                phase: "model",
+                slot: sl.slot,
+                model: sl.model,
+                http: sl.http,
+                finish: sl.finish,
+                P: sl.P,
+                H: sl.H,
+                O: sl.O,
+                R: sl.R,
+                T: sl.T,
+                CNY: sl.CNY,
+                legal: sl.legal,
+                intentOp: sl.action,
+                target: ev ? ev.target : null,
+                ok: ev ? Boolean(ev.ok) : null,
+                reason: ev?.reason || null,
+                receipt,
+                programSha256: null,
+              }
+            : null;
+          return mapUnknownBody(b, { lastResult: receipt, logos });
+        });
+
+        frames.push({
+          tick: round.world.tick,
+          phase: "model",
+          fromTick: seg.from,
+          timeSkip: null,
+          stepLabel: seg.roundIndex === 0 ? `T${round.world.tick} 模型·争抢` : `T${round.world.tick} 模型·分化`,
+          bodies,
+          bushes: mapBushes(round.world.bushes),
+          groundItems: [],
+          events,
+          stats: { ...runningStats },
+          ledger: null,
+          fingerprint: null,
+          fingerprintLabelInv: null,
+          invariantsOk: null,
+        });
+        prevBodiesById = new Map(round.world.bodies.map((b) => [b.id, b]));
+      } else if (seg.phase === "passive") {
+        const skippedTicks = Math.max(0, seg.to - seg.from - 1);
+        const timeSkip = {
+          from: seg.from,
+          to: seg.to,
+          skippedTicks,
+          phase: "passive",
+          note: "无模型衰减 · 无 T3–T12 中间帧（不补造死亡时刻、中间能量或背包）",
+        };
+        frames.push({
+          tick: w.end.tick,
+          phase: "passive",
+          fromTick: seg.from,
+          timeSkip,
+          stepLabel: `⏭ T${w.end.tick} 衰减终态`,
+          bodies: w.end.bodies.map((b) =>
+            mapUnknownBody(b, {
+              score: scoreByActor.get(b.id) || null,
+              logos: {
+                lang: "passive_decay",
+                phase: "passive",
+                intentOp: null,
+                receipt: null,
+                programSha256: null,
+              },
+            })
+          ),
+          bushes: mapBushes(w.end.bushes),
+          groundItems: [],
+          events: [
+            {
+              tick: w.end.tick,
+              kind: "time_skip",
+              actor: null,
+              from: seg.from,
+              to: seg.to,
+              skippedTicks,
+              note: timeSkip.note,
+            },
+          ],
+          stats: { ...runningStats },
+          ledger: null,
+          fingerprint: null,
+          fingerprintLabelInv: null,
+          invariantsOk: null,
+        });
+      }
+    }
+
+    const doc = {
+      schemaVersion: SCHEMA_VERSION,
+      witnessId: "real_one_action_replay",
+      title: "真实回放 · 三 Creature 争抢同一浆果（T0→1→2 ⏭ T13）",
+      description:
+        "永久封存的脱敏真实模型回放（非 live）：T0→1 与 T1→2 为 qwen3.7-flash 原生单步工具调用；T2→13 为无模型被动衰减，无 T3–T12 中间帧。",
+      defaultFrameIndex: frames.length > 1 ? 1 : 0,
+      provenance: {
+        sourceKind: SOURCE_KINDS.FROZEN_MODEL_REPLAY,
+        autonomousCreature: true,
+        live: false,
+        redacted: true,
+        model: "qwen3.7-flash",
+        frozenCommit: raw.frozenCommit || null,
+        frozenTree: raw.frozenTree || null,
+        observed_CNY: s.observed_CNY || null,
+        replaySha256: REPLAY_ONE_ACTION_SHA256,
+        timeline: cloneJson(raw.timeline),
+        note: "仅包含公开 4 帧（T0、T1、T2、T13），未包含原始模型输出或私密执行状态。",
+      },
+      world: {
+        width: 7,
+        height: 7,
+        map,
+        visibility: 2,
+        halfLife: null,
+        berryNutrition: null,
+        replayConfig: null,
+      },
+      actors: actorOrder.map((id, idx) => ({
+        id,
+        label: `Creature ${id}`,
+        palette: DEFAULT_PALETTES[idx % DEFAULT_PALETTES.length],
+        soulKind: "frozen_model_replay",
+        driverLabel: "qwen3.7-flash (frozen native tool_calls)",
+      })),
+      frames,
+      journal: null,
+      summary: {
+        totalTicks: w.end.tick,
+        finalAlive: w.end.bodies.filter((b) => b.alive).length,
+        finalFingerprint: null,
+        finalFingerprintLabelInv: null,
+        stats: { ...runningStats },
+        harvesters: w.harvesters,
+        matched: w.matched,
+        conversion: w.conversion,
+        joint: Boolean(w.joint),
+        replayVerified: false,
+      },
+    };
+    validateWitness(doc);
+    return doc;
+  }
+
   function normalizeRedactedLiveBundle(raw) {
     if (!isPlainObject(raw)) throw new Error("Imported bundle must be a JSON object");
     scanForbiddenKeys(raw, "$");
+    if (raw.version === 1 && raw.source === "coordinator-redacted-status") {
+      return adaptFrozenOneActionReplay(raw);
+    }
 
     const schema = raw.schemaVersion;
     if (schema !== SCHEMA_VERSION && schema !== LIVE_SNAPSHOT_SCHEMA_VERSION) {
@@ -369,6 +712,14 @@
   }
 
   function provenanceBadge(provenance) {
+    if (provenance && provenance.sourceKind === SOURCE_KINDS.FROZEN_MODEL_REPLAY) {
+      const model = provenance.model || "unknown";
+      return {
+        tone: "replay",
+        shortLabel: `冻结回放 · ${model}（非 live）`,
+        detailLabel: `冻结脱敏回放 · ${model}（非 live）`,
+      };
+    }
     if (provenance && provenance.sourceKind === SOURCE_KINDS.LIVE_MODEL_REDACTED) {
       const model = provenance.model || "unknown";
       return {
@@ -601,9 +952,11 @@
     SCHEMA_VERSION,
     LIVE_SNAPSHOT_SCHEMA_VERSION,
     SOURCE_KINDS,
+    REPLAY_ONE_ACTION_SHA256,
     FORBIDDEN_KEYS: FORBIDDEN_KEYS_LIST,
     scanForbiddenKeys,
     validateWitness,
+    adaptFrozenOneActionReplay,
     normalizeRedactedLiveBundle,
     provenanceBadge,
     captureFrame,

@@ -236,13 +236,14 @@
 <div id="creatures">
   <div id="creaturesBar" role="group" aria-label="Creature 模拟工具">
     <select id="creaturePreset" aria-label="选择模拟见证或预设">
-      <option value="exp4_logos_py">Exp 4 · LOGOS Py 离线见证</option>
-      <option value="exp4_logos_js" hidden>Exp 4 · LOGOS JS（本机服务）</option>
-      <option value="bridge_contention">桥头与浆果争用 · 移动/采摘/拾取</option>
-      <option value="starvation_drop">饥饿边界与掉落 · S≤10</option>
-      <option value="exp4_policy_live">Exp 4 · 离线策略实时步进</option>
+      <option value="real_one_action_replay">真实回放 · 三 Creature 争抢浆果（T0→1→2 ⏭ T13）</option>
+      <option value="exp4_logos_py">离线探针 · Exp 4 LOGOS Py</option>
+      <option value="exp4_logos_js" hidden>离线探针 · Exp 4 LOGOS JS（本机服务）</option>
+      <option value="bridge_contention">离线探针 · 桥头与浆果争用</option>
+      <option value="starvation_drop">离线探针 · 饥饿边界与掉落</option>
+      <option value="exp4_policy_live">离线探针 · Exp 4 实时策略步进</option>
     </select>
-    <div id="creatureSourceBadge" class="badge-offline" role="status">离线见证 · scripted/offline（非自主 Creature）</div>
+    <div id="creatureSourceBadge" class="badge-replay" role="status">冻结脱敏回放 · qwen3.7-flash（非 live）</div>
     <span class="creature-bar-spacer"></span>
     <button id="creatureImport" data-icon="folder" title="导入脱敏见证或 Astra 实时快照 JSON" aria-label="导入见证"><span>导入见证</span></button>
     <input type="file" id="creatureFile" accept=".json" hidden>
@@ -310,6 +311,7 @@
           <div id="creatureMarks"></div>
           <input type="range" id="creatureTime" min="0" max="0" value="0" aria-label="模拟时间轴">
         </div>
+        <div id="creatureSteps" class="c-steps" role="group" aria-label="回放关键帧" hidden></div>
         <span id="creatureTo">T0</span>
       </div>
       <div class="creature-actions">

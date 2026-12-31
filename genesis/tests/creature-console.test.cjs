@@ -10,6 +10,7 @@ const path = require("node:path");
 const { once } = require("node:events");
 const http = require("node:http");
 
+const crypto = require("node:crypto");
 const repairSim = require("../experiments/creature-bootstrap-repair/sim.cjs");
 const adapter = require("../experiments/creature-logos-integration-audit/adapter.cjs");
 const logosRunner = require("../experiments/logos-creature-boundary/runner.cjs");
@@ -174,6 +175,77 @@ function httpReq(port, method, urlPath, headers = {}, body = null) {
     req.end();
   });
 }
+
+test("Frozen real 3-Creature replay (d2483ef) adapts honestly with exact 4 frames and zero fabrication", () => {
+  const replayPath = path.join(__dirname, "../experiments/multicreature-one-action/replay.json");
+  const rawTextLf = fs.readFileSync(replayPath, "utf8").replace(/\r\n/g, "\n");
+  const sha = crypto.createHash("sha256").update(rawTextLf, "utf8").digest("hex");
+  assert.equal(sha, contract.REPLAY_ONE_ACTION_SHA256);
+
+  const raw = JSON.parse(rawTextLf);
+  const adapted = contract.adaptFrozenOneActionReplay(raw);
+  assert.equal(adapted.provenance.sourceKind, "frozen_model_replay");
+  assert.equal(adapted.provenance.live, false);
+  assert.equal(adapted.provenance.redacted, true);
+  assert.equal(adapted.provenance.model, "qwen3.7-flash");
+  assert.equal(adapted.defaultFrameIndex, 1);
+  assert.deepEqual(adapted.frames.map((f) => f.tick), [0, 1, 2, 13]);
+
+  // No fabricated unobserved fields
+  for (const f of adapted.frames) {
+    assert.equal(f.ledger, null);
+    assert.equal(f.fingerprint, null);
+    for (const b of f.bodies) {
+      assert.equal(b.S, null);
+      assert.equal(b.C, null);
+      assert.equal(b.L, null);
+      assert.equal(b.inventory, null);
+      assert.equal(b.grants, null);
+      assert.equal(b.localObs, null);
+    }
+  }
+
+  // Round 1 (T0->1): A harvests plant0, B & C depleted
+  assert.deepEqual(
+    adapted.frames[1].events.map((e) => [e.actor, e.kind, e.target || e.bush, e.ok, e.reason]),
+    [
+      ["A", "harvested", "plant0", true, undefined],
+      ["B", "refused", "plant0", false, "depleted"],
+      ["C", "refused", "plant0", false, "depleted"],
+    ]
+  );
+
+  // Round 2 (T1->2): A eats wberry-0001, B moves east (4,2)->(5,2), C harvests plant1
+  assert.deepEqual(
+    adapted.frames[2].events.map((e) => [e.actor, e.kind, e.target || e.dir, e.ok]),
+    [
+      ["A", "ate", "wberry-0001", true],
+      ["B", "moved", "east", true],
+      ["C", "harvested", "plant1", true],
+    ]
+  );
+  assert.deepEqual(adapted.frames[2].events[1].from, [4, 2]);
+  assert.deepEqual(adapted.frames[2].events[1].to, [5, 2]);
+
+  // Passive time skip (T2->13)
+  assert.equal(adapted.frames[3].phase, "passive");
+  assert.equal(adapted.frames[3].timeSkip.from, 2);
+  assert.equal(adapted.frames[3].timeSkip.to, 13);
+  assert.deepEqual(adapted.frames[3].bodies.map((b) => b.alive), [true, false, false]);
+  assert.deepEqual(adapted.frames[3].bodies.map((b) => b.score.goal), [true, false, false]);
+
+  const badge = contract.provenanceBadge(adapted.provenance);
+  assert.equal(badge.tone, "replay");
+  assert.match(badge.detailLabel, /非 live/);
+  assert.equal(contract.verifyWitnessReplay(repairSim, adapted).verifiable, false);
+
+  // Default server service starts on real_one_action_replay (non-live, non-steppable)
+  const svc = witnessGen.createCreatureService();
+  const initState = svc.getState();
+  assert.equal(initState.preset, "real_one_action_replay");
+  assert.equal(initState.liveSteppable, false);
+  assert.equal(initState.witness.provenance.sourceKind, "frozen_model_replay");
+});
 
 test("Loopback server /creatures endpoints support select/step/verify/import/poll and keep /session isolated", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "genesis-watch-"));

@@ -20,6 +20,9 @@
 #creatureSourceBadge.badge-live{
   background:#d7f4e8;color:#104d3e;border:1px solid #2b7a64
 }
+#creatureSourceBadge.badge-replay{
+  background:#dce9f7;color:#12345c;border:1px solid #3c6999
+}
 .creature-bar-spacer{margin-left:auto}
 #creaturesBar button{height:30px;font-size:12px;padding:0 8px;gap:5px}
 
@@ -100,7 +103,7 @@
 .c-section{margin:10px 0 5px;font-size:12px;font-weight:700;color:#17463e;border-bottom:1px solid var(--rim);padding-bottom:2px}
 .c-section:first-child{margin-top:0}
 .c-row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:22px}
-.c-row span{color:var(--dim)}
+.c-row span{color:var(--dim);white-space:nowrap}
 .c-row strong{font-family:var(--mono);font-size:12px;text-align:right;overflow-wrap:anywhere}
 .c-meter{height:8px;background:#d8ddd3;border:1px solid var(--edge);margin:2px 0 6px;overflow:hidden}
 .c-meter>i{display:block;height:100%;background:#2d8b6f}
@@ -160,6 +163,11 @@
   position:absolute;top:1px;width:5px;height:5px;transform:translateX(-50%) rotate(45deg);background:var(--gold)
 }
 #creatureMarks i.starved{background:var(--danger);width:6px;height:6px}
+.c-steps{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto}
+.c-steps button{height:28px;font-size:11px;padding:0 8px;flex:0 0 auto;background:var(--panel)}
+.c-steps button[aria-pressed=true]{background:#dce9f7;color:#12345c;border-color:#2b547e;font-weight:700;box-shadow:var(--in)}
+.c-steps button.c-step-skip{border-style:dashed;border-color:#8a5a19;color:#6b3b09;background:#fff6de}
+.c-steps button.c-step-skip[aria-pressed=true]{background:#ffe7a8;color:#4f2900;font-weight:700}
 .creature-actions{gap:4px}
 .creature-actions button{height:32px;font-size:12px;padding:0 8px}
 
@@ -242,6 +250,8 @@
   #creatureLiveStep{padding:0 5px}
   #creatureSpeed{height:29px;min-width:44px;font-size:11px}
   #creatureTimeline{flex:1 0 100%;width:100%;order:3;min-width:0}
+  .c-steps{gap:3px}
+  .c-steps button{height:26px;font-size:11px;padding:0 6px}
   .creature-actions{order:4;width:100%;justify-content:flex-end}
   .creature-actions button{height:28px;font-size:11px;padding:0 7px}
   .creature-actions button span{display:inline!important}

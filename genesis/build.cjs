@@ -15,6 +15,7 @@ function bundle(read=file=>fs.readFileSync(path.join(__dirname,file),"utf8")){
       read("creature-contract.js"),
       ...["art.js","atlas.js","renderer.js","observation.js","panels.js","meadow.js","river.js","creatures.js"].map(read)
     ].join("\n")
+      .replace("null /* @realOneActionReplay */",()=>literal("experiments/multicreature-one-action/replay.json"))
       .replace("null /* @creatureExp4LogosPy */",()=>literal("examples/creatures-exp4-logos-py.json"))
       .replace("null /* @creatureBridge */",()=>literal("examples/creatures-bridge-contention.json"))
       .replace("null /* @creatureStarvation */",()=>literal("examples/creatures-starvation-drop.json")),

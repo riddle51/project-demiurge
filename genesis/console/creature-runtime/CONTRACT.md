@@ -14,10 +14,12 @@ Every witness or snapshot must declare `provenance.sourceKind`:
 
 | `sourceKind` | Required Fields | UI Badge | Meaning |
 | --- | --- | --- | --- |
+| `"frozen_model_replay"` | `redacted: true`, `live: false`, non-empty `model` | Slate-blue: `冻结脱敏回放 · <model>（非 live）` | Permanently closed redacted real model replay (e.g., `d2483ef` `multicreature-one-action/replay.json` with exact 4 frames `T0/T1/T2/T13` and passive `timeSkip`). Unobserved fields stay `null`. |
 | `"scripted_offline"` | `autonomousCreature: false` (MUST be `false`; `true` throws) | Amber: `离线见证 · scripted/offline（非自主 Creature）` | Deterministic offline probe or script running on `repair/sim.cjs`. Never presented as an autonomous Creature. |
 | `"live_model_redacted"` | `redacted: true`, non-empty string `model` | Mint: `真实模型脱敏回执 · live_model_redacted（<model>）` | Redacted snapshot + receipts from real model execution (e.g., future Astra 3-Creature run). |
 
 Actor `soulKind` must match `provenance.sourceKind`:
+- `frozen_model_replay`: `frozen_model_replay`.
 - `scripted_offline`: `logos_offline_probe`, `policy_probe`, `scripted_offline`, `deterministic_policy`.
 - `live_model_redacted`: `live_model_redacted`, `live_model`, `model_redacted`.
 

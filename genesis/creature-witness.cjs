@@ -461,12 +461,19 @@ function collectEventKinds(witness) {
   return { counts, refusedReasons };
 }
 
+const REAL_REPLAY_PATH = path.join(__dirname, "experiments/multicreature-one-action/replay.json");
+
+function loadRealOneActionReplay() {
+  const raw = JSON.parse(fs.readFileSync(REAL_REPLAY_PATH, "utf8"));
+  return contract.adaptFrozenOneActionReplay(raw);
+}
+
 function createCreatureService({ watchPath = null } = {}) {
   const resolvedWatch = watchPath ? path.resolve(watchPath) : null;
-  let runner = createScenarioRunner("exp4_logos_py");
-  let currentWitness = runner.step(runner.def.defaultTicks);
-  let activePreset = "exp4_logos_py";
-  let sourceMode = "builtin_live";
+  let runner = null;
+  let currentWitness = loadRealOneActionReplay();
+  let activePreset = "real_one_action_replay";
+  let sourceMode = "frozen_replay";
   let watchMtime = null;
   let watchError = null;
   let revision = 0;
@@ -509,6 +516,7 @@ function createCreatureService({ watchPath = null } = {}) {
       watchError,
       replayCheck,
       presets: [
+        "real_one_action_replay",
         "exp4_logos_py",
         "exp4_logos_js",
         "exp4_policy_live",
@@ -530,7 +538,16 @@ function createCreatureService({ watchPath = null } = {}) {
 
     switch (msg.type) {
       case "select": {
-        const preset = String(msg.preset || "exp4_logos_py");
+        const preset = String(msg.preset || "real_one_action_replay");
+        if (preset === "real_one_action_replay") {
+          runner = null;
+          currentWitness = loadRealOneActionReplay();
+          activePreset = preset;
+          sourceMode = "frozen_replay";
+          watchError = null;
+          revision += 1;
+          return snapshot();
+        }
         runner = createScenarioRunner(preset);
         const startTicks = Number.isInteger(msg.initialTicks)
           ? msg.initialTicks
@@ -634,6 +651,7 @@ module.exports = {
   makeExp4Config,
   makeBridgeContentionConfig,
   makeStarvationDropConfig,
+  loadRealOneActionReplay,
   createScenarioRunner,
   generateWitness,
   collectEventKinds,

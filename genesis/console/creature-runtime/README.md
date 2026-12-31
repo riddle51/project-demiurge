@@ -1,136 +1,86 @@
 # Genesis Multi-Creature Console Runtime Prototype
 
 - **Branch:** `feature/genesis-creature-console-runtime-2026-12-31`
-- **Base commit (uniting all three requested inputs):** `f63fd713e8e7454d7b9c19773f81bf3fd04b5253`
-  - Verified ancestor `0448b01ae424b55e92aefacd4f844f8a415e63c3` (`feature/genesis-console-experience`) — exit 0
-  - Verified ancestor `480c969528af5bb0675ff53ecc731bef16c8a74a` (`research/genesis-creature-bootstrap-repair-2026-12-30`) — exit 0
-  - Zero edits to `demiurge/`, `genesis/{world,vm,session,worker}.js`, `genesis/experiments/*`, Astra's branches, or `main`.
-- **Environment:** Windows 11, Node.js `v24.22.3`, Microsoft Edge/Chromium `159.0.4402.78`, `playwright-core` (cached), zero external runtime dependencies, zero model/Qwen API calls.
+- **Base commits:**
+  - Frontend/repair/audit base: `f63fd713e8e7454d7b9c19773f81bf3fd04b5253` (descendant of `0448b01` & `480c969`)
+  - Integrated frozen 3-Creature real replay: `d2483ef0ad1e6941764b1e7f702d238a120389e8` (`genesis/experiments/multicreature-one-action/{replay.json,RESULTS.md,check-replay.cjs}`, verbatim copy; blob SHA-256 `4a0176fbc8dc6d4075bf13347bbcc0b9a24d5c12ca5ad53cc89ea19e3fcfdeed`)
+  - Zero edits to `demiurge/`, `genesis/{world,vm,session,worker}.js`, existing `genesis/experiments/{creature-bootstrap*,logos-creature-boundary,creature-logos-integration-audit}/*`, or `main`.
+- **Environment:** Windows 11, Node.js `v24.22.3`, Microsoft Edge/Chromium `159.0.4402.78`, `playwright-core` (cached), zero external runtime dependencies, zero model/Qwen calls.
 - **Data contract:** [CONTRACT.md](CONTRACT.md)
 
 ---
 
-## 1. Current Status & Default Entry Switch
+## 1. Default Experience: Frozen Redacted 3-Creature Replay (NOT Live)
 
-- **Default landing route `/` now opens `#creatures`** (multi-Creature research workbench) directly, instead of the legacy 5-frame `#river` storyboard or lamp workbench.
-- **Historical regression / optional scenes preserved intact:**
-  - `#river`: click **河岸脚本** (`#creatureToRiver`, always visible as a compact icon on mobile) or open `#river`.
-  - `#workbench`: click **工作台** (`#switchDesk`, LOGOS/0 lamp/battery/card console) or open `#workbench`.
-- **Live 3-Creature Qwen status (honest boundary):** The real 3-Creature Qwen first slot stopped after exceeding its output cap and produced **zero real settled snapshots**. This branch contains **no fake `live_model_redacted` presets or data**, and keeps the zero-dependency HTTP polling/replay architecture (no SSE/WebSocket added) ready to ingest real redacted snapshots when they arrive.
+Opening `/` (or `genesis/index.html`) lands directly on `#creatures` displaying the verbatim **closed, redacted 3-Creature replay (`d2483ef`, `qwen3.7-flash`)** starting at **T1** so the three-way berry contention is visible at a single glance:
 
----
-
-## 2. Connection Audit & Minimal Boundary
-
-`0448b01` (Win98 pixel console) + `480c969` (hardened multi-Creature world `sim.cjs`) + `f63fd71` (`adapter.cjs` connecting `parse_py`/`parse_js`/`vm.cjs` onto `sim.cjs`) connect cleanly with **zero changes to Kernel/LOGOS semantics**:
-
-```text
-Unmodified repair/sim.cjs (480c969) + policies.cjs
-Unmodified adapter.cjs (f63fd71) + logos-creature-boundary/{parse_py,parse_js,vm,runner}.cjs (040f092)
-        │
-        ▼  (pure snapshot capture, validation, replay check)
-genesis/creature-contract.js   (genesis.creature.witness.v1 / live_snapshot.v1)
-genesis/creature-witness.cjs   (offline witness generator + loopback service + --witness watch)
-        │
-        ├── genesis/examples/creatures-exp4-logos-py.json     (T0..T20, FP 1e39c8ce / c748e8b3)
-        ├── genesis/examples/creatures-bridge-contention.json (T0..T16, live-steppable in browser & server)
-        └── genesis/examples/creatures-starvation-drop.json   (T0..T15, S<=10 drop-on-death)
-        │
-        ▼  (default / #creatures observer + optional real Kernel stepping)
-genesis/creatures.js + creatures.css
-genesis/server.cjs                    (/creatures/state, /creatures/command, --witness)
-```
-
-Key workbench capabilities:
-- **Zero physics duplicated:** Browser live-stepping wraps unmodified `repair/sim.cjs` and `policies.cjs` directly inside the existing 3rd `<script>` block via `build.cjs` (preserving `service.test.cjs`'s `scripts.length === 4` assertion untouched).
-- **Honest source attribution:** All built-in witnesses carry `sourceKind: "scripted_offline"` and `autonomousCreature: false`. Top bar shows `离线见证 · scripted/offline（非自主 Creature）`, HUD step badge explicitly states `（无模型）` (`本机内核步进（无模型）` / `离线内核步进（无模型）` / `离线见证回放（无模型）`), and each Creature Inspector displays `行为来源` + `本拍动作意图` directly above `lastResult`.
-- **1-click event-to-Creature locating:** Clicking `T#` or actor button in **Kernel 事件与回执** jumps to that tick, selects/centers that Creature or bush on the map, and opens the Inspector. Clicking **筛选此对象事件** filters the event drawer back to that actor. Clicking the bottom settlement bar highlights the priority event actor on that tick.
-- **Mobile mutual exclusion (no occlusion):** On compact viewports (`≤720px` width or `≤600px` height), opening the Inspector auto-closes the Research Drawer and vice versa, keeping the map canvas visible and controls unobstructed.
+- **Exact 4 public frames only:** `T0 开局` → `T1 模型·争抢` → `T2 模型·分化` → **`⏭ T13 衰减终态`**.
+- **Explicit time-skip & provenance honesty:**
+  - Slate-blue badge: `冻结脱敏回放 · qwen3.7-flash（非 live）` (distinct from amber `scripted/offline` probes and green `live_model_redacted`).
+  - Discrete frame buttons replace the linear slider so `T2 → T13` is never presented as a continuous trajectory.
+  - `T0→1` and `T1→2` are real native `tool_calls` (with target arrows on the map: green solid = harvested, red dashed = depleted refusal, golden ring = ate, dotted trail = `move east`); `T2→13` is a **no-model passive decay skip with no T3–T12 intermediate frames** (banner on canvas, no fake movement trail).
+  - Unobserved fields (`S`, `C`, `L`, `inventory`, `grants`, `localObs`, death tick, raw model output) remain `null` and display **`未公开（脱敏回放不补造）`**.
+  - `+1 实算` is hidden on the frozen replay; clicking `校验回放` directs to `check-replay.cjs` rather than attempting private replay recomputation.
+- **Historical & offline paths preserved and clearly separated:**
+  - Offline probes (`scripted/offline`, `autonomousCreature: false`): `exp4_logos_py`, `exp4_logos_js` (server), `bridge_contention` (live-steppable), `starvation_drop`, `exp4_policy_live`.
+  - `#river` (5-frame storyboard, via **河岸脚本** icon button or `#river`) and `#workbench` (LOGOS/0 lamp/card console, via **工作台** or `#workbench`) remain intact.
 
 ---
 
-## 3. Entry Points
+## 2. Entry Points
 
-1. **Offline single-file bundle:** open `genesis/index.html` directly (defaults to `#creatures`; `#river` and `#workbench` accessible by header/bar buttons or hash).
+1. **Offline single-file bundle:** open `genesis/index.html` directly (defaults to `#creatures` / `real_one_action_replay` at T1).
 2. **Local loopback server:**
    ```sh
    node genesis/server.cjs
-   # open http://127.0.0.1:4380/   (defaults to #creatures)
-   # optional: http://127.0.0.1:4380/#river or http://127.0.0.1:4380/#workbench
+   # http://127.0.0.1:4380/           (defaults to #creatures frozen replay)
+   # http://127.0.0.1:4380/#river     (historical 5-frame script)
+   # http://127.0.0.1:4380/#workbench (historical LOGOS/0 console)
    ```
-3. **Future redacted live snapshot watch mode:**
-   ```sh
-   node genesis/server.cjs --witness path/to/live-snapshot.json
-   ```
-   (Or set `GENESIS_CREATURE_WITNESS=path/to/live-snapshot.json`.)
+3. **Optional future snapshot watch:** `node genesis/server.cjs --witness path/to/live-snapshot.json` (zero-dep HTTP polling, no SSE/WebSocket).
 
 ---
 
-## 4. Built-in Offline Witnesses (Real `repair/sim.cjs` Kernel)
+## 3. Real Screenshots (Edge/Chromium `159.0.4402.78`)
 
-| Witness File | Driver (`autonomousCreature: false`) | Ticks | Alive | Final FP (label-inv) | Replay | Key Real Events |
-| --- | --- | ---: | ---: | --- | --- | --- |
-| `creatures-exp4-logos-py.json` | `adapter.cjs` + `FORAGER_PY` (exact match to `adapter.runAdapted`) | 20 | 3 | `1e39c8ce` (`c748e8b3`) | ✓ | `moved` 3, `harvested` 14, `refused:depleted` 6, `ate` 12, `regenerated` 12, `wait` 25 |
-| `creatures-bridge-contention.json` | `greedyForager (eat<55, wantMaterials)` | 16 | 2 | `84da694d` (`c731b080`) | ✓ | `moved` 21, `harvested` 10, `refused:depleted` 1, `picked_up` 3, `ate` 7, `regenerated` 9, `blocked:no_energy` 1, `starved` 1 (with `stick-bridge` drop & re-pickup at T14) |
-| `creatures-starvation-drop.json` | `greedyForager (eat<55)` | 15 | 2 | `38cbbfa0` (`b2fb0ae7`) | ✓ | `starved` 1 (`C` at `S≤10`, drops `stick-C`), `harvested` 10, `refused:depleted` 4, `ate` 6, `regenerated` 10 |
-
----
-
-## 5. Real Default-Entry Screenshots (Edge/Chromium `159.0.4402.78`)
-
-| Default `/` Desktop (`1440×920`, inspector & drawer closed) | Research Workbench (`1440×920`, event-located B, `局部感知` + audit drawer) |
+| Default `/` T1 Contention (`1440×920`, all 3 target `plant0`) | T2 Divergence (`1440×920`, `A` eats, `B` east, `C` `plant1`) |
 | --- | --- |
-| [![Default desktop landing directly on #creatures](creatures-default-desktop.png)](creatures-default-desktop.png) | [![Research workbench locating Creature B with visibility diamond and replay audit](creatures-workbench-research.png)](creatures-workbench-research.png) |
+| [![T1 three-way berry contention on plant0](replay-t1-contention-desktop.png)](replay-t1-contention-desktop.png) | [![T2 divergence: A eats, B moves east, C harvests plant1](replay-t2-divergence-desktop.png)](replay-t2-divergence-desktop.png) |
 
-| Default `/` Mobile (`390×844`, `#river` button & full-width timeline) | Mobile Inspector (`390×844`, Creature A attribution, drawer auto-closed) |
+| T13 Passive Time Skip (`1440×920`, honest `未公开` inspector) | Default `/` Mobile T1 (`390×844`, discrete step bar) |
 | --- | --- |
-| [<img alt="Default mobile landing on #creatures" src="creatures-default-phone.png" width="235">](creatures-default-phone.png) | [<img alt="Mobile inspector showing behavior attribution without occlusion" src="creatures-phone-inspector.png" width="235">](creatures-phone-inspector.png) |
+| [![T13 time-skip banner and honest null-safe Creature B inspector](replay-t13-timeskip-desktop.png)](replay-t13-timeskip-desktop.png) | [<img alt="Mobile 390x844 T1 contention view" src="replay-t1-phone.png" width="235">](replay-t1-phone.png) |
 
 ---
 
-## 6. Verification Results & Reproduction
+## 4. Verification Results & Reproduction
 
 ```sh
+node genesis/experiments/multicreature-one-action/check-replay.cjs
 node genesis/build.cjs
 node genesis/build.cjs --check
 node --test genesis/tests/creature-console.test.cjs
-node --test genesis/experiments/creature-bootstrap-repair/test_repair.cjs genesis/experiments/logos-creature-boundary/test_boundary.cjs genesis/experiments/creature-logos-integration-audit/test_integration_audit.cjs
-node --test genesis/tests/observation.test.cjs genesis/tests/renderer.test.cjs genesis/tests/kernel.test.cjs genesis/tests/card.test.cjs genesis/tests/relay.test.cjs genesis/tests/service.test.cjs genesis/tests/intake.test.cjs genesis/tests/hunger-rc.test.cjs genesis/tests/action-boundary.test.cjs
+node --test genesis/tests/service.test.cjs genesis/tests/observation.test.cjs genesis/tests/renderer.test.cjs
 ```
 
 With `CHROME_BIN="C:\Program Files (x86)\Microsoft\EdgeCore\159.0.4402.78\msedge.exe"`, `NODE_PATH` pointing to `playwright-core`, and `GENESIS_STATIC_HTTP=1`:
 
 | Suite | Result |
 | --- | --- |
+| `check-replay.cjs` | **PASS** (`totals: [7141, 1792, 1341, 1163, 8482]`, `costCNY: 0.00221428`, `frames: [0, 1, 2, 13]`) |
 | `genesis/build.cjs --check` | **PASS** (`Standalone bundle is current.`) |
-| `creature-console.test.cjs` | **6/6 PASS** |
-| Existing 9 Genesis JS suites | **72/72 PASS** |
-| `repair` + `integration-audit` + `boundary` | **31/31 PASS** (verified earlier on this branch; untouched) |
-| `creatures-browser.cjs` (`standalone` + `service`, 4 new screenshots) | **PASS** (default `/` → `#creatures`, event locate, attribution, replay verify, live `+1` step, import/redaction guard, `#river`/`#workbench` non-regression, 5 viewports including `#creatureToRiver`, mobile mutual exclusion) |
+| `creature-console.test.cjs` | **7/7 PASS** (includes verbatim SHA-256 `4a0176fb...`, exact 4 frames, zero fabricated fields, T1/T2/T13 checks, server default `frozen_replay`) |
+| `service` + `observation` + `renderer` | **21/21 PASS** |
+| `creatures-browser.cjs` (`standalone` + `service`, 4 new screenshots) | **PASS** (bare `/` → T1 contention, T2, T13 time-skip & null-safe inspector, `Soul·LOGOS` token usage, offline probe + live `+1` step, `#river`/`#workbench` non-regression, 5 viewports including `#creatureToRiver`, mobile T1) |
 | `browser.cjs` (`static` + `service`) | **PASS** |
-| `console-layout.cjs` (`standalone` + `service`, 36 viewports × 3 layouts) | **PASS** |
-| `console-limits.cjs` (`standalone` + `service`, 160 entities, T12000, 8 branches) | **PASS** |
-| `#river` read-only diagnostic (`url + "#river"`) | **PASS** (pawn diff `[7]`, `#glossary` regex, 30 viewports audit, 0 local POSTs on `#river`, `#workbench <-> #river` isolation) |
-| `river-browser.cjs`, `console-entry.cjs`, `console-browser.cjs` | **ENV BLOCKED → left for DSH/cloud** (host Kaspersky AV injects `POST http://me.kis.v2.scr.kaspersky-labs.com/.../wsm.*` into Edge, tripping global `POST` listeners; security software not disabled). `river-browser.cjs` updated minimally to navigate explicitly to `url + "#river"`. |
+| `river-browser.cjs`, `console-entry.cjs`, `console-browser.cjs` | **ENV BLOCKED → left for DSH/cloud** (host Kaspersky AV injects `POST http://me.kis.v2.scr.kaspersky-labs.com/.../wsm.*` into Edge; security software not disabled). |
 
 ---
 
-## 7. Unverified Items & Open Boundaries
+## 5. Limits & Provenance (per `AGENTS.md`)
 
-- **Real live 3-Creature model snapshots:** Awaiting a live run that settles cleanly (current Qwen first slot exceeded output cap with zero real snapshots).
-- **Clean-browser runs of `river-browser.cjs`, `console-entry.cjs`, `console-browser.cjs`:** Deferred to DSH/cloud verification without host AV script injection.
-- **Real mobile hardware / Safari / direct `file://` double-click / `axe-core` scan:** Not tested in this Windows headless Edge workspace.
-- **Inherited from `f63fd71`:** `projection.test.cjs` test 7 (Windows `python3` Store stub) and `repair/sim.cjs` `fingerprint()` omitting held non-berry item types.
-- **Formal world-law decisions (unchanged):** Tick phase/regen order, `wait` 0 E vs 1 E cost, canonical contention tie-break rule, and single LOGOS surface remain unfrozen pending Scarlett's decision before touching formal `genesis/world.js`.
-
----
-
-## 8. Provenance (per `AGENTS.md`)
-
-- **Adapted from:**
-  - `genesis/river.js`, `genesis/panels.js`, `genesis/art.js`, `genesis/style.css`, `genesis/shell.html`, `genesis/app.js`, `genesis/server.cjs`, `genesis/build.cjs` (`0448b01ae424b55e92aefacd4f844f8a415e63c3`)
-  - `genesis/experiments/creature-bootstrap-repair/{sim,policies}.cjs` (`480c969528af5bb0675ff53ecc731bef16c8a74a`) — imported/wrapped unmodified
-  - `genesis/experiments/creature-logos-integration-audit/adapter.cjs` (`f63fd713e8e7454d7b9c19773f81bf3fd04b5253`) — imported unmodified
-  - `genesis/experiments/logos-creature-boundary/{parse_py,parse_js,vm,runner}.cjs` (`040f092bd30b212e86d1be48236653fbd0a71558`) — imported unmodified
-- **Compared against:** `genesis/experiments/logos-behavior-validation/RESULTS_REDACTED.json` (`9eff8c16b1aca2648c0797d38346db5962b24d5e`).
-- **Original work:** `genesis/creature-contract.js`, `genesis/creature-witness.cjs`, `genesis/creatures.js`, `genesis/creatures.css`, offline witness examples, `genesis/tests/creature-console.test.cjs`, `genesis/tests/creatures-browser.cjs`, screenshots, and documentation. Zero third-party code or external assets added.
+- **Frozen replay limits:** Public status only — no private execution state, no ticks 3–12, no death timestamps, no intermediate energies, no raw model outputs, and `check-replay.cjs` does not authenticate provider receipts.
+- **Unverified here:** Clean-browser runs of `river-browser.cjs` / `console-entry.cjs` / `console-browser.cjs`, real mobile hardware / Safari / direct `file://` double-click, and `axe-core` audit.
+- **Source artifacts (verbatim):** `genesis/experiments/multicreature-one-action/{replay.json,RESULTS.md,check-replay.cjs}` from `d2483ef0ad1e6941764b1e7f702d238a120389e8`.
+- **Adapted from / Compared against:** `0448b01`, `480c969`, `f63fd71`, `040f092`.
+- **Original work:** `adaptFrozenOneActionReplay()` adapter, sparse discrete step bar, model action arrows, time-skip banner, null-safe inspector, and tests. Zero third-party code added.
