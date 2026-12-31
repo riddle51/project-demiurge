@@ -10,9 +10,19 @@
 
 ---
 
-## 1. Connection Audit & Minimal Boundary
+## 1. Current Status & Default Entry Switch
 
-`0448b01` (Win98 pixel console) and `480c969` (hardened multi-Creature world `sim.cjs`) plus `f63fd71` (`adapter.cjs` connecting `parse_py`/`parse_js`/`vm.cjs` onto `sim.cjs`) connect cleanly with **zero changes to Kernel/LOGOS semantics**:
+- **Default landing route `/` now opens `#creatures`** (multi-Creature research workbench) directly, instead of the legacy 5-frame `#river` storyboard or lamp workbench.
+- **Historical regression / optional scenes preserved intact:**
+  - `#river`: click **河岸脚本** (`#creatureToRiver`, always visible as a compact icon on mobile) or open `#river`.
+  - `#workbench`: click **工作台** (`#switchDesk`, LOGOS/0 lamp/battery/card console) or open `#workbench`.
+- **Live 3-Creature Qwen status (honest boundary):** The real 3-Creature Qwen first slot stopped after exceeding its output cap and produced **zero real settled snapshots**. This branch contains **no fake `live_model_redacted` presets or data**, and keeps the zero-dependency HTTP polling/replay architecture (no SSE/WebSocket added) ready to ingest real redacted snapshots when they arrive.
+
+---
+
+## 2. Connection Audit & Minimal Boundary
+
+`0448b01` (Win98 pixel console) + `480c969` (hardened multi-Creature world `sim.cjs`) + `f63fd71` (`adapter.cjs` connecting `parse_py`/`parse_js`/`vm.cjs` onto `sim.cjs`) connect cleanly with **zero changes to Kernel/LOGOS semantics**:
 
 ```text
 Unmodified repair/sim.cjs (480c969) + policies.cjs
@@ -26,28 +36,29 @@ genesis/creature-witness.cjs   (offline witness generator + loopback service + -
         ├── genesis/examples/creatures-bridge-contention.json (T0..T16, live-steppable in browser & server)
         └── genesis/examples/creatures-starvation-drop.json   (T0..T15, S<=10 drop-on-death)
         │
-        ▼  (read-only observer + optional real Kernel stepping)
-genesis/creatures.js + creatures.css  (#creatures view inside genesis/shell.html & index.html)
+        ▼  (default / #creatures observer + optional real Kernel stepping)
+genesis/creatures.js + creatures.css
 genesis/server.cjs                    (/creatures/state, /creatures/command, --witness)
 ```
 
-Key design choices:
+Key workbench capabilities:
 - **Zero physics duplicated:** Browser live-stepping wraps unmodified `repair/sim.cjs` and `policies.cjs` directly inside the existing 3rd `<script>` block via `build.cjs` (preserving `service.test.cjs`'s `scripts.length === 4` assertion untouched).
-- **Honest provenance everywhere:** All built-in witnesses carry `sourceKind: "scripted_offline"` and `autonomousCreature: false`, rendered with a persistent amber badge (`离线见证 · scripted/offline（非自主 Creature）`). Future live redacted model snapshots switch to a mint badge (`live_model_redacted`).
-- **World-first UI:** Keeps pixel/Win98 style, discrete chess-pawn tile stepping (teal A / ochre B / plum C / gray dead), river & bridge map, and existing terminology (`Creature` / `Soul` / `LOGOS` / `Kernel`). Both the right-side Inspector (`[I]`) and bottom Research Drawer (`[D]`) start collapsed.
-- **Old paths preserved:** `#river` (5-frame storyboard) and `#workbench` (lamp/rover LOGOS/0 console) remain untouched and isolated.
+- **Honest source attribution:** All built-in witnesses carry `sourceKind: "scripted_offline"` and `autonomousCreature: false`. Top bar shows `离线见证 · scripted/offline（非自主 Creature）`, HUD step badge explicitly states `（无模型）` (`本机内核步进（无模型）` / `离线内核步进（无模型）` / `离线见证回放（无模型）`), and each Creature Inspector displays `行为来源` + `本拍动作意图` directly above `lastResult`.
+- **1-click event-to-Creature locating:** Clicking `T#` or actor button in **Kernel 事件与回执** jumps to that tick, selects/centers that Creature or bush on the map, and opens the Inspector. Clicking **筛选此对象事件** filters the event drawer back to that actor. Clicking the bottom settlement bar highlights the priority event actor on that tick.
+- **Mobile mutual exclusion (no occlusion):** On compact viewports (`≤720px` width or `≤600px` height), opening the Inspector auto-closes the Research Drawer and vice versa, keeping the map canvas visible and controls unobstructed.
 
 ---
 
-## 2. Entry Points
+## 3. Entry Points
 
-1. **Offline single-file bundle:** open `genesis/index.html#creatures` directly in a modern browser (or click **模拟** in the header from `#river` / `#workbench`).
-2. **Local loopback server (supports server-side `exp4_logos_py` / `exp4_logos_js` live stepping):**
+1. **Offline single-file bundle:** open `genesis/index.html` directly (defaults to `#creatures`; `#river` and `#workbench` accessible by header/bar buttons or hash).
+2. **Local loopback server:**
    ```sh
    node genesis/server.cjs
-   # open http://127.0.0.1:4380/#creatures
+   # open http://127.0.0.1:4380/   (defaults to #creatures)
+   # optional: http://127.0.0.1:4380/#river or http://127.0.0.1:4380/#workbench
    ```
-3. **Astra future live redacted snapshot watch mode:**
+3. **Future redacted live snapshot watch mode:**
    ```sh
    node genesis/server.cjs --witness path/to/live-snapshot.json
    ```
@@ -55,7 +66,7 @@ Key design choices:
 
 ---
 
-## 3. Built-in Offline Witnesses (Real `repair/sim.cjs` Kernel)
+## 4. Built-in Offline Witnesses (Real `repair/sim.cjs` Kernel)
 
 | Witness File | Driver (`autonomousCreature: false`) | Ticks | Alive | Final FP (label-inv) | Replay | Key Real Events |
 | --- | --- | ---: | ---: | --- | --- | --- |
@@ -63,27 +74,23 @@ Key design choices:
 | `creatures-bridge-contention.json` | `greedyForager (eat<55, wantMaterials)` | 16 | 2 | `84da694d` (`c731b080`) | ✓ | `moved` 21, `harvested` 10, `refused:depleted` 1, `picked_up` 3, `ate` 7, `regenerated` 9, `blocked:no_energy` 1, `starved` 1 (with `stick-bridge` drop & re-pickup at T14) |
 | `creatures-starvation-drop.json` | `greedyForager (eat<55)` | 15 | 2 | `38cbbfa0` (`b2fb0ae7`) | ✓ | `starved` 1 (`C` at `S≤10`, drops `stick-C`), `harvested` 10, `refused:depleted` 4, `ate` 6, `regenerated` 10 |
 
-Note: `bridge_contention` demonstrates natural `blocked: no_energy`, `refused: depleted`, `picked_up`, `starved`, drop-on-death, and re-pickup rather than a forced simultaneous tile-move collision.
-
 ---
 
-## 4. Real Screenshots (`1440×920` desktop & `390×844` mobile, Edge/Chromium `159.0.4402.78`)
+## 5. Real Default-Entry Screenshots (Edge/Chromium `159.0.4402.78`)
 
-| Default World-First View (`T0`, inspector & drawer closed) | Contention Tick (`T1`, inspector + Manhattan visibility diamond) |
+| Default `/` Desktop (`1440×920`, inspector & drawer closed) | Research Workbench (`1440×920`, event-located B, `局部感知` + audit drawer) |
 | --- | --- |
-| [![Default 3-Creature river view](creatures-map-default.png)](creatures-map-default.png) | [![Contention T1 with Creature A inspector and vision diamond](creatures-contention-inspector.png)](creatures-contention-inspector.png) |
-| **`Soul · LOGOS` Tab + Open Audit Drawer (`✓ 1e39c8ce`)** | **Live-Stepped `bridge_contention` (`T17`, dead pawn + carried items)** |
-| [![Soul LOGOS tab and conservation replay audit drawer](creatures-logos-audit-drawer.png)](creatures-logos-audit-drawer.png) | [![Live stepped bridge contention at T17](creatures-bridge-live.png)](creatures-bridge-live.png) |
+| [![Default desktop landing directly on #creatures](creatures-default-desktop.png)](creatures-default-desktop.png) | [![Research workbench locating Creature B with visibility diamond and replay audit](creatures-workbench-research.png)](creatures-workbench-research.png) |
 
-Mobile (`390×844`, `T1`, full-width timeline row): [<img alt="Mobile 390x844 view" src="creatures-phone.png" width="235">](creatures-phone.png)
+| Default `/` Mobile (`390×844`, `#river` button & full-width timeline) | Mobile Inspector (`390×844`, Creature A attribution, drawer auto-closed) |
+| --- | --- |
+| [<img alt="Default mobile landing on #creatures" src="creatures-default-phone.png" width="235">](creatures-default-phone.png) | [<img alt="Mobile inspector showing behavior attribution without occlusion" src="creatures-phone-inspector.png" width="235">](creatures-phone-inspector.png) |
 
 ---
 
-## 5. Verification Results & Reproduction
+## 6. Verification Results & Reproduction
 
-### Commands Run
 ```sh
-node genesis/creature-witness.cjs --write
 node genesis/build.cjs
 node genesis/build.cjs --check
 node --test genesis/tests/creature-console.test.cjs
@@ -96,35 +103,25 @@ With `CHROME_BIN="C:\Program Files (x86)\Microsoft\EdgeCore\159.0.4402.78\msedge
 | Suite | Result |
 | --- | --- |
 | `genesis/build.cjs --check` | **PASS** (`Standalone bundle is current.`) |
-| `creature-console.test.cjs` | **6/6 PASS** (witnesses, `1e39c8ce`/`c748e8b3`, all event kinds, anti-impersonation & redaction guards, synthetic Astra snapshot, loopback `/creatures/*` & `/session` isolation) |
-| `repair` + `integration-audit` + `boundary` | **31/31 PASS** |
-| Existing 9 Genesis JS suites (`observation`, `renderer`, `kernel`, `card`, `relay`, `service`, `intake`, `hunger-rc`, `action-boundary`) | **72/72 PASS** |
-| `creatures-browser.cjs` (`standalone` + `service`, 5 viewports, 5 PNG captures) | **PASS** (0 console/page errors, 0 overflow/obstruction) |
+| `creature-console.test.cjs` | **6/6 PASS** |
+| Existing 9 Genesis JS suites | **72/72 PASS** |
+| `repair` + `integration-audit` + `boundary` | **31/31 PASS** (verified earlier on this branch; untouched) |
+| `creatures-browser.cjs` (`standalone` + `service`, 4 new screenshots) | **PASS** (default `/` → `#creatures`, event locate, attribution, replay verify, live `+1` step, import/redaction guard, `#river`/`#workbench` non-regression, 5 viewports including `#creatureToRiver`, mobile mutual exclusion) |
 | `browser.cjs` (`static` + `service`) | **PASS** |
 | `console-layout.cjs` (`standalone` + `service`, 36 viewports × 3 layouts) | **PASS** |
 | `console-limits.cjs` (`standalone` + `service`, 160 entities, T12000, 8 branches) | **PASS** |
-| `river-browser.cjs`, `console-entry.cjs`, `console-browser.cjs` | **ENV BLOCKED** (host Kaspersky AV injects `POST http://me.kis.v2.scr.kaspersky-labs.com/.../wsm.*` into Edge, tripping those suites' global `POST` request listeners before completion — zero Genesis bugs; separate read-only diagnostic confirmed `#river` pawn diff `[7]`, `#glossary` regex, 30-viewport header/river layout audit, 0 loopback POSTs on `#river`, and exact 1 `session:view` POST on `#workbench`.) |
+| `#river` read-only diagnostic (`url + "#river"`) | **PASS** (pawn diff `[7]`, `#glossary` regex, 30 viewports audit, 0 local POSTs on `#river`, `#workbench <-> #river` isolation) |
+| `river-browser.cjs`, `console-entry.cjs`, `console-browser.cjs` | **ENV BLOCKED → left for DSH/cloud** (host Kaspersky AV injects `POST http://me.kis.v2.scr.kaspersky-labs.com/.../wsm.*` into Edge, tripping global `POST` listeners; security software not disabled). `river-browser.cjs` updated minimally to navigate explicitly to `url + "#river"`. |
 
 ---
 
-## 6. Unverified Items
+## 7. Unverified Items & Open Boundaries
 
-- **Real live 3-Creature LLM/Qwen runs:** Awaiting Astra's redacted snapshot/receipt branch; no model/Qwen calls were executed here.
-- **Clean-browser runs of `river-browser.cjs`, `console-entry.cjs`, `console-browser.cjs`:** Should be re-run in a clean Chromium environment without host AV script injection (e.g., independent DeepSeek verification).
-- **Real mobile hardware / Safari / direct `file://` double-click:** Tested via Edge headless (`GENESIS_STATIC_HTTP=1`) and loopback server only.
-- **`axe-core` automated accessibility scan:** Not installed in this workspace.
-- **`projection.test.cjs` test 7:** Known Windows `python3` Store stub (`9009`) carried forward from `f63fd71`.
-- **Windows `core.autocrlf=true` baseline note:** Fresh checkout before any edits showed a 9-byte CRLF vs LF difference in `build.cjs --check` (`LF-eq === true`). Rebuilding produces an exact match.
-- **Inherited `repair/sim.cjs` fingerprint blind spot:** Held non-berry item type changes (e.g., `stick` vs `fiber`) are omitted from `repair/sim.cjs` `fingerprint()` as noted in `f63fd71`; left unmodified to preserve Kernel semantics.
-
----
-
-## 7. Design Decisions Requiring Scarlett's Input
-
-1. **Default landing route (`/`):** Keep `/` on the 5-frame `#river` storyboard (preserving old tests and documentation) or flip `/` to `#creatures` once reviewed?
-2. **Formal world-law freeze decisions (from `f63fd71`):** Before coupling live 3-Creature models into formal `genesis/world.js`, lock (a) tick phase & regen sign, (b) `wait` 0 E vs 1 E energy cost, (c) canonical contention tie-break rule, and (d) single LOGOS surface.
-3. **Live observation transport for Astra's runs:** Keep zero-dependency HTTP `--witness` polling (2s interval when `watchActive === true`) or upgrade to SSE/WebSocket push?
-4. **Additional offline contention fixtures:** Keep `bridge_contention`'s natural policy trajectory (`blocked: no_energy`, `refused: depleted`, drop & re-pickup), or add a dedicated simultaneous tile-move collision witness fixture?
+- **Real live 3-Creature model snapshots:** Awaiting a live run that settles cleanly (current Qwen first slot exceeded output cap with zero real snapshots).
+- **Clean-browser runs of `river-browser.cjs`, `console-entry.cjs`, `console-browser.cjs`:** Deferred to DSH/cloud verification without host AV script injection.
+- **Real mobile hardware / Safari / direct `file://` double-click / `axe-core` scan:** Not tested in this Windows headless Edge workspace.
+- **Inherited from `f63fd71`:** `projection.test.cjs` test 7 (Windows `python3` Store stub) and `repair/sim.cjs` `fingerprint()` omitting held non-berry item types.
+- **Formal world-law decisions (unchanged):** Tick phase/regen order, `wait` 0 E vs 1 E cost, canonical contention tie-break rule, and single LOGOS surface remain unfrozen pending Scarlett's decision before touching formal `genesis/world.js`.
 
 ---
 
@@ -135,5 +132,5 @@ With `CHROME_BIN="C:\Program Files (x86)\Microsoft\EdgeCore\159.0.4402.78\msedge
   - `genesis/experiments/creature-bootstrap-repair/{sim,policies}.cjs` (`480c969528af5bb0675ff53ecc731bef16c8a74a`) — imported/wrapped unmodified
   - `genesis/experiments/creature-logos-integration-audit/adapter.cjs` (`f63fd713e8e7454d7b9c19773f81bf3fd04b5253`) — imported unmodified
   - `genesis/experiments/logos-creature-boundary/{parse_py,parse_js,vm,runner}.cjs` (`040f092bd30b212e86d1be48236653fbd0a71558`) — imported unmodified
-- **Compared against:** `genesis/experiments/logos-behavior-validation/RESULTS_REDACTED.json` (`9eff8c16b1aca2648c0797d38346db5962b24d5e`) for redacted receipt metadata conventions.
+- **Compared against:** `genesis/experiments/logos-behavior-validation/RESULTS_REDACTED.json` (`9eff8c16b1aca2648c0797d38346db5962b24d5e`).
 - **Original work:** `genesis/creature-contract.js`, `genesis/creature-witness.cjs`, `genesis/creatures.js`, `genesis/creatures.css`, offline witness examples, `genesis/tests/creature-console.test.cjs`, `genesis/tests/creatures-browser.cjs`, screenshots, and documentation. Zero third-party code or external assets added.

@@ -1093,7 +1093,8 @@
   function route(){
     const hash=location.hash;
     const lab=hash==="#workbench";
-    const simView=hash==="#creatures";
+    const riverView=hash==="#river";
+    const simView=!lab&&!riverView;
     if(modal.open)modal.close();
     if(!lab&&started){
       if(running)pause();
@@ -1101,16 +1102,16 @@
       clearHover();
     }
     el("bench").hidden=!lab;
-    el("river").hidden=lab||simView;
+    el("river").hidden=!riverView;
     el("creatures").hidden=!simView;
     el("toast").hidden=true;
     pressed(el("openCreatures"),simView);
-    set("deskTitle",lab?"装置工作台 · LOGOS/0":simView?"Creature 模拟 · 离线观察台":"河岸 · 最后一颗浆果");
+    set("deskTitle",lab?"装置工作台 · LOGOS/0":riverView?"河岸 · 最后一颗浆果":"Creature 模拟 · 离线观察台");
     document.title="Genesis · "+el("deskTitle").textContent;
     html("switchDesk",sprite(lab?"berry":"lamp")+(lab?"河岸示例":"工作台"));
-    el("switchDesk").title=lab?"返回独立脚本示例，保留当前会话":"进入 LOGOS/0 工作台，查看灯光回归、历史实验与分支";
-    if(!lab&&!simView&&!river)river=globalThis.Logos.River.player(show);
-    river?.display(!lab&&!simView);
+    el("switchDesk").title=lab?"返回历史河岸脚本示例，保留当前会话":"进入历史回归 LOGOS/0 工作台（灯与电池/程序卡）";
+    if(riverView&&!river)river=globalThis.Logos.River.player(show);
+    river?.display(riverView);
     if(simView&&!creatures)creatures=globalThis.Logos.Creatures.mount(show,toast);
     creatures?.display(simView);
     if(lab){
@@ -1120,7 +1121,7 @@
   }
   on("openCreatures",()=>{
     if(busy){if(running)pause();toast("本次操作完成后即可切换");return;}
-    location.hash=location.hash==="#creatures"?"river":"creatures";
+    if(location.hash!=="#creatures")location.hash="creatures";
   });
   on("switchDesk",()=>{
     if(busy){if(running)pause();toast("本次操作完成后即可切换");return;}

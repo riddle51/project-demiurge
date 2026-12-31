@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>Genesis · 河岸采集与 LOGOS 工作台</title>
+<title>Genesis · Creature 模拟与 LOGOS 工作台</title>
 <style>/* @style */</style>
 </head>
 <body class="collapsed">
@@ -20,8 +20,8 @@
     </svg>
     <b>GENESIS</b>
   </div>
-  <div id="deskTitle">河岸 · 最后一颗浆果</div>
-  <button id="openCreatures" aria-label="Creature 模拟" aria-pressed="false" title="进入多 Creature 模拟观察台"><span>模拟</span></button>
+  <div id="deskTitle">Creature 模拟 · 离线观察台</div>
+  <button id="openCreatures" aria-label="Creature 模拟" aria-pressed="true" title="进入多 Creature 模拟观察台"><span>模拟</span></button>
   <button id="glossary" data-icon="book" aria-label="术语对照草案" title="术语对照草案"><span>术语</span></button>
   <button id="switchDesk" title="进入 LOGOS/0 工作台，查看灯光回归、历史实验与分支">工作台</button>
 </header>
@@ -191,7 +191,7 @@
   </div>
 </footer>
 </div>
-<div id="river">
+<div id="river" hidden>
   <div id="riverBar" role="group" aria-label="示例地图工具">
     <strong id="illustration"><span data-icon="script"></span>脚本示例<span> · 未接入模型</span></strong>
     <div id="cast" role="group" aria-label="查看示例对象">
@@ -233,7 +233,7 @@
     </div>
   </div>
 </div>
-<div id="creatures" hidden>
+<div id="creatures">
   <div id="creaturesBar" role="group" aria-label="Creature 模拟工具">
     <select id="creaturePreset" aria-label="选择模拟见证或预设">
       <option value="exp4_logos_py">Exp 4 · LOGOS Py 离线见证</option>
@@ -247,7 +247,7 @@
     <button id="creatureImport" data-icon="folder" title="导入脱敏见证或 Astra 实时快照 JSON" aria-label="导入见证"><span>导入见证</span></button>
     <input type="file" id="creatureFile" accept=".json" hidden>
     <button id="creatureExport" data-icon="save" title="导出当前见证 JSON" aria-label="导出见证"><span>导出</span></button>
-    <button id="creatureToRiver" title="返回河岸脚本示例" aria-label="河岸脚本"><span>河岸脚本</span></button>
+    <button id="creatureToRiver" data-icon="script" title="打开历史河岸五幕脚本示例（#river）" aria-label="河岸脚本"><span>河岸脚本</span></button>
     <button id="creatureHelp" data-icon="help" title="观察台说明" aria-label="观察台说明"></button>
   </div>
   <div id="creatureLayout">
@@ -257,7 +257,7 @@
         <div id="creatureCast" role="group" aria-label="选择 Creature"></div>
         <button id="creatureGrid" data-icon="grid" title="网格 [G]" aria-label="网格" aria-pressed="true"><span>网格</span></button>
         <button id="creatureHome" data-icon="home" title="归位 [R]" aria-label="归位"><span>归位</span></button>
-        <span id="creatureStepMode">离线见证回放</span>
+        <span id="creatureStepMode">离线见证回放（无模型）</span>
       </div>
       <div id="creatureHudRight">
         <button id="creatureShowInspector" data-icon="panel" title="对象窗 [I]" aria-label="对象窗" aria-pressed="false"><span>对象窗</span></button>

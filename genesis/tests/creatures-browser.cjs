@@ -1,4 +1,4 @@
-// Browser acceptance & real screenshot capture for the multi-Creature console (#creatures).
+// Browser acceptance & real screenshot capture for the default #creatures research workbench.
 // Runs against both standalone genesis/index.html (via static HTTP when GENESIS_STATIC_HTTP=1)
 // and live genesis/server.cjs. Zero model/API calls; zero external network requests.
 "use strict";
@@ -48,15 +48,11 @@ async function verify(browser, url, standalone) {
   if (shotsDir) fs.mkdirSync(shotsDir, { recursive: true });
 
   const errors = [];
-  const requests = [];
   const page = await browser.newPage({ viewport: { width: 1440, height: 920 }, acceptDownloads: true });
   page.setDefaultTimeout(12000);
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
-  });
-  page.on("request", (req) => {
-    if (req.url().startsWith("http")) requests.push(`${req.method()} ${new URL(req.url()).pathname}`);
   });
 
   const paint = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -71,97 +67,92 @@ async function verify(browser, url, standalone) {
   };
 
   try {
-    // 1. Land on #river, assert zero #creatures requests, then open #creatures
+    // 1. Landing on bare / (NO hash) opens #creatures directly
     await page.goto(url);
-    await paint();
-    assert.ok(await page.locator("#river").isVisible());
-    assert.ok(!await page.locator("#creatures").isVisible());
-    assert.equal(requests.some((r) => r.includes("/creatures")), false, "must not query /creatures on #river");
-
-    await page.click("#openCreatures");
     await page.locator("#creatures").waitFor({ state: "visible" });
-    await page.waitForFunction(() => document.querySelector("#creatureFp").textContent.includes("1e39c8ce") || document.querySelector("#creatureClock").textContent.includes("/ 20"));
+    await page.waitForFunction(() => document.querySelector("#creatureFp").textContent.includes("cacac795") || document.querySelector("#creatureClock").textContent.includes("/ 20"));
     await paint();
 
-    // World-first defaults: inspector & drawer closed, scripted/offline badge visible
+    assert.equal(await page.locator("#creatures").isVisible(), true, "default / must show #creatures");
+    assert.equal(await page.locator("#river").isVisible(), false, "default / must hide #river");
+    assert.equal(await page.locator("#bench").isVisible(), false, "default / must hide #bench");
     assert.equal(await page.locator("#creatureInspector").isVisible(), false, "inspector should start hidden");
     assert.equal(await page.locator("#creatureDrawer").isVisible(), false, "drawer should start hidden");
     assert.match(await page.locator("#creatureSourceBadge").innerText(), /scripted\/offline.*非自主 Creature/);
+    assert.match(await page.locator("#creatureStepMode").innerText(), /无模型/);
     const mapBox = await page.locator("#creatureCanvas").boundingBox();
     assert.ok(mapBox.width >= 1200 && mapBox.height >= 600, `world canvas too small: ${JSON.stringify(mapBox)}`);
-    await snap("creatures-map-default");
+    await snap("creatures-default-desktop");
 
-    // 2. Step through exp4_logos_py, verify discrete canvas updates and receipts
+    // 2. Step T0 -> T1 and verify discrete canvas change
     const t0Canvas = await page.locator("#creatureCanvas").evaluate((c) => c.toDataURL());
     await page.click("#creatureNext");
     await page.waitForFunction(() => document.querySelector("#creatureClock").textContent.startsWith("T 01"));
     await paint();
-    const t1Canvas = await page.locator("#creatureCanvas").evaluate((c) => c.toDataURL());
-    assert.notEqual(t0Canvas, t1Canvas, "stepping T0 -> T1 must update canvas");
+    assert.notEqual(t0Canvas, await page.locator("#creatureCanvas").evaluate((c) => c.toDataURL()));
 
-    // Jump to a contention tick (find via drawer filter)
+    // 3. Event-to-Creature locate from Research Drawer (contention -> click row -> inspect actor + attribution)
     await page.click("#creatureShowDrawer");
     await page.locator("#creatureDrawer").waitFor({ state: "visible" });
     await page.selectOption("#creatureEventFilterSelect", "contention");
     await paint();
     const contentionCount = await page.locator("#creatureDrawerBody .c-ev").count();
     assert.ok(contentionCount > 0, "expected contention events in exp4_logos_py");
-    await page.locator("#creatureDrawerBody .c-ev button[data-ctick]").last().click();
-    await paint();
-
-    // Open Creature inspector and visibility overlay
-    await page.click('#creatureCast button[data-cactor="A"]');
+    const firstContentionRow = page.locator("#creatureDrawerBody .c-ev").last();
+    const actorBtn = firstContentionRow.locator("button[data-cactor-jump]").first();
+    const targetActor = await actorBtn.getAttribute("data-cactor-jump");
+    await actorBtn.click();
     await page.locator("#creatureInspector").waitFor({ state: "visible" });
-    await page.click("#creatureVisionToggle");
     await paint();
-    // Collapse drawer temporarily for clean inspector shot
-    await page.click("#creatureDrawerClose");
-    await paint();
-    await snap("creatures-contention-inspector");
+    assert.match(await page.locator("#creatureIdentity").innerText(), new RegExp(targetActor));
+    const inspectorText = await page.locator("#creatureDetail").innerText();
+    assert.match(inspectorText, /行为来源/);
+    assert.match(inspectorText, /非自主/);
+    assert.match(inspectorText, /depleted/);
 
-    // 3. Check Soul · LOGOS tab & research drawer audit tab
-    await page.click('#creatureTabs button[data-ctab="soul"]');
+    // Inline "筛选此对象事件" button filters drawer to selected actor
+    await page.click("#cFilterActorEvents");
     await paint();
-    const soulText = await page.locator("#creatureDetail").innerText();
-    assert.match(soulText, /scripted_offline/);
-    assert.match(soulText, /false（非自主）/);
+    assert.equal(await page.locator("#creatureSelectedOnly").getAttribute("aria-pressed"), "true");
+    assert.ok((await page.locator("#creatureDrawerBody .c-ev").count()) > 0);
+    await page.selectOption("#creatureEventFilterSelect", "all");
+    await paint();
+    const filteredActors = await page.locator("#creatureDrawerBody .c-ev .ev-actor-btn").allInnerTexts();
+    for (const a of filteredActors) assert.equal(a, targetActor, "selectedOnly filter leaked another actor");
+
+    // 4. Soul · LOGOS tab, obs tab + visibility diamond, replay verify, desktop workbench screenshot
+    await page.click("#cOpenSoulTab");
+    await paint();
+    assert.match(await page.locator("#creatureDetail").innerText(), /scripted_offline/);
+    assert.match(await page.locator("#creatureDetail").innerText(), /false（非自主）/);
     await page.click('#creatureTabs button[data-ctab="obs"]');
     await paint();
     assert.match(await page.locator("#creatureDetail").innerText(), /自我中心局部视角/);
-    await page.click('#creatureTabs button[data-ctab="soul"]');
-    await page.click("#creatureShowDrawer");
+    await page.click("#creatureVisionToggle");
     await page.click('#creatureDrawerTabs button[data-cdtab="audit"]');
     await page.click("#creatureVerify");
     await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("1e39c8ce"));
-    await paint();
-    // Re-open drawer audit screenshot with toast hidden
-    await page.evaluate(() => { document.getElementById("toast").hidden = true; });
-    await paint();
-    await snap("creatures-logos-audit-drawer");
+    await snap("creatures-workbench-research");
 
-    // 4. Switch to bridge_contention and perform real live stepping (+1 实算)
+    // Check 契约与来源 explicitly records Qwen first slot status
+    await page.click('#creatureDrawerTabs button[data-cdtab="contract"]');
+    await paint();
+    assert.match(await page.locator("#creatureDrawerBody").innerText(), /首槽因超出输出上限已停止/);
+
+    // 5. bridge_contention live +1 step (T16 -> T17)
     await page.click("#creatureDrawerClose");
     await page.click("#creatureInspectorClose");
     await page.selectOption("#creaturePreset", "bridge_contention");
     await page.waitForFunction(() => document.querySelector("#creatureClock").textContent.includes("/ 16"));
-    // Step to T1 (bridge pickup + bush depletion refusal)
-    await page.click("#creatureNext");
-    await paint();
-    assert.match(await page.locator("#creatureLatest").innerText(), /bush-1|stick|果丛已空|采摘/);
-    // Jump to end T16 and click live +1 step -> T17
     await page.locator("#creatureTime").fill("16");
     await page.locator("#creatureTime").dispatchEvent("input");
     await page.waitForFunction(() => document.querySelector("#creatureClock").textContent.startsWith("T 16"));
     const fp16 = await page.locator("#creatureFp").innerText();
     await page.click("#creatureLiveStep");
     await page.waitForFunction(() => document.querySelector("#creatureClock").textContent.startsWith("T 17"));
-    const fp17 = await page.locator("#creatureFp").innerText();
-    assert.notEqual(fp16, fp17, "live step must update fingerprint");
-    await page.click('#creatureCast button[data-cactor="B"]');
-    await paint();
-    await snap("creatures-bridge-live");
+    assert.notEqual(fp16, await page.locator("#creatureFp").innerText(), "live step must update fingerprint");
 
-    // 5. Verify import of synthetic live_model_redacted AND rejection of unredacted rawCode
+    // 6. Import synthetic live_model_redacted (test-only) & reject unredacted rawCode
     const livePayload = {
       schemaVersion: "genesis.creature.live_snapshot.v1",
       provenance: { sourceKind: "live_model_redacted", redacted: true, model: "qwen3.7-flash", runId: "browser-test" },
@@ -186,39 +177,24 @@ async function verify(browser, url, standalone) {
       buffer: Buffer.from(JSON.stringify(livePayload)),
     });
     await page.waitForFunction(() => document.querySelector("#creatureSourceBadge").className.includes("badge-live"));
-    assert.match(await page.locator("#creatureSourceBadge").innerText(), /live_model_redacted.*qwen3\.7-flash/);
-
     await page.setInputFiles("#creatureFile", {
       name: "bad-unredacted.json",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify({ ...livePayload, rawCode: "should-reject" })),
     });
     await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("rawCode"));
-    // Badge must stay on valid previously imported live snapshot
     assert.match(await page.locator("#creatureSourceBadge").getAttribute("class"), /badge-live/);
 
-    // Switch back to exp4_logos_py for responsive viewport sweep
+    // Switch back to exp4_logos_py
     await page.selectOption("#creaturePreset", "exp4_logos_py");
     await page.waitForFunction(() => document.querySelector("#creatureSourceBadge").className.includes("badge-offline"));
-    await page.click("#creatureInspectorClose");
 
-    const issues = [];
-    for (const [width, height] of VIEWPORTS) {
-      await page.setViewportSize({ width, height });
-      await paint();
-      const bad = await page.evaluate(layoutAudit);
-      if (bad.length) issues.push([width, height, bad]);
-    }
-    assert.deepEqual(issues, [], `${mode} viewport issues: ${JSON.stringify(issues)}`);
-
-    // Mobile screenshot (390×844)
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.click("#creatureNext");
-    await paint();
-    await snap("creatures-phone");
-
-    // 6. Workbench isolation check (#creatures -> #workbench -> #creatures)
-    await page.setViewportSize({ width: 1440, height: 920 });
+    // 7. Non-regression navigation to optional old paths (#river and #workbench)
+    await page.click("#creatureToRiver");
+    await page.locator("#river").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#chapters button").count(), 5);
+    await page.click("#openCreatures");
+    await page.locator("#creatures").waitFor({ state: "visible" });
     await page.click("#switchDesk");
     await page.locator("#bench").waitFor({ state: "visible" });
     await page.locator("#loading").waitFor({ state: "hidden" });
@@ -229,14 +205,52 @@ async function verify(browser, url, standalone) {
     await page.locator("#bench").waitFor({ state: "visible" });
     assert.equal(await page.locator("#clock").textContent(), "T 000004", "workbench session must stay intact");
 
-    // Direct #creatures deep link works
-    await page.goto(url + "#creatures");
+    // 8. Responsive sweep on #creatures (ensures #creatureToRiver stays visible & unobstructed)
+    await page.click("#openCreatures");
     await page.locator("#creatures").waitFor({ state: "visible" });
-    await paint();
-    assert.match(await page.locator("#creatureSourceBadge").innerText(), /scripted\/offline/);
+    const issues = [];
+    for (const [width, height] of VIEWPORTS) {
+      await page.setViewportSize({ width, height });
+      await paint();
+      assert.equal(await page.locator("#creatureToRiver").isVisible(), true, `#creatureToRiver hidden at ${width}x${height}`);
+      const bad = await page.evaluate(layoutAudit);
+      if (bad.length) issues.push([width, height, bad]);
+    }
+    assert.deepEqual(issues, [], `${mode} viewport issues: ${JSON.stringify(issues)}`);
+
+    // 9. Fresh mobile (390×844) landing, mutual-exclusion check (inspector vs drawer), screenshots
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    phone.on("pageerror", (e) => errors.push(`phone pageerror: ${e.message}`));
+    try {
+      await phone.goto(url);
+      await phone.locator("#creatures").waitFor({ state: "visible" });
+      await phone.waitForFunction(() => document.querySelector("#creatureClock").textContent.includes("/ 20"));
+      await phone.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await phone.evaluate(() => { const t = document.getElementById("toast"); if (t) t.hidden = true; });
+      if (shotsDir) await phone.screenshot({ path: path.join(shotsDir, "creatures-default-phone.png") });
+
+      await phone.click("#creatureNext");
+      await phone.click('#creatureCast button[data-cactor="A"]');
+      await phone.locator("#creatureInspector").waitFor({ state: "visible" });
+      await phone.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      assert.equal(await phone.locator("#creatureDrawer").isVisible(), false, "drawer must stay closed when inspector opens on mobile");
+      const phoneCanvas = await phone.locator("#creatureCanvas").boundingBox();
+      assert.ok(phoneCanvas.height >= 180, `mobile map canvas too short: ${phoneCanvas.height}`);
+      assert.deepEqual(await phone.evaluate(layoutAudit), [], "mobile inspector layout audit failed");
+      if (shotsDir) await phone.screenshot({ path: path.join(shotsDir, "creatures-phone-inspector.png") });
+
+      // Mutual exclusion: opening drawer on mobile closes inspector
+      await phone.click("#creatureShowDrawer");
+      await phone.locator("#creatureDrawer").waitFor({ state: "visible" });
+      await phone.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      assert.equal(await phone.locator("#creatureInspector").isVisible(), false, "inspector must auto-close when drawer opens on mobile");
+      assert.deepEqual(await phone.evaluate(layoutAudit), [], "mobile drawer layout audit failed");
+    } finally {
+      await phone.close();
+    }
 
     assert.deepEqual(errors, [], `${mode} console/page errors: ${errors.join(" | ")}`);
-    console.log(`${mode}: #creatures map-first, discrete stepping, contention drawer, Soul/LOGOS & obs tabs, replay verify, live +1 step, import/redaction guard, ${VIEWPORTS.length} viewports, and #workbench isolation passed.`);
+    console.log(`${mode}: default / -> #creatures, event locate, attribution, replay verify, live +1 step, import/redaction guard, #river/#workbench non-regression, ${VIEWPORTS.length} viewports, and mobile mutual exclusion passed.`);
   } finally {
     await page.close();
   }

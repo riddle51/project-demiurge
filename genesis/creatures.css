@@ -192,6 +192,13 @@
 .c-ev .ev-kind.bad{color:var(--danger)}
 .c-ev .ev-kind.warn{color:var(--gold)}
 .c-ev .ev-kind.good{color:var(--mint)}
+.c-inline-actions{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.c-inline-actions button{height:26px;font-size:11px;padding:0 8px}
+.c-ev .ev-actor-btn{
+  height:22px;padding:0 5px;font:700 11px var(--mono);min-width:0;max-width:64px;
+  overflow:hidden;text-overflow:ellipsis;background:#f3f5ed;border:1px solid var(--rim);box-shadow:none;color:var(--txt)
+}
+.c-ev .ev-actor-btn:hover{background:#dfece6;border-color:var(--edge)}
 .c-ev .ev-actor{font:11px var(--mono);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c-ev .ev-msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c-audit-grid{
@@ -206,13 +213,12 @@
   #creatureSourceBadge{max-width:210px}
   #creatureStepMode{display:none}
   #creatureVerify span,#creatureDrawerBtn span,#creatureExport span,#creatureImport span,#creatureToRiver span{display:none}
-  #creatureToRiver{display:none}
 }
 @media(max-width:720px){
   #creaturesBar{flex-wrap:wrap;padding:4px 6px;gap:4px;min-height:0}
   #creaturesBar select{flex:1;min-width:120px;max-width:none}
   #creatureSourceBadge{order:10;width:100%;max-width:none;justify-content:center;font-size:11px;padding:2px 6px}
-  #creaturesBar button{height:28px;padding:0 6px}
+  #creaturesBar button{height:28px;min-width:28px;padding:0 5px}
   #creatures.inspect #creatureLayout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,1fr) min(52%,300px)}
   #creatureInspector{border-left:0;border-top:1px solid #465c61}
   #creatureHudLeft{left:6px;top:6px;max-width:calc(100% - 92px);gap:3px}

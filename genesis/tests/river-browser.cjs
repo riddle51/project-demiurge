@@ -89,7 +89,7 @@ async function verify(browser,url,standalone){
     await loc("#canvas").click({position:{x:w/2+(x+.5-16)*u,y:h/2+(z+.5-16)*u}});
   };
   try{
-    await p.goto(url);await paint(p);
+    await p.goto(url+"#river");await paint(p);
     assert.ok(await loc("#river").isVisible()&&!await loc("#bench").isVisible());
     assert.match(await text("#illustration"),/脚本示例.*未接入模型/s);
     assert.equal(await loc("#chapters button").count(),5);
@@ -224,7 +224,7 @@ async function verify(browser,url,standalone){
     try{
       const tap=q=>phone.locator(q).tap();
       const prior=posts.length;
-      await phone.goto(url);await paint(phone);
+      await phone.goto(url+"#river");await paint(phone);
       await capture(phone,"phone");await axe(phone,"phone");
       const box=await phone.locator("#meadow").boundingBox();
       await phone.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);

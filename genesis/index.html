@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>Genesis · 河岸采集与 LOGOS 工作台</title>
+<title>Genesis · Creature 模拟与 LOGOS 工作台</title>
 <style>*{box-sizing:border-box}
 :root{
   --panel:#e4e5da;--paper:#fffef5;--raised:#dadfd6;--rim:#a4aca8;--edge:#6c797a;
@@ -1008,6 +1008,13 @@ dialog .heading{justify-content:space-between;height:36px;padding-inline:10px 5p
 .c-ev .ev-kind.bad{color:var(--danger)}
 .c-ev .ev-kind.warn{color:var(--gold)}
 .c-ev .ev-kind.good{color:var(--mint)}
+.c-inline-actions{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.c-inline-actions button{height:26px;font-size:11px;padding:0 8px}
+.c-ev .ev-actor-btn{
+  height:22px;padding:0 5px;font:700 11px var(--mono);min-width:0;max-width:64px;
+  overflow:hidden;text-overflow:ellipsis;background:#f3f5ed;border:1px solid var(--rim);box-shadow:none;color:var(--txt)
+}
+.c-ev .ev-actor-btn:hover{background:#dfece6;border-color:var(--edge)}
 .c-ev .ev-actor{font:11px var(--mono);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c-ev .ev-msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .c-audit-grid{
@@ -1022,13 +1029,12 @@ dialog .heading{justify-content:space-between;height:36px;padding-inline:10px 5p
   #creatureSourceBadge{max-width:210px}
   #creatureStepMode{display:none}
   #creatureVerify span,#creatureDrawerBtn span,#creatureExport span,#creatureImport span,#creatureToRiver span{display:none}
-  #creatureToRiver{display:none}
 }
 @media(max-width:720px){
   #creaturesBar{flex-wrap:wrap;padding:4px 6px;gap:4px;min-height:0}
   #creaturesBar select{flex:1;min-width:120px;max-width:none}
   #creatureSourceBadge{order:10;width:100%;max-width:none;justify-content:center;font-size:11px;padding:2px 6px}
-  #creaturesBar button{height:28px;padding:0 6px}
+  #creaturesBar button{height:28px;min-width:28px;padding:0 5px}
   #creatures.inspect #creatureLayout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(180px,1fr) min(52%,300px)}
   #creatureInspector{border-left:0;border-top:1px solid #465c61}
   #creatureHudLeft{left:6px;top:6px;max-width:calc(100% - 92px);gap:3px}
@@ -1083,8 +1089,8 @@ dialog .heading{justify-content:space-between;height:36px;padding-inline:10px 5p
     </svg>
     <b>GENESIS</b>
   </div>
-  <div id="deskTitle">河岸 · 最后一颗浆果</div>
-  <button id="openCreatures" aria-label="Creature 模拟" aria-pressed="false" title="进入多 Creature 模拟观察台"><span>模拟</span></button>
+  <div id="deskTitle">Creature 模拟 · 离线观察台</div>
+  <button id="openCreatures" aria-label="Creature 模拟" aria-pressed="true" title="进入多 Creature 模拟观察台"><span>模拟</span></button>
   <button id="glossary" data-icon="book" aria-label="术语对照草案" title="术语对照草案"><span>术语</span></button>
   <button id="switchDesk" title="进入 LOGOS/0 工作台，查看灯光回归、历史实验与分支">工作台</button>
 </header>
@@ -1254,7 +1260,7 @@ dialog .heading{justify-content:space-between;height:36px;padding-inline:10px 5p
   </div>
 </footer>
 </div>
-<div id="river">
+<div id="river" hidden>
   <div id="riverBar" role="group" aria-label="示例地图工具">
     <strong id="illustration"><span data-icon="script"></span>脚本示例<span> · 未接入模型</span></strong>
     <div id="cast" role="group" aria-label="查看示例对象">
@@ -1296,7 +1302,7 @@ dialog .heading{justify-content:space-between;height:36px;padding-inline:10px 5p
     </div>
   </div>
 </div>
-<div id="creatures" hidden>
+<div id="creatures">
   <div id="creaturesBar" role="group" aria-label="Creature 模拟工具">
     <select id="creaturePreset" aria-label="选择模拟见证或预设">
       <option value="exp4_logos_py">Exp 4 · LOGOS Py 离线见证</option>
@@ -1310,7 +1316,7 @@ dialog .heading{justify-content:space-between;height:36px;padding-inline:10px 5p
     <button id="creatureImport" data-icon="folder" title="导入脱敏见证或 Astra 实时快照 JSON" aria-label="导入见证"><span>导入见证</span></button>
     <input type="file" id="creatureFile" accept=".json" hidden>
     <button id="creatureExport" data-icon="save" title="导出当前见证 JSON" aria-label="导出见证"><span>导出</span></button>
-    <button id="creatureToRiver" title="返回河岸脚本示例" aria-label="河岸脚本"><span>河岸脚本</span></button>
+    <button id="creatureToRiver" data-icon="script" title="打开历史河岸五幕脚本示例（#river）" aria-label="河岸脚本"><span>河岸脚本</span></button>
     <button id="creatureHelp" data-icon="help" title="观察台说明" aria-label="观察台说明"></button>
   </div>
   <div id="creatureLayout">
@@ -1320,7 +1326,7 @@ dialog .heading{justify-content:space-between;height:36px;padding-inline:10px 5p
         <div id="creatureCast" role="group" aria-label="选择 Creature"></div>
         <button id="creatureGrid" data-icon="grid" title="网格 [G]" aria-label="网格" aria-pressed="true"><span>网格</span></button>
         <button id="creatureHome" data-icon="home" title="归位 [R]" aria-label="归位"><span>归位</span></button>
-        <span id="creatureStepMode">离线见证回放</span>
+        <span id="creatureStepMode">离线见证回放（无模型）</span>
       </div>
       <div id="creatureHudRight">
         <button id="creatureShowInspector" data-icon="panel" title="对象窗 [I]" aria-label="对象窗" aria-pressed="false"><span>对象窗</span></button>
@@ -6203,6 +6209,40 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
       el("creatureZoomOut").disabled = zoom <= 0.75;
     }
 
+    function isCompactViewport() {
+      return window.matchMedia("(max-width: 720px), (max-height: 600px)").matches;
+    }
+
+    function selectEntity(id, { openInspector = true, center = false } = {}) {
+      if (!id) return;
+      selectedId = id;
+      if (openInspector) {
+        inspectorOpen = true;
+        if (isCompactViewport()) drawerOpen = false;
+      }
+      if (center && witness) {
+        const frame = currentFrame();
+        const target =
+          frame?.bodies.find((b) => b.id === id) ||
+          frame?.bushes.find((b) => b.id === id) ||
+          frame?.groundItems.find((it) => it.id === id);
+        if (target) {
+          if (zoom <= 1) {
+            panX = 0;
+            panZ = 0;
+          } else {
+            panX = target.x + 0.5 - witness.world.width / 2;
+            panZ = target.z + 0.5 - witness.world.height / 2;
+          }
+        }
+      }
+      syncLayout();
+      renderCastBar();
+      renderInspector();
+      renderDrawer();
+      scheduleDraw();
+    }
+
     function renderCastBar() {
       const frame = currentFrame();
       const box = el("creatureCast");
@@ -6219,13 +6259,7 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
         })
         .join("");
       box.querySelectorAll("button").forEach((btn) => {
-        btn.onclick = () => {
-          selectedId = btn.dataset.cactor;
-          inspectorOpen = true;
-          syncLayout();
-          renderInspector();
-          scheduleDraw();
-        };
+        btn.onclick = () => selectEntity(btn.dataset.cactor, { openInspector: true, center: true });
       });
     }
 
@@ -6238,9 +6272,9 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
       node.title = badge.detailLabel;
 
       const modeEl = el("creatureStepMode");
-      if (serverWatchActive) modeEl.textContent = `监听快照: ${serverWatchFile || "file"}`;
-      else if (isLiveSteppable()) modeEl.textContent = serverMode && serverConnected ? "服务端实时步进" : "离线实时步进";
-      else modeEl.textContent = "离线见证回放";
+      if (serverWatchActive) modeEl.textContent = `监听脱敏快照: ${serverWatchFile || "file"}`;
+      else if (isLiveSteppable()) modeEl.textContent = serverMode && serverConnected ? "本机内核步进（无模型）" : "离线内核步进（无模型）";
+      else modeEl.textContent = "离线见证回放（无模型）";
     }
 
     function renderTransport() {
@@ -6353,6 +6387,8 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
         `<div class="meta">(${targetBody.x}, ${targetBody.z}) · T${frame.tick}</div></div>`;
 
       if (inspectorTab === "creature") {
+        const lg = targetBody.logos || {};
+        const isOffline = witness.provenance.sourceKind === "scripted_offline";
         const invHtml = targetBody.inventory?.length
           ? targetBody.inventory
               .map((it) => `<span class="c-pill">${esc(it.ref || "?")} · ${esc(it.type)}</span>`)
@@ -6364,6 +6400,13 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
               .join(" ")
           : "—";
         el("creatureDetail").innerHTML =
+          `<div class="c-section">行为来源（当前拍）</div>` +
+          `<div class="c-row"><span>行为来源</span><strong>${esc(actor.driverLabel || "—")}（${isOffline ? "离线/非自主" : "脱敏实测"}）</strong></div>` +
+          `<div class="c-row"><span>本拍动作意图</span><strong>${esc(lg.intentOp || "—")}</strong></div>` +
+          `<div class="c-inline-actions">` +
+          `<button type="button" id="cFilterActorEvents">筛选此对象事件</button>` +
+          `<button type="button" id="cOpenSoulTab">查看 Soul · LOGOS</button>` +
+          `</div>` +
           `<div class="c-section">身体指标（Kernel 结算）</div>` +
           `<div class="c-row"><span>能量 E / 上限 C</span><strong>${targetBody.E.toFixed(2)} / ${targetBody.C.toFixed(2)}</strong></div>` +
           `<div class="c-meter ${targetBody.alive ? "" : "dead"}"><i style="width:${ePct}%"></i></div>` +
@@ -6375,6 +6418,18 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
           `<div class="c-section">授权 grants</div><div style="display:flex;gap:4px;flex-wrap:wrap">${grantsHtml}</div>` +
           `<div class="c-section">上一拍结算回执 lastResult</div>` +
           `<pre class="c-receipt-pre">${esc(JSON.stringify(targetBody.lastResult || null, null, 2))}</pre>`;
+        el("cFilterActorEvents").onclick = () => {
+          drawerTab = "events";
+          tickOnly = false;
+          selectedOnly = true;
+          el("creatureTickOnly").setAttribute("aria-pressed", "false");
+          el("creatureSelectedOnly").setAttribute("aria-pressed", "true");
+          toggleDrawer(true);
+        };
+        el("cOpenSoulTab").onclick = () => {
+          inspectorTab = "soul";
+          renderInspector();
+        };
       } else if (inspectorTab === "soul") {
         const lg = targetBody.logos || {};
         el("creatureDetail").innerHTML =
@@ -6442,7 +6497,7 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
             if (eventFilter === "move" && !["moved", "blocked"].includes(ev.kind)) continue;
             if (eventFilter === "life" && ev.kind !== "starved") continue;
             if (eventFilter === "all" && ev.kind === "wait" && !tickOnly) continue;
-            allEvents.push({ frameTick: f.tick, ev });
+            allEvents.push({ frameTick: f.tick, frame: f, ev });
           }
         }
         el("creatureEventCount").textContent = `${allEvents.length} 条记录`;
@@ -6453,18 +6508,30 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
         bodyEl.innerHTML = allEvents
           .slice()
           .reverse()
-          .map(({ frameTick, ev }) => {
+          .map(({ frameTick, frame, ev }) => {
             const cls =
               ev.kind === "starved" || ev.kind === "refused" || ev.kind === "blocked"
                 ? "bad"
                 : ev.kind === "regenerated"
                   ? "warn"
                   : "good";
-            return `<div class="c-ev"><button data-ctick="${frameTick}">T${frameTick}</button><span class="ev-kind ${cls}">${esc(KIND_LABELS[ev.kind] || ev.kind)}</span><span class="ev-actor">${esc(ev.actor || "—")}</span><span class="ev-msg">${esc(formatEventText(ev))}</span></div>`;
+            const locatable =
+              ev.actor &&
+              (frame.bodies.some((b) => b.id === ev.actor) || frame.bushes.some((b) => b.id === ev.actor));
+            const actorHtml = locatable
+              ? `<button class="ev-actor-btn" data-ctick="${frameTick}" data-cactor-jump="${esc(ev.actor)}" title="定位 ${esc(ev.actor)}（T${frameTick}）">${esc(ev.actor)}</button>`
+              : `<span class="ev-actor">${esc(ev.actor || "—")}</span>`;
+            const tickActorAttr = locatable ? ` data-cactor-jump="${esc(ev.actor)}"` : "";
+            return `<div class="c-ev"><button data-ctick="${frameTick}"${tickActorAttr}>T${frameTick}</button><span class="ev-kind ${cls}">${esc(KIND_LABELS[ev.kind] || ev.kind)}</span>${actorHtml}<span class="ev-msg">${esc(formatEventText(ev))}</span></div>`;
           })
           .join("");
         bodyEl.querySelectorAll("[data-ctick]").forEach((btn) => {
-          btn.onclick = () => seekTick(Number(btn.dataset.ctick));
+          btn.onclick = () => {
+            seekTick(Number(btn.dataset.ctick));
+            if (btn.dataset.cactorJump) {
+              selectEntity(btn.dataset.cactorJump, { openInspector: true, center: true });
+            }
+          };
         });
       } else if (drawerTab === "audit") {
         const frame = currentFrame();
@@ -6510,6 +6577,7 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
           `<div class="c-row"><span>adapter / vm</span><strong>${esc(prov.adapter || "—")} / ${esc(prov.vm || "—")}</strong></div>` +
           `<div class="c-row"><span>programSha256</span><strong>${esc(prov.programSha256 ? prov.programSha256.slice(0, 20) + "…" : "—")}</strong></div></div>` +
           `<div class="c-audit-card"><h4>接入 Astra 脱敏快照格式</h4>` +
+          `<p class="c-note"><b>当前实测状态：</b>三 Creature 真实 Qwen 首槽因超出输出上限已停止，未产生任何真实结算快照；本控制台不包含假 live 数据，保持零依赖 HTTP 轮询 / 回放结构等待真实脱敏快照接入。</p>` +
           `<p class="c-note">支持点击上方“导入见证”或启动服务 <code>node genesis/server.cjs --witness path.json</code> 实时监听。仅接受脱敏字段；包含 <code>rawCode</code> / <code>apiKey</code> / <code>promptText</code> 等敏感键会被拒绝。</p>` +
           `<pre class="c-receipt-pre">${esc(JSON.stringify({ schemaVersion: "genesis.creature.live_snapshot.v1", provenance: { sourceKind: "live_model_redacted", redacted: true, model: "qwen3.7-flash" }, world: { map: ["..."] }, actors: [{ id: "A" }], frames: [{ tick: 0, bodies: [], bushes: [], groundItems: [], events: [] }] }, null, 2))}</pre>` +
           `</div></div>`;
@@ -6768,7 +6836,7 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
         "Creature 模拟观察台 · 说明",
         `<h3>真实 Kernel 结算与反冒充边界</h3>` +
           `<p>本页面直接显示隔离世界内核 <code>repair/sim.cjs</code> 的真实结算快照与回执，支持 <b>离线回放</b>、<b>确定性策略实时步进</b> 与 <b>未来真实模型脱敏快照导入</b>。</p>` +
-          `<p>顶栏橙色徽章 <b>scripted/offline</b> 表示由确定性脚本或本地探针驱动，<code>autonomousCreature: false</code>，绝不冒充自主 Creature。导入真实模型脱敏快照（<code>live_model_redacted</code>）后会切换为绿色徽章。</p>` +
+          `<p>顶栏橙色徽章 <b>scripted/offline</b> 表示由确定性脚本或本地探针驱动，<code>autonomousCreature: false</code>，绝不冒充自主 Creature。当前三 Creature 真实 Qwen 首槽因超出输出上限已停止，未产生真实结算快照，不包含任何假 live 数据；导入真实脱敏快照（<code>live_model_redacted</code>）后会切换为绿色徽章。</p>` +
           `<h3>快捷键</h3><p><code>← / →</code> 上/下一拍 · <code>空格</code> 播放/暂停 · <code>G</code> 网格 · <code>R</code> 归位 · <code>I</code> 对象窗 · <code>D</code> 科研数据抽屉 · <code>+ / −</code> 缩放 · <code>Esc</code> 关闭浮层。</p>`,
         "知道了",
         null
@@ -6782,9 +6850,14 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
     el("creatureHome").onclick = resetView;
     el("creatureShowInspector").onclick = () => {
       inspectorOpen = !inspectorOpen;
-      if (inspectorOpen && !selectedId && witness) selectedId = currentFrame().bodies[0]?.id || "";
+      if (inspectorOpen) {
+        if (!selectedId && witness) selectedId = currentFrame().bodies[0]?.id || "";
+        if (isCompactViewport()) drawerOpen = false;
+      }
       syncLayout();
+      renderCastBar();
       renderInspector();
+      renderDrawer();
     };
     el("creatureInspectorClose").onclick = () => {
       inspectorOpen = false;
@@ -6804,6 +6877,9 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
     });
     const toggleDrawer = (force) => {
       drawerOpen = typeof force === "boolean" ? force : !drawerOpen;
+      if (drawerOpen && isCompactViewport()) inspectorOpen = false;
+      syncLayout();
+      renderInspector();
       renderDrawer();
       scheduleDraw();
     };
@@ -6811,6 +6887,15 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
     el("creatureDrawerBtn").onclick = () => toggleDrawer();
     el("creatureDrawerClose").onclick = () => toggleDrawer(false);
     el("creatureLatest").onclick = () => {
+      const frame = currentFrame();
+      const interesting = (frame?.events || []).filter((e) => e.kind !== "wait");
+      const priority = interesting.find((e) => e.kind === "starved")
+        || interesting.find((e) => e.kind === "refused" || e.kind === "blocked")
+        || interesting[0];
+      if (priority?.actor && (frame.bodies.some((b) => b.id === priority.actor) || frame.bushes.some((b) => b.id === priority.actor))) {
+        selectedId = priority.actor;
+        renderCastBar();
+      }
       drawerTab = "events";
       tickOnly = true;
       el("creatureTickOnly").setAttribute("aria-pressed", "true");
@@ -6910,12 +6995,7 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
       const rect = canvas.getBoundingClientRect();
       const hit = pickAt(e.clientX - rect.left, e.clientY - rect.top);
       if (hit?.id) {
-        selectedId = hit.id;
-        inspectorOpen = true;
-        syncLayout();
-        renderCastBar();
-        renderInspector();
-        scheduleDraw();
+        selectEntity(hit.id, { openInspector: true, center: false });
       }
     };
     canvas.onpointerleave = () => {
@@ -8100,7 +8180,8 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
   function route(){
     const hash=location.hash;
     const lab=hash==="#workbench";
-    const simView=hash==="#creatures";
+    const riverView=hash==="#river";
+    const simView=!lab&&!riverView;
     if(modal.open)modal.close();
     if(!lab&&started){
       if(running)pause();
@@ -8108,16 +8189,16 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
       clearHover();
     }
     el("bench").hidden=!lab;
-    el("river").hidden=lab||simView;
+    el("river").hidden=!riverView;
     el("creatures").hidden=!simView;
     el("toast").hidden=true;
     pressed(el("openCreatures"),simView);
-    set("deskTitle",lab?"装置工作台 · LOGOS/0":simView?"Creature 模拟 · 离线观察台":"河岸 · 最后一颗浆果");
+    set("deskTitle",lab?"装置工作台 · LOGOS/0":riverView?"河岸 · 最后一颗浆果":"Creature 模拟 · 离线观察台");
     document.title="Genesis · "+el("deskTitle").textContent;
     html("switchDesk",sprite(lab?"berry":"lamp")+(lab?"河岸示例":"工作台"));
-    el("switchDesk").title=lab?"返回独立脚本示例，保留当前会话":"进入 LOGOS/0 工作台，查看灯光回归、历史实验与分支";
-    if(!lab&&!simView&&!river)river=globalThis.Logos.River.player(show);
-    river?.display(!lab&&!simView);
+    el("switchDesk").title=lab?"返回历史河岸脚本示例，保留当前会话":"进入历史回归 LOGOS/0 工作台（灯与电池/程序卡）";
+    if(riverView&&!river)river=globalThis.Logos.River.player(show);
+    river?.display(riverView);
     if(simView&&!creatures)creatures=globalThis.Logos.Creatures.mount(show,toast);
     creatures?.display(simView);
     if(lab){
@@ -8127,7 +8208,7 @@ G.CreaturePolicies=module.exports;})(globalThis.Logos);
   }
   on("openCreatures",()=>{
     if(busy){if(running)pause();toast("本次操作完成后即可切换");return;}
-    location.hash=location.hash==="#creatures"?"river":"creatures";
+    if(location.hash!=="#creatures")location.hash="creatures";
   });
   on("switchDesk",()=>{
     if(busy){if(running)pause();toast("本次操作完成后即可切换");return;}
