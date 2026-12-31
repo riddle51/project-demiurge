@@ -5,9 +5,10 @@
 // Sole LOGOS view/intent/receipt boundary: unmodified creature-logos-integration-audit/adapter.cjs
 // and unmodified logos-creature-boundary/{vm,parse_py,parse_js}.cjs.
 //
-// Structural invariants (schema v2, post independent audit of c0177507):
-// - Every runtime incarnation owns a unique incarnationId (UUID); jobId and idempotencyKey bind
-//   (incarnationId, runGeneration, actorId, kind, epoch, dispatchTick, jobSeq).
+// Structural invariants (schema v2, post independent audit of c0177507 & 2b4bfa24):
+// - Every runtime incarnation owns a unique incarnationId (UUID); jobId binds attempt identity
+//   to (incarnationId, runGeneration, jobSeq) while logical idempotencyKey binds stably to
+//   (actorId, kind, epoch, snapshotTick, snapshotWorldDigest, memoryVersion).
 // - Receipt deduplication is scoped to (incarnationId, jobId, receiptId) plus job idempotencyKey
 //   so fresh workers resetting their own receipt counters never collide with prior jobs.
 // - Unknown outcomes (timeout expiry or crash/stop recovery) are quarantined by default and never
@@ -35,7 +36,7 @@ const { performance } = require("node:perf_hooks");
 const repairSim = require("../creature-bootstrap-repair/sim.cjs");
 const adapter = require("../creature-logos-integration-audit/adapter.cjs");
 const logosVm = require("../logos-creature-boundary/vm.cjs");
-const { compileLogosSource, canonicalJson, sha256Hex } = require("./checkpoint.cjs");
+const { compileLogosSource, canonicalJson, sha256Hex, completeWorldDigest } = require("./checkpoint.cjs");
 
 const TERMINAL_VM_STATUSES = new Set(["done", "return", "horizon", "fault"]);
 
@@ -778,15 +779,15 @@ function dispatchJob(rt, slot, kind, payload, stalePolicyOverride = null) {
   const epoch = isCompact ? ++slot.activeCompactEpoch : ++slot.activeWakeEpoch;
   const timeoutTicks = isCompact ? rt.options.compactTimeoutTicks : rt.options.timeoutTicks;
   const jobId = `job-${rt.incarnationId.slice(0, 8)}-g${rt.runGeneration}-${jobSeq}`;
+  const snapshotWorldDigest = completeWorldDigest(rt.world);
   const idempotencyKey = sha256Hex(
     canonicalJson({
-      incarnationId: rt.incarnationId,
-      runGeneration: rt.runGeneration,
       actorId: slot.id,
       kind,
       epoch,
-      dispatchTick: rt.world.tick,
-      jobSeq,
+      snapshotTick: rt.world.tick,
+      snapshotWorldDigest,
+      memoryVersion: slot.memoryVersion,
     })
   );
 

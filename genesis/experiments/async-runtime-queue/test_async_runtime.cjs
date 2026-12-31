@@ -26,6 +26,7 @@ const {
   runCE6MidVmAliasingBoundary,
   runCE7WorldDigestConfigSensitivity,
   runCE8WorkerIsolationAndSyncBoundary,
+  runAudit2b4bfa24InvertedChecks,
 } = require("./experiments.cjs");
 const {
   createRuntime,
@@ -156,6 +157,7 @@ test("CE-5 (stop/resume): closes Astra P0-1 repeated crash collision, P0-2 naive
   assert.equal(res.ok, true);
   assert.equal(res.p0RepeatedCrashOk, true);
   assert.notEqual(res.run1JobId, res.run2JobId);
+  assert.equal(res.logicalIdempotencyKeyStable, true);
   assert.equal(res.crossRunHarvestRejectedReason, "stale_incarnation");
   assert.equal(res.run2BerriesHarvested, 0);
   assert.equal(res.p0NaiveWorkerCounterOk, true);
@@ -197,6 +199,29 @@ test("CE-8 (P1-3/P1-4 worker isolation): strictly passes 2 frozen args, isolates
   assert.equal(res.mutationThrew, true);
   assert.equal(res.submitErrorContained, true);
   assert.equal(res.syncWarnLogged, true);
+});
+
+test("Astra 2b4bfa24 inverted acceptance checks: all 5 audit cases pass rewritten criteria", () => {
+  const res = runAudit2b4bfa24InvertedChecks();
+  assert.equal(res.ok, true);
+  assert.equal(res.cases.audit01.ok, true);
+  assert.equal(res.cases.audit01.oldRejectedReason, "stale_incarnation");
+  assert.equal(res.cases.audit01.currentAccepted, true);
+  assert.equal(res.cases.audit01.legacyMissingIdentityReason, "missing_identity");
+  assert.equal(res.cases.audit01.attemptIdsDistinct, true);
+  assert.equal(res.cases.audit01.logicalIdempotencyKeyStable, true);
+  assert.equal(res.cases.audit01.berriesHarvested, 0);
+  assert.equal(res.cases.audit02.ok, true);
+  assert.equal(res.cases.audit02.scriptedDuplicatesOnPreserve, 0);
+  assert.equal(res.cases.audit02.naiveResetAcceptedTotal, 6);
+  assert.equal(res.cases.audit02.sameJobReplayReason, "duplicate");
+  assert.equal(res.cases.audit03.ok, true);
+  assert.equal(res.cases.audit03.aliasCheckpointRejected, true);
+  assert.equal(res.cases.audit03.quiescentActionMatch, true);
+  assert.equal(res.cases.audit04.ok, true);
+  assert.equal(res.cases.audit04.digestsDistinct, true);
+  assert.equal(res.cases.audit05.ok, true);
+  assert.equal(res.cases.audit05.thirdArgUndefined, true);
 });
 
 test("Checkpoint integrity: tampered energy fails conservation and tampered grants fails SHA-256 digest", () => {

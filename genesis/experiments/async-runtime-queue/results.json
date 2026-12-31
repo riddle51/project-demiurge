@@ -9,6 +9,7 @@
   "frozenConditions": {
     "baseCommit": "f63fd713e8e7454d7b9c19773f81bf3fd04b5253",
     "priorAuditedCommit": "c0177507df1eb8a5c2b5be73f40d12be1ab3f5bd",
+    "auditCommit": "2b4bfa244ad7d3f1767be70697d56a713be70393",
     "worldEngine": "genesis/experiments/creature-bootstrap-repair/sim.cjs",
     "adapterLayer": "genesis/experiments/creature-logos-integration-audit/adapter.cjs",
     "logosVm": "genesis/experiments/logos-creature-boundary/vm.cjs",
@@ -168,7 +169,7 @@
     "totalTicks": 10,
     "aDispatchedAtTick": 0,
     "aReceiptAppliedAtTick": 4,
-    "aWorkerElapsedMs": 97,
+    "aWorkerElapsedMs": 108,
     "ticksAdvancedWhileAPending": 4,
     "bActionsWhileAPending": 3,
     "cActionsWhileAPending": 3,
@@ -306,8 +307,9 @@
         "id": "CE-5_stop_resume",
         "usedSubprocesses": true,
         "p0RepeatedCrashOk": true,
-        "run1JobId": "job-e5908219-g2-4",
-        "run2JobId": "job-19e91b72-g2-4",
+        "run1JobId": "job-482c92a7-g2-4",
+        "run2JobId": "job-ce57d288-g2-4",
+        "logicalIdempotencyKeyStable": true,
         "crossRunHarvestRejectedReason": "stale_incarnation",
         "run2BerriesHarvested": 0,
         "p0NaiveWorkerCounterOk": true,
@@ -355,6 +357,55 @@
         "ok": true
       }
     ]
+  },
+  "audit2b4bfa24Inverted": {
+    "name": "audit_2b4bfa24_inverted",
+    "auditCommit": "2b4bfa244ad7d3f1767be70697d56a713be70393",
+    "isRealModel": false,
+    "provenance": "mock_offline_worker",
+    "cases": {
+      "audit01": {
+        "oldRejectedReason": "stale_incarnation",
+        "currentAccepted": true,
+        "legacyMissingIdentityReason": "missing_identity",
+        "settledOp": "wait",
+        "settledOk": true,
+        "berriesHarvested": 0,
+        "attemptIdsDistinct": true,
+        "logicalIdempotencyKeyStable": true,
+        "ok": true
+      },
+      "audit02": {
+        "scriptedModeA": "queued_intent",
+        "scriptedModeB": "queued_intent",
+        "scriptedDuplicatesOnPreserve": 0,
+        "naiveResetModeA": "queued_intent",
+        "naiveResetAcceptedTotal": 6,
+        "sameJobReplayReason": "duplicate",
+        "ok": true
+      },
+      "audit03": {
+        "aliasCheckpointRejected": true,
+        "quiescentActionMatch": true,
+        "ok": true
+      },
+      "audit04": {
+        "digestHalf4": "e3d6f87320852d03084962c3c6d5febc0aaca7bbc11f50e250c318c8d74588c8",
+        "digestHalf8": "a10220aa93b9b3bc4940edb3ca6c906f8655510d64cfd961d558fd865a432e8c",
+        "digestsDistinct": true,
+        "sAfter2TicksHalf4": 38.890873,
+        "sAfter2TicksHalf8": 46.249303,
+        "ok": true
+      },
+      "audit05": {
+        "argLen": 2,
+        "thirdArgUndefined": true,
+        "requestFrozen": true,
+        "payloadFrozen": true,
+        "ok": true
+      }
+    },
+    "ok": true
   },
   "allCounterexamplesPassed": true
 }

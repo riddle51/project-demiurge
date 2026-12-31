@@ -13,7 +13,7 @@
 
 | 级别 | 审计问题（`c0177507`） | 本次最小结构修复（Schema v2） | 可执行验证 |
 | --- | --- | --- | --- |
-| **P0-1** | 同一快照连续两次 `fail_inflight_and_requeue` 产生完全相同的 `job-1 / epoch 1 / generation 2`，跨运行回执导致错误采收与误拒 | 每次崩溃/停止恢复强制生成全新 `incarnationId = crypto.randomUUID()` 并递增 `runGeneration`；`jobId = job-<incarnation8>-g<gen>-<seq>`，`idempotencyKey = SHA256(incarnationId, runGeneration, actorId, kind, epoch, dispatchTick, jobSeq)`；准入闸门强制校验 `incarnationId`、`runGeneration` 与 `idempotencyKey`（无可选跳过） | `CE-5a`：`run1JobId = job-e5908219-g2-4`, `run2JobId = job-19e91b72-g2-4`；跨运行 `harvest east` 被拒为 `stale_incarnation`，`run2BerriesHarvested = 0` |
+| **P0-1** | 同一快照连续两次 `fail_inflight_and_requeue` 产生完全相同的 `job-1 / epoch 1 / generation 2`，跨运行回执导致错误采收与误拒 | 每次崩溃/停止恢复强制生成全新 `incarnationId = crypto.randomUUID()` 并递增 `runGeneration`；**尝试身份** `jobId = job-<incarnation8>-g<gen>-<seq>` 跨回滚唯一，**逻辑幂等键** `idempotencyKey = SHA256(actorId, kind, epoch, snapshotTick, snapshotWorldDigest, memoryVersion)` 跨重试稳定；准入闸门强制校验 `incarnationId`、`runGeneration` 与 `idempotencyKey`（无可选跳过） | `CE-5a`：`run1JobId = job-482c92a7-g2-4`, `run2JobId = job-ce57d288-g2-4`, `logicalIdempotencyKeyStable = true`；跨运行 `harvest east` 被拒为 `stale_incarnation`，`run2BerriesHarvested = 0` |
 | **P0-2** | 新 worker 从 `rcpt-1` 重新计数，恢复后 `job-4/5/6` 全部误判 `duplicate` | 去重键作用域改为 `(incarnationId, jobId, receiptId)`（`seenReceiptKeys`）叠加 `appliedIdempotencyKeys`；内置 mock worker 也改为基于 `request.jobId` 生成 `receiptId` | `CE-5b`：新 worker 重置计数从 `rcpt-1/2/3` 开始，恢复后 6/6 任务全部被接受；重放旧 `job-1` 回执仍被拒为 `duplicate` |
 | **P0-未知** | 超时/崩溃在途请求结果未知时自动重发或扣料风险 | `sweepExpiredJobs` 与默认恢复策略 `quarantine_unknown` 将未知在途任务标记为 `expired_unknown` / `unknown_outcome_stopped` 并隔离（`unresolvedWake` / `unresolvedCompact`），**默认绝不自动重发**；须经显式 `reconcileUnknownJob()` 核对后方可继续 | `CE-2`, `CE-3`（静默丢包 `dispatchedBeforeReconcile = 1`，核对后恢复）, `CE-5c`（崩溃隔离期间 0 自动重发） |
 | **P1-1** | `checkpoint.cjs` 按值序列化丢失 VM 对象别名（如 `a == b` 从真变假），造成假等价 | **直接移除脆弱的通用 VM 堆序列化代码**（删除 `SELF_SENTINEL` 探测及嵌套图值拷贝）；`serializeCheckpoint()` 遇活跃 VM ** fail-closed 抛错** `UNSUPPORTED_MID_VM_CHECKPOINT`，除非显式传 `{ allowDropLiveVms: true }`（且 `preserve_inflight` 拒绝含丢弃 VM 的检查点） | `CE-6`：运行 `ALIASING_TEST_PY` 后默认保存抛出 `UNSUPPORTED_MID_VM_CHECKPOINT`；显式丢弃标记 `hasDroppedLiveVms = true` 且崩溃恢复清空 `vm = null` 并记录 `vm_dropped_on_stop` |
@@ -63,14 +63,30 @@
 | `CE-2_late` | `initialJobStatus = "expired_unknown"`, `quarantinedAfterTimeout = true`, `lateExpiredRejections = 1` | `true` |
 | `CE-3_failed_missing` | 传输/编译失败退避恢复；空 Compact 保留旧记忆；静默丢包 `silentDropNoAutoResend = true`，仅在显式 `reconcileUnknownJob` 后恢复 | `true` |
 | `CE-4_duplicate` | Wake 与 Compact 的重复 `receiptKey` 及已终态 `jobId` 均拦截；`memoryVersion = 1`, `wakesAccepted(B) = 1` | `true` |
-| `CE-5_stop_resume` | 双重崩溃恢复 `job-e5908219-g2-4` ≠ `job-19e91b72-g2-4`，跨运行 `harvest` 拒为 `stale_incarnation`（`run2BerriesHarvested = 0`）；重置 `rcpt-1` 的新 worker 6/6 全通过、旧重放拒为 `duplicate`；默认 `quarantine_unknown` 零自动重发；双 OS 进程静息 `wake_intent` 暂停/恢复双 SHA-256 摘要逐位一致 | `true` |
+| `CE-5_stop_resume` | 双重崩溃恢复 `job-482c92a7-g2-4` ≠ `job-ce57d288-g2-4` 且 `logicalIdempotencyKeyStable = true`，跨运行 `harvest` 拒为 `stale_incarnation`（`run2BerriesHarvested = 0`）；重置 `rcpt-1` 的新 worker 6/6 全通过、旧重放拒为 `duplicate`；默认 `quarantine_unknown` 零自动重发；双 OS 进程静息 `wake_intent` 暂停/恢复双 SHA-256 摘要逐位一致 | `true` |
 | `CE-6_mid_vm_aliasing_boundary` | 默认保存活跃 VM 抛出 `UNSUPPORTED_MID_VM_CHECKPOINT`；显式丢弃标记 `hasDroppedLiveVms = true`，`preserve_inflight` 拒载，崩溃恢复清空 VM 并记录 3 条 `vm_dropped_on_stop` | `true` |
 | `CE-7_world_digest_config_sensitivity` | `halfLife`, `sliceCost`, `berryNutrition`, `conflictCounts`, `heldItemType` 五项单独变化全部改变 `completeWorldDigest` | `true` |
 | `CE-8_worker_isolation_and_sync_boundary` | 仅传 2 个冻结参数、无特权键泄露、严格模式改写抛错、抛错任务隔离、`syncBlockWarningCount = 1` | `true` |
 
 ---
 
-## 三、待决正式设计边界（不擅自定稿）
+## 三、Astra 独立审计（`2b4bfa24`）实测对照
+
+来源：`origin/research/genesis-async-runtime-audit-2026-12-31` @ `2b4bfa244ad7d3f1767be70697d56a713be70393`（`genesis/experiments/async-runtime-audit/reproduce.cjs`）。在临时 `git worktree` 中对未修改的 `reproduce.cjs` 做双版本对照，并在本目录 `audit_2b4bfa24_inverted` 中按审计 README 验收条件改写为反转断言（补齐身份字段并覆盖平滑 `preserve_inflight` 恢复）：
+
+| 编号 | 未修改 `reproduce.cjs` @ `2b4bfa24`（`c0177507`） | 未修改 `reproduce.cjs` @ 修复后 `HEAD` | 改写反转验收 `audit_2b4bfa24_inverted` |
+| --- | --- | --- | --- |
+| **01 重复恢复** | PASS（缺陷复现：`harvest` 被接受，采收 = 1） | FAIL（`'wait' !== 'harvest'`；注：旧脚本未传 `incarnationId`，在修复版中双方均因 `missing_identity` 被拒，不能仅凭此判通过） | **PASS**：传齐身份字段后，`old` 拒为 `stale_incarnation`、`current` 被接受、结算 `op = "wait", ok = true`、`berriesHarvested = 0`；`attemptIdsDistinct = true`、`logicalIdempotencyKeyStable = true`；缺 `incarnationId` 的旧回执仍拒为 `missing_identity` |
+| **02 `rcpt-1` 碰撞** | PASS（缺陷复现：`job-4/5/6` 误拒 `duplicate`） | FAIL（`'queued_intent' !== 'wait_awaiting_wake'`） | **PASS**：显式平滑 `preserve_inflight` 下，`createScriptedMockWorker` 与重置 `rcpt-1/2/3` 的 naive worker 均 `0` 误拒（6/6 接受），同任务重投仍拒为 `duplicate` |
+| **03 VM 别名丢失** | PASS（缺陷复现：摘要相同但 `north` 变 `wait`） | FAIL（抛出 `UNSUPPORTED_MID_VM_CHECKPOINT`） | **PASS**：活跃 VM 保存显式 fail-closed 抛错；静息 `wake_intent` 往返动作与结算一致 |
+| **04 `halfLife` 摘要** | PASS（缺陷复现：摘要相同而 2 拍后 `S` 不同） | FAIL（`e3d6f873... !== a10220aa...`） | **PASS**：`digestHalf4 = e3d6f873...` ≠ `digestHalf8 = a10220aa...`，2 拍后 `A.S` 为 `38.890873` vs `46.249303` |
+| **05 Worker 越权读** | PASS（缺陷复现：可读 tick 2 的 B.`S`） | FAIL（`TypeError: Cannot read properties of undefined (reading 'world')`） | **PASS**：`argLen = 2`, `thirdArgUndefined = true`, `requestFrozen = true`, `payloadFrozen = true` |
+
+汇总：未修改 `reproduce.cjs` 在基线 `2b4bfa24` 上 **5/5 PASS**，在修复版上 **0/5 PASS / 5/5 FAIL**；改写后的反转验收 `audit_2b4bfa24_inverted` 为 **5/5 PASS**。
+
+---
+
+## 四、待决正式设计边界（不擅自定稿）
 - 通用活跃 VM 堆（含对象图别名与冻结标记）的跨进程无损持久化暂缓，待真正有跨进程断点续跑需求时再评估。
 - 睡眠精力恢复、饥饿/零精力法则、刺激唤醒阈值、Dream 机制、以及真实模型服务的硬进程隔离与实时 Tick 节奏，仍待 Scarlett 正式定稿。
 
@@ -89,8 +105,8 @@ node --test genesis/experiments/creature-logos-integration-audit/test_integratio
 ```
 
 ### 证据限制与 Provenance（按 `AGENTS.md`）
-- **限制**：仅覆盖 Node.js `v24.22.3` / `win32` 下的离线 mock 与冻结小地图场景；`aWorkerElapsedMs` 依赖 OS 定时器粒度；未测真实 LLM API、真实跨进程 DB 锁或恶意同步死循环抢占；未接入 Astra 尚未合入的独立 audit branch 复现脚本（本报告先针对无争议 P0/P1 给出等价可执行反例，待拿到 audit commit 后可直接对照重跑）。
+- **限制**：仅覆盖 Node.js `v24.22.3` / `win32` 下的离线 mock 与冻结小地图场景；`aWorkerElapsedMs` 依赖 OS 定时器粒度；未测真实 LLM API、真实跨进程 DB 锁或恶意同步死循环抢占。
 - **Adapted from** 项目内 [sim.cjs](../creature-bootstrap-repair/sim.cjs)（`480c9695`）、[adapter.cjs](../creature-logos-integration-audit/adapter.cjs)（`f63fd713`）、[vm.cjs / parse_py.cjs / parse_js.cjs / runner.cjs](../logos-creature-boundary/)（`040f092b`）。
-- **Compared against** [compact-rest.test.cjs](../../tests/compact-rest.test.cjs)、`sim.cjs:fingerprint()` 以及 Astra 对 `c0177507` 的独立审计意见。
+- **Compared against** [compact-rest.test.cjs](../../tests/compact-rest.test.cjs)、`sim.cjs:fingerprint()` 以及 Astra 独立审计 `research/genesis-async-runtime-audit-2026-12-31` @ `2b4bfa244ad7d3f1767be70697d56a713be70393`（`genesis/experiments/async-runtime-audit/reproduce.cjs`）。
 - **Inspired by** `REFERENCES.md` 中的 `SWARM_STEP` 与 `PZ_PARALLEL`。
 - **Original work**：本目录全部模块、实验与反例均为原创隔离研究设计，无第三方代码复制，无研究引用混入 mock 提示。

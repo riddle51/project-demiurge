@@ -782,7 +782,7 @@ function runCE5StopResume({ includeSubprocessTest = true } = {}) {
   const p0RepeatedCrashOk =
     rt1.incarnationId !== rt2.incarnationId &&
     job1.jobId !== job2.jobId &&
-    job1.idempotencyKey !== job2.idempotencyKey &&
+    job1.idempotencyKey === job2.idempotencyKey &&
     crossRunHarvestRes.reason === "stale_incarnation" &&
     run2OwnWaitRes.accepted === true &&
     rt2.world.stats.berriesHarvested === 0;
@@ -988,6 +988,7 @@ function runCE5StopResume({ includeSubprocessTest = true } = {}) {
     p0RepeatedCrashOk,
     run1JobId: job1.jobId,
     run2JobId: job2.jobId,
+    logicalIdempotencyKeyStable: job1.idempotencyKey === job2.idempotencyKey,
     crossRunHarvestRejectedReason: crossRunHarvestRes.reason,
     run2BerriesHarvested: rt2.world.stats.berriesHarvested,
     p0NaiveWorkerCounterOk,
@@ -1170,6 +1171,251 @@ function runCE8WorkerIsolationAndSyncBoundary() {
   };
 }
 
+// Rewritten inverted acceptance checks matching Astra's audit commit 2b4bfa24 README spec.
+// Compared against genesis/experiments/async-runtime-audit/reproduce.cjs @ 2b4bfa244ad7d3f1767be70697d56a713be70393.
+function runAudit2b4bfa24InvertedChecks() {
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const cfg = exp4RepairScenario();
+
+  // Audit 01 (inverted): exact tick-0 snapshot restored twice via fail_inflight_and_requeue.
+  // Carries FULL identity fields to prove old is rejected as stale_incarnation and current is accepted.
+  const raw01 = copy(
+    serializeCheckpoint(
+      createRuntime(permissionContentionScenario(), { wakeKind: "wake_intent" })
+    )
+  );
+  const calls01 = [];
+  function recover01() {
+    const rt = restoreCheckpoint(copy(raw01), {
+      recoveryPolicy: "fail_inflight_and_requeue",
+      confirmUnresolvedCancelled: true,
+      worker: {
+        submit(req) {
+          if (req.actorId === "A") {
+            calls01.push({
+              incarnationId: req.incarnationId,
+              runGeneration: req.runGeneration,
+              jobId: req.jobId,
+              idempotencyKey: req.idempotencyKey,
+              actorId: req.actorId,
+              epoch: req.epoch,
+            });
+          }
+        },
+      },
+    });
+    runDeterministic(rt, { ticks: 1 });
+    return rt;
+  }
+  recover01();
+  const rt01 = recover01();
+  const old01 = processReceipt(rt01, {
+    ...calls01[0],
+    receiptId: "old",
+    ok: true,
+    intent: { op: "harvest", dir: "east" },
+  });
+  const current01 = processReceipt(rt01, {
+    ...calls01[1],
+    receiptId: "current",
+    ok: true,
+    intent: { op: "wait" },
+  });
+  const legacyNoInc01 = processReceipt(rt01, {
+    jobId: calls01[0].jobId,
+    actorId: calls01[0].actorId,
+    epoch: calls01[0].epoch,
+    runGeneration: calls01[0].runGeneration,
+    receiptId: "legacy-missing-inc",
+    ok: true,
+    intent: { op: "harvest", dir: "east" },
+  });
+  const settled01 = runDeterministic(rt01, { ticks: 1 })[0].actors.A.lastResult;
+  const audit01 = {
+    oldRejectedReason: old01.reason,
+    currentAccepted: current01.accepted,
+    legacyMissingIdentityReason: legacyNoInc01.reason,
+    settledOp: settled01.op,
+    settledOk: settled01.ok,
+    berriesHarvested: rt01.world.stats.berriesHarvested,
+    attemptIdsDistinct:
+      calls01[0].incarnationId !== calls01[1].incarnationId &&
+      calls01[0].jobId !== calls01[1].jobId,
+    logicalIdempotencyKeyStable: calls01[0].idempotencyKey === calls01[1].idempotencyKey,
+    ok:
+      old01.accepted === false &&
+      old01.reason === "stale_incarnation" &&
+      current01.accepted === true &&
+      legacyNoInc01.reason === "missing_identity" &&
+      settled01.op === "wait" &&
+      settled01.ok === true &&
+      rt01.world.stats.berriesHarvested === 0 &&
+      calls01[0].incarnationId !== calls01[1].incarnationId &&
+      calls01[0].jobId !== calls01[1].jobId &&
+      calls01[0].idempotencyKey === calls01[1].idempotencyKey,
+  };
+
+  // Audit 02 (inverted): smooth preserve_inflight recovery with BOTH scripted worker and naive rcpt-1/2/3 reset.
+  const mkScripted = () => createScriptedMockWorker(() => ({ delayTicks: 0 }));
+  const a02 = createRuntime(cfg, { wakeKind: "wake_intent", worker: mkScripted() });
+  runDeterministic(a02, { ticks: 1 });
+  const b02 = restoreCheckpoint(copy(serializeCheckpoint(a02)), {
+    recoveryPolicy: "preserve_inflight",
+    worker: mkScripted(),
+  });
+  const tickA02 = runDeterministic(a02, { ticks: 1 })[0];
+  const tickB02 = runDeterministic(b02, { ticks: 1 })[0];
+  const dupsB02 = b02.auditLog.filter((x) => x.reason === "duplicate").length;
+
+  let seqN1 = 1;
+  let firstReceipt02 = null;
+  const nWorker1 = {
+    submit(req, deliver) {
+      const r = {
+        receiptId: `rcpt-${seqN1++}`,
+        incarnationId: req.incarnationId,
+        runGeneration: req.runGeneration,
+        jobId: req.jobId,
+        idempotencyKey: req.idempotencyKey,
+        actorId: req.actorId,
+        epoch: req.epoch,
+        ok: true,
+        intent: { op: "wait" },
+      };
+      if (!firstReceipt02) firstReceipt02 = r;
+      deliver(r);
+    },
+  };
+  const na02 = createRuntime(cfg, { wakeKind: "wake_intent", worker: nWorker1 });
+  runDeterministic(na02, { ticks: 1 });
+  let seqN2 = 1;
+  const nWorker2 = {
+    submit(req, deliver) {
+      deliver({
+        receiptId: `rcpt-${seqN2++}`,
+        incarnationId: req.incarnationId,
+        runGeneration: req.runGeneration,
+        jobId: req.jobId,
+        idempotencyKey: req.idempotencyKey,
+        actorId: req.actorId,
+        epoch: req.epoch,
+        ok: true,
+        intent: { op: "wait" },
+      });
+    },
+  };
+  const nb02 = restoreCheckpoint(copy(serializeCheckpoint(na02)), {
+    recoveryPolicy: "preserve_inflight",
+    worker: nWorker2,
+  });
+  const tickNb02 = runDeterministic(nb02, { ticks: 1 })[0];
+  const replaySameJob02 = processReceipt(nb02, firstReceipt02);
+  const audit02 = {
+    scriptedModeA: tickA02.actors.A.mode,
+    scriptedModeB: tickB02.actors.A.mode,
+    scriptedDuplicatesOnPreserve: dupsB02,
+    naiveResetModeA: tickNb02.actors.A.mode,
+    naiveResetAcceptedTotal: [...nb02.creatures.values()].reduce(
+      (s, c) => s + c.stats.wakesAccepted,
+      0
+    ),
+    sameJobReplayReason: replaySameJob02.reason,
+    ok:
+      tickA02.actors.A.mode === "queued_intent" &&
+      tickB02.actors.A.mode === "queued_intent" &&
+      dupsB02 === 0 &&
+      tickNb02.actors.A.mode === "queued_intent" &&
+      [...nb02.creatures.values()].reduce((s, c) => s + c.stats.wakesAccepted, 0) === 6 &&
+      replaySameJob02.reason === "duplicate",
+  };
+
+  // Audit 03 (inverted): exact alias program rejected fail-closed; quiescent wake_intent round-trip matches.
+  const aliasSource = `a = self.sense()\nb = a\nself.wait()\nif a == b:\n    self.move("north")\nelse:\n    self.wait()\n`;
+  const a03 = createRuntime(cfg, {
+    worker: createScriptedMockWorker(() => ({
+      delayTicks: 0,
+      receiptOverrides: { source: aliasSource, lang: "py" },
+    })),
+  });
+  runDeterministic(a03, { ticks: 1 });
+  let aliasRejected = false;
+  try {
+    serializeCheckpoint(a03);
+  } catch (err) {
+    aliasRejected = /^UNSUPPORTED_MID_VM_CHECKPOINT:/.test(err.message);
+  }
+  const qA03 = createRuntime(cfg, {
+    wakeKind: "wake_intent",
+    worker: mkScripted(),
+  });
+  runDeterministic(qA03, { ticks: 1 });
+  const qB03 = restoreCheckpoint(copy(serializeCheckpoint(qA03)), {
+    recoveryPolicy: "preserve_inflight",
+    worker: mkScripted(),
+  });
+  const actA03 = runDeterministic(qA03, { ticks: 1 })[0].actors.A;
+  const actB03 = runDeterministic(qB03, { ticks: 1 })[0].actors.A;
+  const audit03 = {
+    aliasCheckpointRejected: aliasRejected,
+    quiescentActionMatch:
+      JSON.stringify(actA03.intent) === JSON.stringify(actB03.intent) &&
+      JSON.stringify(actA03.lastResult) === JSON.stringify(actB03.lastResult),
+    ok:
+      aliasRejected &&
+      JSON.stringify(actA03.intent) === JSON.stringify(actB03.intent) &&
+      JSON.stringify(actA03.lastResult) === JSON.stringify(actB03.lastResult),
+  };
+
+  // Audit 04 (inverted): halfLife 4 vs 8 produce distinct initial world digests and future S.
+  const worlds04 = [4, 8].map((halfLife) => createRuntime({ ...cfg, halfLife }));
+  const digests04 = worlds04.map((r) => completeWorldDigest(r.world));
+  const sValues04 = worlds04.map((r) => {
+    runDeterministic(r, { ticks: 2 });
+    return Math.round(r.world.bodies.get("A").S * 1e6) / 1e6;
+  });
+  const audit04 = {
+    digestHalf4: digests04[0],
+    digestHalf8: digests04[1],
+    digestsDistinct: digests04[0] !== digests04[1],
+    sAfter2TicksHalf4: sValues04[0],
+    sAfter2TicksHalf8: sValues04[1],
+    ok: digests04[0] !== digests04[1] && sValues04[0] !== sValues04[1],
+  };
+
+  // Audit 05 (inverted): worker receives strictly 2 frozen args; runtime is undefined.
+  let argLen05 = -1;
+  let thirdArgUndefined05 = false;
+  let reqFrozen05 = false;
+  let payloadFrozen05 = false;
+  const rt05 = createRuntime(cfg, {
+    worker: {
+      submit(job, deliver, runtime) {
+        if (job.actorId !== "A") return;
+        argLen05 = arguments.length;
+        thirdArgUndefined05 = runtime === undefined;
+        reqFrozen05 = Object.isFrozen(job);
+        payloadFrozen05 = Object.isFrozen(job.payload);
+      },
+    },
+  });
+  runDeterministic(rt05, { ticks: 2 });
+  const audit05 = {
+    argLen: argLen05,
+    thirdArgUndefined: thirdArgUndefined05,
+    requestFrozen: reqFrozen05,
+    payloadFrozen: payloadFrozen05,
+    ok: argLen05 === 2 && thirdArgUndefined05 && reqFrozen05 && payloadFrozen05,
+  };
+
+  return {
+    name: "audit_2b4bfa24_inverted",
+    auditCommit: "2b4bfa244ad7d3f1767be70697d56a713be70393",
+    ...FIXTURE_META,
+    cases: { audit01, audit02, audit03, audit04, audit05 },
+    ok: audit01.ok && audit02.ok && audit03.ok && audit04.ok && audit05.ok,
+  };
+}
+
 async function runAllExperiments({ includeSubprocessTest = true } = {}) {
   const exp0 = runExp0ZeroLatencyParity();
   const exp1 = runExp1DelayedWakeMatrix();
@@ -1190,6 +1436,7 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
       runCE8WorkerIsolationAndSyncBoundary(),
     ],
   };
+  const audit2b4bfa24Inverted = runAudit2b4bfa24InvertedChecks();
 
   return {
     schemaVersion: 2,
@@ -1201,6 +1448,7 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
     frozenConditions: {
       baseCommit: "f63fd713e8e7454d7b9c19773f81bf3fd04b5253",
       priorAuditedCommit: "c0177507df1eb8a5c2b5be73f40d12be1ab3f5bd",
+      auditCommit: "2b4bfa244ad7d3f1767be70697d56a713be70393",
       worldEngine: "genesis/experiments/creature-bootstrap-repair/sim.cjs",
       adapterLayer: "genesis/experiments/creature-logos-integration-audit/adapter.cjs",
       logosVm: "genesis/experiments/logos-creature-boundary/vm.cjs",
@@ -1213,7 +1461,8 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
     exp3,
     exp4,
     exp5,
-    allCounterexamplesPassed: exp5.cases.every((c) => c.ok),
+    audit2b4bfa24Inverted,
+    allCounterexamplesPassed: exp5.cases.every((c) => c.ok) && audit2b4bfa24Inverted.ok,
   };
 }
 
@@ -1231,5 +1480,6 @@ module.exports = {
   runCE6MidVmAliasingBoundary,
   runCE7WorldDigestConfigSensitivity,
   runCE8WorkerIsolationAndSyncBoundary,
+  runAudit2b4bfa24InvertedChecks,
   runAllExperiments,
 };
