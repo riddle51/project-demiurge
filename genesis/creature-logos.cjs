@@ -19,6 +19,7 @@ const { parsePy } = require("./experiments/logos-creature-boundary/parse_py.cjs"
 const { parseJs } = require("./experiments/logos-creature-boundary/parse_js.cjs");
 
 const RUNTIME_CHECKPOINT_FORMAT = "genesis.creature.runtime_checkpoint.v1";
+const LIVE_RUNTIME_FORMAT = "genesis.creature.live_runtime_state.v1";
 const MAX_RUNTIME_BYTES = 4 * 1024 * 1024;
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype", "__logos_self__"]);
 
@@ -486,14 +487,57 @@ function restoreNullProtoDict(obj) {
   return dict;
 }
 
-function saveRuntimeCheckpoint(runtime) {
-  const worldCheckpoint = JSON.parse(world.saveCheckpoint(runtime.state));
+function collectActiveVmPinnedItemIds(runtime) {
+  const pinned = new Set();
+  const { state, procs } = runtime;
+  function scanRefsForBody(bodyId, value, seen, depth = 0) {
+    if (depth > 32 || value === null || value === undefined) return;
+    if (typeof value === "string") {
+      const entry = state.refs.get(bodyId)?.toWorld.get(value);
+      if (entry && entry.kind === "item") pinned.add(entry.worldId);
+      return;
+    }
+    if (typeof value !== "object") return;
+    if (seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (let i = 0; i < value.length; i++) scanRefsForBody(bodyId, value[i], seen, depth + 1);
+      return;
+    }
+    for (const key of Object.keys(value)) {
+      scanRefsForBody(bodyId, key, seen, depth + 1);
+      scanRefsForBody(bodyId, value[key], seen, depth + 1);
+    }
+  }
+  for (const body of state.bodies.values()) {
+    if (!body.alive) continue;
+    const seen = new Set();
+    if (Array.isArray(body.job?.parts)) {
+      for (const p of body.job.parts) {
+        if (p && typeof p.itemId === "string") pinned.add(p.itemId);
+      }
+    }
+    if (body.lastResult) scanRefsForBody(body.id, body.lastResult, seen);
+    const proc = procs.get(body.id);
+    if (proc && !["done", "return", "horizon", "fault"].includes(proc.status)) {
+      for (const f of proc.frames) {
+        scanRefsForBody(body.id, f.locals, seen);
+        scanRefsForBody(body.id, f.iters, seen);
+      }
+      scanRefsForBody(body.id, proc.stack, seen);
+      if (proc.pendingIntent !== null) scanRefsForBody(body.id, proc.pendingIntent, seen);
+    }
+  }
+  return pinned;
+}
+
+function serializeProcs(runtime) {
   const ids = [...runtime.procs.keys()].sort();
-  const procs = ids.map((id) => {
+  return ids.map((id) => {
     const p = runtime.procs.get(id);
     const spec = runtime.programSpecs.get(id);
     if (!spec) throw new Error(`Missing program spec for ${id}`);
-    const row = {
+    return {
       id,
       spec: { source: spec.source, lang: spec.lang },
       frames: p.frames.map((f) => ({
@@ -515,45 +559,13 @@ function saveRuntimeCheckpoint(runtime) {
       pendingIntent: p.pendingIntent === null ? null : sanitizeVmValue(p.pendingIntent),
       error: p.error,
     };
-    return row;
   });
-
-  const payload = {
-    format: RUNTIME_CHECKPOINT_FORMAT,
-    worldCheckpoint,
-    spawns: [...runtime.spawns.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
-    wakes: [...runtime.wakes.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
-    actions: [...runtime.actions.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
-    returns: [...runtime.returns.entries()]
-      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-      .map(([k, v]) => [k, v === undefined ? null : sanitizeVmValue(v)]),
-    maxTicksPerWake: runtime.maxTicksPerWake,
-    fuel: runtime.fuel,
-    procs,
-  };
-  return JSON.stringify({ payload, digest: world.sha256Hex(world.canonicalJson(payload)) });
 }
 
-function loadRuntimeCheckpoint(serialized) {
-  const raw = typeof serialized === "string"
-    ? world.parseStrictJson(serialized, MAX_RUNTIME_BYTES)
-    : serialized;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
-      Object.keys(raw).length !== 2 || !Object.hasOwn(raw, "payload") || !Object.hasOwn(raw, "digest")) {
-    throw new Error("Invalid runtime checkpoint envelope");
-  }
-  const { payload, digest } = raw;
-  if (!payload || typeof payload !== "object" || payload.format !== RUNTIME_CHECKPOINT_FORMAT) {
-    throw new Error("Invalid runtime checkpoint format");
-  }
-  if (world.sha256Hex(world.canonicalJson(payload)) !== digest) {
-    throw new Error("Runtime checkpoint digest mismatch");
-  }
-
-  const state = world.loadCheckpoint(payload.worldCheckpoint);
+function deserializeProcs(rows) {
   const procs = new Map();
   const programSpecs = new Map();
-  for (const row of payload.procs) {
+  for (const row of rows) {
     const { compiled } = compileSource(row.spec);
     const frames = row.frames.map((f) => ({
       fnIdx: f.fnIdx,
@@ -579,7 +591,54 @@ function loadRuntimeCheckpoint(serialized) {
     procs.set(row.id, proc);
     programSpecs.set(row.id, { source: row.spec.source, lang: row.spec.lang });
   }
+  return { procs, programSpecs };
+}
 
+function buildRuntimeMeta(runtime) {
+  return {
+    spawns: [...runtime.spawns.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
+    wakes: [...runtime.wakes.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
+    actions: [...runtime.actions.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
+    returns: [...runtime.returns.entries()]
+      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+      .map(([k, v]) => [k, v === undefined ? null : sanitizeVmValue(v)]),
+    maxTicksPerWake: runtime.maxTicksPerWake,
+    fuel: runtime.fuel,
+    procs: serializeProcs(runtime),
+  };
+}
+
+function saveRuntimeCheckpoint(runtime) {
+  if (runtime?.state?.partition) {
+    throw new Error("Cannot save partitioned live runtime as full v1 runtime checkpoint");
+  }
+  const worldCheckpoint = JSON.parse(world.saveCheckpoint(runtime.state));
+  const payload = {
+    format: RUNTIME_CHECKPOINT_FORMAT,
+    worldCheckpoint,
+    ...buildRuntimeMeta(runtime),
+  };
+  return JSON.stringify({ payload, digest: world.sha256Hex(world.canonicalJson(payload)) });
+}
+
+function loadRuntimeCheckpoint(serialized) {
+  const raw = typeof serialized === "string"
+    ? world.parseStrictJson(serialized, MAX_RUNTIME_BYTES)
+    : serialized;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
+      Object.keys(raw).length !== 2 || !Object.hasOwn(raw, "payload") || !Object.hasOwn(raw, "digest")) {
+    throw new Error("Invalid runtime checkpoint envelope");
+  }
+  const { payload, digest } = raw;
+  if (!payload || typeof payload !== "object" || payload.format !== RUNTIME_CHECKPOINT_FORMAT) {
+    throw new Error("Invalid runtime checkpoint format");
+  }
+  if (world.sha256Hex(world.canonicalJson(payload)) !== digest) {
+    throw new Error("Runtime checkpoint digest mismatch");
+  }
+
+  const state = world.loadCheckpoint(payload.worldCheckpoint);
+  const { procs, programSpecs } = deserializeProcs(payload.procs);
   return {
     state,
     spawns: new Map(payload.spawns.map(([k, v]) => [k, { x: v.x, z: v.z }])),
@@ -593,9 +652,58 @@ function loadRuntimeCheckpoint(serialized) {
   };
 }
 
+function saveLiveRuntimeCheckpoint(runtime, archiveCursor) {
+  const liveWorldState = JSON.parse(world.saveLiveWorldState(runtime.state, archiveCursor));
+  const payload = {
+    format: LIVE_RUNTIME_FORMAT,
+    liveWorldState,
+    ...buildRuntimeMeta(runtime),
+  };
+  return JSON.stringify({ payload, digest: world.sha256Hex(world.canonicalJson(payload)) });
+}
+
+function loadLiveRuntimeCheckpoint(serialized, { hasRetiredItemId = null } = {}) {
+  const raw = typeof serialized === "string"
+    ? world.parseStrictJson(serialized, MAX_RUNTIME_BYTES)
+    : serialized;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
+      Object.keys(raw).length !== 2 || !Object.hasOwn(raw, "payload") || !Object.hasOwn(raw, "digest")) {
+    throw new Error("Invalid live runtime checkpoint envelope");
+  }
+  const { payload, digest } = raw;
+  if (!payload || typeof payload !== "object" || payload.format !== LIVE_RUNTIME_FORMAT) {
+    throw new Error("Invalid live runtime checkpoint format");
+  }
+  if (Object.hasOwn(payload, "worldCheckpoint")) {
+    throw new Error("Live runtime checkpoint must not embed full worldCheckpoint");
+  }
+  if (world.sha256Hex(world.canonicalJson(payload)) !== digest) {
+    throw new Error("Live runtime checkpoint digest mismatch");
+  }
+
+  const { state, archiveCursor } = world.loadLiveWorldState(payload.liveWorldState, { hasRetiredItemId });
+  const { procs, programSpecs } = deserializeProcs(payload.procs);
+  const runtime = {
+    state,
+    spawns: new Map(payload.spawns.map(([k, v]) => [k, { x: v.x, z: v.z }])),
+    procs,
+    programSpecs,
+    wakes: new Map(payload.wakes),
+    actions: new Map(payload.actions),
+    returns: new Map(payload.returns.map(([k, v]) => [k, restoreVmValue(v)])),
+    maxTicksPerWake: payload.maxTicksPerWake,
+    fuel: payload.fuel,
+  };
+  return { runtime, archiveCursor };
+}
+
 module.exports = {
   RUNTIME_CHECKPOINT_FORMAT,
+  LIVE_RUNTIME_FORMAT,
   MAX_RUNTIME_BYTES,
+  collectActiveVmPinnedItemIds,
+  saveLiveRuntimeCheckpoint,
+  loadLiveRuntimeCheckpoint,
   confineProcFault,
   deepFreeze,
   deltaToDir,
