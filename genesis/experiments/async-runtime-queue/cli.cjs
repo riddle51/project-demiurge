@@ -92,14 +92,14 @@ Commands:
   demo
       Run a quick 12-tick 3-Creature demo showing delayed Wake + sleeping Compact isolation.
 
-  run --scenario <exp4|central|permission> [--ticks N] [--delay-a K]
-      [--wall-clock-ms MS] [--stop-at-tick K] [--checkpoint FILE]
+  run --scenario <exp4|central|permission> [--wake-kind <wake_program|wake_intent>]
+      [--ticks N] [--delay-a K] [--wall-clock-ms MS] [--dispatch-mode <immediate|deferred>]
+      [--incarnation-id ID] [--stop-at-tick K] [--checkpoint FILE] [--allow-drop-live-vms]
       [--resume-from FILE] [--recovery preserve|crash] [--log-out FILE]
       Run a deterministic or wall-clock async episode with optional pause/resume checkpointing.
 
   experiments [--out FILE]
-      Run Exp 0-5 (parity, delay matrix, wall-clock async, compact isolation, settlement
-      re-verification, and 5 adversarial counterexamples) and emit JSON.
+      Run Exp 0-5 and audit counterexamples CE-1 through CE-8 and emit JSON.
 
   verify
       Run all experiments and exit non-zero if any parity, invariant, or counterexample fails.
@@ -151,32 +151,44 @@ async function cmdRun(args) {
   const spec = getScenarioSpec(scenarioName);
   const ticks = Number(args.ticks ?? 10);
   const delayA = Number(args["delay-a"] ?? 0);
+  const wakeKind = args["wake-kind"] === "wake_intent" ? "wake_intent" : "wake_program";
+  const dispatchMode = args["dispatch-mode"] === "deferred" ? "deferred" : "immediate";
+  const incarnationId = typeof args["incarnation-id"] === "string" ? args["incarnation-id"] : undefined;
+  const allowDropLiveVms = Boolean(args["allow-drop-live-vms"]);
   const wallClockMs = args["wall-clock-ms"] !== undefined ? Number(args["wall-clock-ms"]) : null;
   const stopAtTick = args["stop-at-tick"] !== undefined ? Number(args["stop-at-tick"]) : null;
   const ckptOut = typeof args.checkpoint === "string" ? args.checkpoint : null;
   const resumeFrom = typeof args["resume-from"] === "string" ? args["resume-from"] : null;
-  const recovery = args.recovery === "crash" ? "fail_inflight_and_requeue" : "preserve_inflight";
+  const recovery = args.recovery === "crash" ? "quarantine_unknown" : "preserve_inflight";
   const logOut = typeof args["log-out"] === "string" ? args["log-out"] : null;
 
   const isWallClock = wallClockMs !== null && wallClockMs > 0;
   const worker = isWallClock
-    ? createWallClockMockWorker({ [spec.delayedActor]: delayA }, () => ({
-        source: spec.source,
-        lang: "py",
-      }))
-    : createScriptedMockWorker((job) => ({
-        delayTicks: job.actorId === spec.delayedActor ? delayA : 0,
-        receiptOverrides: { source: spec.source, lang: "py" },
+    ? createWallClockMockWorker({ [spec.delayedActor]: delayA }, (req) =>
+        req.kind === "wake_intent"
+          ? { intent: { op: "wait" } }
+          : { source: spec.source, lang: "py" }
+      )
+    : createScriptedMockWorker((req) => ({
+        delayTicks: req.actorId === spec.delayedActor ? delayA : 0,
+        receiptOverrides:
+          req.kind === "wake_intent"
+            ? { intent: { op: "wait" } }
+            : { source: spec.source, lang: "py" },
       }));
 
   let rt;
   if (resumeFrom) {
     const raw = loadCheckpointFile(resumeFrom);
     rt = restoreCheckpoint(raw, { recoveryPolicy: recovery, worker });
+    rt.options.dispatchMode = dispatchMode;
     if (logOut) rt.options.logPath = logOut;
   } else {
     rt = createRuntime(spec.config, {
       worker,
+      incarnationId,
+      wakeKind,
+      dispatchMode,
       timeoutTicks: 8,
       maxTicksPerWake: 20,
       fuel: 512,
@@ -195,7 +207,7 @@ async function cmdRun(args) {
   }
 
   if (ckptOut) {
-    saveCheckpointFile(ckptOut, serializeCheckpoint(rt));
+    saveCheckpointFile(ckptOut, serializeCheckpoint(rt, { allowDropLiveVms }));
   }
 
   verifyRuntimeInvariants(rt);
@@ -229,6 +241,7 @@ async function cmdExperiments(args) {
 
 async function cmdVerify() {
   const results = await runAllExperiments({ includeSubprocessTest: true });
+  const byId = Object.fromEntries(results.exp5.cases.map((c) => [c.id, c]));
   const checks = {
     exp0_fingerprintMatch: results.exp0.fingerprintMatch,
     exp0_completeDigestMatch: results.exp0.completeDigestMatch,
@@ -243,7 +256,8 @@ async function cmdVerify() {
       results.exp2.ticksAdvancedWhileAPending >= 2 &&
       results.exp2.bActionsWhileAPending >= 1 &&
       results.exp2.cActionsWhileAPending >= 1 &&
-      results.exp2.pendingTimersAfterDispose === 0,
+      results.exp2.pendingTimersAfterDispose === 0 &&
+      results.exp2.deferredZeroSyncSubmits === true,
     exp3_compactBcIsolation:
       results.exp3.bcDigestIdenticalAcrossAllVariants &&
       results.exp3.interruptSubcheck.aMemoryVersion === 1 &&
@@ -253,6 +267,11 @@ async function cmdVerify() {
       results.exp4.bushDepletedMidFlight.ok &&
       results.exp4.groundItemSnatchedMidFlight.ok &&
       results.exp4.liveContentionOnArrival.ok,
+    ce5_repeatedCrashIsolation: byId["CE-5_stop_resume"]?.p0RepeatedCrashOk === true,
+    ce5_freshWorkerRcptCounterSafe: byId["CE-5_stop_resume"]?.p0NaiveWorkerCounterOk === true,
+    ce6_aliasingMidVmFailClosed: byId["CE-6_mid_vm_aliasing_boundary"]?.ok === true,
+    ce7_worldDigestConfigSensitive: byId["CE-7_world_digest_config_sensitivity"]?.ok === true,
+    ce8_workerIsolationAndSyncBoundary: byId["CE-8_worker_isolation_and_sync_boundary"]?.ok === true,
     exp5_allCounterexamples: results.allCounterexamplesPassed,
   };
   const allOk = Object.values(checks).every(Boolean);

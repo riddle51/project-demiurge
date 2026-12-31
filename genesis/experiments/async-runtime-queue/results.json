@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "isRealModel": false,
   "provenance": "mock_offline_worker",
   "environment": {
@@ -8,6 +8,7 @@
   },
   "frozenConditions": {
     "baseCommit": "f63fd713e8e7454d7b9c19773f81bf3fd04b5253",
+    "priorAuditedCommit": "c0177507df1eb8a5c2b5be73f40d12be1ab3f5bd",
     "worldEngine": "genesis/experiments/creature-bootstrap-repair/sim.cjs",
     "adapterLayer": "genesis/experiments/creature-logos-integration-audit/adapter.cjs",
     "logosVm": "genesis/experiments/logos-creature-boundary/vm.cjs",
@@ -46,7 +47,7 @@
         "berriesConsumed": 12,
         "harvestConflicts": 6,
         "simFingerprint": "1e39c8ce",
-        "completeWorldDigest": "462bef790603a6127e2b2a2a00591dd684b8f1a87a3006c6b107885b0f6f211e",
+        "completeWorldDigest": "662bca595ffe3efd11b20a011b9dab205fa839c4dbbf06993ca543f48ef44c2b",
         "invariantsOk": true
       },
       {
@@ -61,7 +62,7 @@
         "berriesConsumed": 12,
         "harvestConflicts": 7,
         "simFingerprint": "f037932a",
-        "completeWorldDigest": "e46bb99a5ccd18fc8674cbdc98a6a9b6ec1da21eace91b3825945235325dc878",
+        "completeWorldDigest": "1d79d9408e71870ddb17ec3851c5a30c746ba99293293dacf26add898035a604",
         "invariantsOk": true
       },
       {
@@ -76,7 +77,7 @@
         "berriesConsumed": 12,
         "harvestConflicts": 6,
         "simFingerprint": "2c3d9881",
-        "completeWorldDigest": "a1b7e6b44ff4b9cd1918f3e8d377ae007af00d8cf9dcf4342f23d233c586fd02",
+        "completeWorldDigest": "de51e72bbb60f8238a9493a75fad9ca45a49f6e163111506d858f9a23570fab2",
         "invariantsOk": true
       },
       {
@@ -91,7 +92,7 @@
         "berriesConsumed": 12,
         "harvestConflicts": 6,
         "simFingerprint": "2c3d9881",
-        "completeWorldDigest": "a1b7e6b44ff4b9cd1918f3e8d377ae007af00d8cf9dcf4342f23d233c586fd02",
+        "completeWorldDigest": "de51e72bbb60f8238a9493a75fad9ca45a49f6e163111506d858f9a23570fab2",
         "invariantsOk": true
       },
       {
@@ -106,7 +107,7 @@
         "berriesConsumed": 4,
         "harvestConflicts": 0,
         "simFingerprint": "88a39985",
-        "completeWorldDigest": "802d3f9e593b4906c1ed754929a9133c73a182bd3765132170dde371a91cc0ae",
+        "completeWorldDigest": "38f89f0e1259ed1289750b8ffc6735165c3f6f7162e8108c0f74fd28655b31a9",
         "invariantsOk": true
       },
       {
@@ -121,7 +122,7 @@
         "berriesConsumed": 4,
         "harvestConflicts": 0,
         "simFingerprint": "a3b24965",
-        "completeWorldDigest": "da46fc6f32822f8041a5642c9a0b9c65f1a3e8c7cb64050980d2ae06342ca513",
+        "completeWorldDigest": "c826a60ad59179a8b5e4921065ae50c28f18941f9579057a066c79a1ba4de079",
         "invariantsOk": true
       },
       {
@@ -136,7 +137,7 @@
         "berriesConsumed": 4,
         "harvestConflicts": 0,
         "simFingerprint": "e80c71f0",
-        "completeWorldDigest": "50cbdfd2d8c7a819bf5e3a035b48ac181e14d954a97d84728372705f4e79d7ee",
+        "completeWorldDigest": "02b96ea089491f935bf173ede176a6f2ddf68500ae01510e994d8f72b9b4bc47",
         "invariantsOk": true
       },
       {
@@ -151,7 +152,7 @@
         "berriesConsumed": 4,
         "harvestConflicts": 0,
         "simFingerprint": "7c0ddff1",
-        "completeWorldDigest": "4ebab87a2ead26e3aecf74d10e12c99f4e79a6b3efc1e134ab2a91523738dd1f",
+        "completeWorldDigest": "91b266eeaa61c1d4d7549e741fad0fe0baa20ce0ccdb57ab0e48782a4eb02c0c",
         "invariantsOk": true
       }
     ]
@@ -160,16 +161,18 @@
     "name": "exp2_wall_clock_async",
     "isRealModel": false,
     "provenance": "mock_offline_worker",
+    "dispatchMode": "deferred",
+    "deferredZeroSyncSubmits": true,
     "tickIntervalMs": 20,
     "actorADelayMs": 95,
     "totalTicks": 10,
     "aDispatchedAtTick": 0,
     "aReceiptAppliedAtTick": 4,
-    "aWorkerElapsedMs": 95,
+    "aWorkerElapsedMs": 97,
     "ticksAdvancedWhileAPending": 4,
-    "bActionsWhileAPending": 4,
-    "cActionsWhileAPending": 4,
-    "peerActionsWhileAPending": 8,
+    "bActionsWhileAPending": 3,
+    "cActionsWhileAPending": 3,
+    "peerActionsWhileAPending": 6,
     "aActionsAfterReceipt": 6,
     "pendingTimersAfterDispose": 0,
     "invariantsOk": true
@@ -207,7 +210,7 @@
         "variant": "missing_timeout",
         "ticksRun": 12,
         "aMode": "dead",
-        "aCompactStatus": "failed",
+        "aCompactStatus": "unresolved_unknown",
         "aMemoryVersion": 0,
         "aCompactsDispatched": 1,
         "aWaitsWhileAsync": 9,
@@ -269,14 +272,15 @@
       {
         "id": "CE-1_stale",
         "staleEpochRejected": true,
-        "oldExpiredJobPresent": true,
+        "missingIdentityRejected": true,
         "staleSnapshotLagRejected": true,
         "staleDeadRejected": true,
         "ok": true
       },
       {
         "id": "CE-2_late",
-        "initialJobStatus": "expired",
+        "initialJobStatus": "expired_unknown",
+        "quarantinedAfterTimeout": true,
         "lateExpiredRejections": 1,
         "peersAlive": true,
         "ok": true
@@ -286,7 +290,8 @@
         "transportErrorRecovered": true,
         "compileErrorRecovered": true,
         "malformedCompactPreservedMemory": true,
-        "silentDropBoundedRetries": true,
+        "silentDropNoAutoResend": true,
+        "reconciledAndRecovered": true,
         "ok": true
       },
       {
@@ -300,15 +305,53 @@
       {
         "id": "CE-5_stop_resume",
         "usedSubprocesses": true,
+        "p0RepeatedCrashOk": true,
+        "run1JobId": "job-e5908219-g2-4",
+        "run2JobId": "job-19e91b72-g2-4",
+        "crossRunHarvestRejectedReason": "stale_incarnation",
+        "run2BerriesHarvested": 0,
+        "p0NaiveWorkerCounterOk": true,
+        "acceptedAfterResetCounter": 6,
+        "oldReplayRejectedReason": "duplicate",
+        "quarantineOk": true,
+        "zombieRejectedReason": "stale_incarnation",
         "gracefulWorldDigestMatch": true,
         "gracefulRuntimeDigestMatch": true,
-        "crashRecoveryGeneration": 2,
-        "abortedOrphanedJobs": [
-          "job-1"
+        "ok": true
+      },
+      {
+        "id": "CE-6_mid_vm_aliasing_boundary",
+        "rejectedMidVm": true,
+        "hasDroppedLiveVms": true,
+        "droppedLiveVmActors": [
+          "A",
+          "B",
+          "C"
         ],
-        "zombieRejectedReason": "stale_generation",
-        "preCrashDuplicateRejectedReason": "duplicate",
-        "bVmResumedSteps": "166->576",
+        "preserveRefusedDropped": true,
+        "vmClearedOnStop": true,
+        "vmDroppedEvents": 3,
+        "ok": true
+      },
+      {
+        "id": "CE-7_world_digest_config_sensitivity",
+        "halfLifeSensitive": true,
+        "sliceCostSensitive": true,
+        "berryNutritionSensitive": true,
+        "conflictCountsSensitive": true,
+        "heldItemTypeSensitive": true,
+        "ok": true
+      },
+      {
+        "id": "CE-8_worker_isolation_and_sync_boundary",
+        "argCountStrictlyTwo": true,
+        "requestFrozen": true,
+        "payloadFrozen": true,
+        "leakedPrivilegedKeys": [],
+        "mutationThrew": true,
+        "submitErrorContained": true,
+        "syncBlockWarningCount": 1,
+        "syncWarnLogged": true,
         "ok": true
       }
     ]

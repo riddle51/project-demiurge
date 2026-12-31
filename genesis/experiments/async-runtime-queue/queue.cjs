@@ -5,9 +5,18 @@
 // Sole LOGOS view/intent/receipt boundary: unmodified creature-logos-integration-audit/adapter.cjs
 // and unmodified logos-creature-boundary/{vm,parse_py,parse_js}.cjs.
 //
+// Structural invariants (schema v2, post independent audit of c0177507):
+// - Every runtime incarnation owns a unique incarnationId (UUID); jobId and idempotencyKey bind
+//   (incarnationId, runGeneration, actorId, kind, epoch, dispatchTick, jobSeq).
+// - Receipt deduplication is scoped to (incarnationId, jobId, receiptId) plus job idempotencyKey
+//   so fresh workers resetting their own receipt counters never collide with prior jobs.
+// - Unknown outcomes (timeout expiry or crash/stop recovery) are quarantined by default and never
+//   auto-resent until explicitly reconciled via reconcileUnknownJob().
+// - Workers receive strictly (frozenRequest, deliver) — never rt, world, other Creatures, or grants.
+// - Supports immediate or deferred (setImmediate) dispatch and monitors synchronous submit duration.
+//
 // No Dream mechanism and no formal sleep-recovery, hunger, zero-energy, or stimulus-threshold
-// rules are implemented here. While sleeping, compacting, or awaiting a model receipt, the body
-// submits { op: "wait" } to sim.cjs; sleep/compact/wake signals enter strictly via external hooks.
+// rules are implemented here.
 //
 // Provenance (per AGENTS.md):
 // - Adapted from genesis/experiments/creature-bootstrap-repair/sim.cjs (480c969528af5bb0675ff53ecc731bef16c8a74a)
@@ -18,13 +27,15 @@
 // - Original project research design; zero external dependencies, zero paid model calls, zero credential access.
 "use strict";
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { performance } = require("node:perf_hooks");
 
 const repairSim = require("../creature-bootstrap-repair/sim.cjs");
 const adapter = require("../creature-logos-integration-audit/adapter.cjs");
 const logosVm = require("../logos-creature-boundary/vm.cjs");
-const { compileLogosSource } = require("./checkpoint.cjs");
+const { compileLogosSource, canonicalJson, sha256Hex } = require("./checkpoint.cjs");
 
 const TERMINAL_VM_STATUSES = new Set(["done", "return", "horizon", "fault"]);
 
@@ -32,20 +43,26 @@ function deepFreeze(value) {
   return adapter.deepFreeze(value);
 }
 
+function makeReceiptKey(incarnationId, jobId, receiptId) {
+  return `${incarnationId}:${jobId}:${receiptId}`;
+}
+
 function createCreatureSlot(bodySpec) {
   return {
     id: bodySpec.id,
     spawn: { x: bodySpec.x, z: bodySpec.z },
-    mode: "idle", // "idle" | "program_running" | "awaiting_wake" | "sleeping" | "dead"
+    mode: "idle", // "idle" | "program_running" | "awaiting_wake" | "sleeping" | "unresolved_recovery" | "dead"
     vm: null, // null | { source, lang, proc }
     queuedIntent: null, // null | { intent, jobId, receiptId, dispatchedTick }
     memorySummary: "",
     memoryVersion: 0,
-    compactStatus: "none", // "none" | "pending" | "ok" | "failed" | "aborted"
+    compactStatus: "none", // "none" | "pending" | "ok" | "failed" | "aborted" | "unresolved_unknown"
     activeWakeEpoch: 0,
     activeCompactEpoch: 0,
     activeWakeJobId: null,
     activeCompactJobId: null,
+    unresolvedWake: null,
+    unresolvedCompact: null,
     wakeRetries: 0,
     nextWakeEligibleTick: 0,
     stats: {
@@ -81,6 +98,9 @@ function createRuntime(config, options = {}) {
     maxWakeRetries: options.maxWakeRetries ?? 3,
     retryBackoffTicks: options.retryBackoffTicks ?? 1,
     maxCompactSummaryLen: options.maxCompactSummaryLen ?? 256,
+    autoRetryOnUnknown: options.autoRetryOnUnknown ?? false,
+    dispatchMode: options.dispatchMode ?? "immediate", // "immediate" | "deferred"
+    maxSyncSubmitMs: options.maxSyncSubmitMs ?? 10,
     stalePolicy: {
       maxTickLag: options.stalePolicy?.maxTickLag ?? null,
       invalidateOnSelfMoved: options.stalePolicy?.invalidateOnSelfMoved ?? false,
@@ -90,6 +110,8 @@ function createRuntime(config, options = {}) {
   return {
     world,
     startTick: world.tick,
+    incarnationId: options.incarnationId || crypto.randomUUID(),
+    previousIncarnationIds: [],
     runGeneration: options.runGeneration ?? 1,
     options: rtOptions,
     creatures,
@@ -98,8 +120,11 @@ function createRuntime(config, options = {}) {
       nextDeliverySeq: 1,
       jobs: new Map(),
       pendingInbox: [], // [{ readyAtTick, deliverySeq, wallTimeMs, receipt }]
-      seenReceiptIds: new Set(),
+      seenReceiptKeys: new Set(),
+      appliedIdempotencyKeys: new Set(),
       globalRejections: {},
+      syncBlockWarnings: 0,
+      lastTickSyncSubmits: 0,
     },
     worker: options.worker ?? null,
     tickLog: [],
@@ -120,6 +145,7 @@ function recordRejection(rt, actorId, receipt, reason, detail = {}) {
     actorId: actorId ?? null,
     jobId: receipt?.jobId ?? null,
     receiptId: receipt?.receiptId ?? null,
+    incarnationId: receipt?.incarnationId ?? null,
     reason,
     ...detail,
   });
@@ -141,7 +167,6 @@ function submitImmediateReceipt(rt, receipt) {
   return processReceipt(rt, receipt);
 }
 
-// Clear active slot pointer when a job reaches a terminal state without disturbing unrelated jobs.
 function clearJobPointer(slot, job) {
   if (!slot) return;
   if (job.kind === "compact") {
@@ -152,55 +177,116 @@ function clearJobPointer(slot, job) {
   }
 }
 
-// Strict ordered receipt admission gate. Never mutates world physics directly;
+function quarantineUnknownOutcome(rt, slot, job, reason) {
+  if (!slot) return;
+  if (job.kind === "compact") {
+    slot.unresolvedCompact = {
+      jobId: job.jobId,
+      idempotencyKey: job.idempotencyKey,
+      oldIncarnationId: job.incarnationId,
+      kind: job.kind,
+      reason,
+      atTick: rt.world.tick,
+    };
+    slot.compactStatus = "unresolved_unknown";
+  } else {
+    slot.unresolvedWake = {
+      jobId: job.jobId,
+      idempotencyKey: job.idempotencyKey,
+      oldIncarnationId: job.incarnationId,
+      kind: job.kind,
+      reason,
+      atTick: rt.world.tick,
+    };
+    if (slot.mode !== "dead") slot.mode = "unresolved_recovery";
+  }
+  rt.auditLog.push({
+    tick: rt.world.tick,
+    kind: "job_quarantined_unknown",
+    actorId: slot.id,
+    jobId: job.jobId,
+    jobKind: job.kind,
+    reason,
+  });
+}
+
+// Strict fail-closed receipt admission gate. Never mutates world physics directly;
 // wake_intent only queues an intent for settlement-time re-verification inside sim.cjs.
 function processReceipt(rt, receipt, hooks = {}) {
   if (!receipt || typeof receipt !== "object") {
     return recordRejection(rt, null, receipt, "malformed_receipt");
   }
-  const receiptId = receipt.receiptId;
-  const jobId = receipt.jobId;
-  const actorId = receipt.actorId;
+  const { receiptId, jobId, actorId, incarnationId, runGeneration, epoch, idempotencyKey } = receipt;
 
-  // 1. Deduplication by receiptId
-  if (typeof receiptId === "string" && rt.queue.seenReceiptIds.has(receiptId)) {
+  // 0. Required identity fields (fail closed; no optional runGeneration bypass)
+  if (
+    typeof receiptId !== "string" ||
+    !receiptId ||
+    typeof jobId !== "string" ||
+    !jobId ||
+    typeof actorId !== "string" ||
+    !actorId ||
+    typeof incarnationId !== "string" ||
+    !incarnationId ||
+    !Number.isInteger(runGeneration) ||
+    !Number.isInteger(epoch)
+  ) {
+    return recordRejection(rt, typeof actorId === "string" ? actorId : null, receipt, "missing_identity");
+  }
+
+  // 1. Scoped deduplication: (incarnationId, jobId, receiptId)
+  const receiptKey = makeReceiptKey(incarnationId, jobId, receiptId);
+  if (rt.queue.seenReceiptKeys.has(receiptKey)) {
     return recordRejection(rt, actorId, receipt, "duplicate");
   }
 
-  // 2. Job existence & actor ownership match
-  const job = typeof jobId === "string" ? rt.queue.jobs.get(jobId) : null;
+  // 2. Incarnation & process generation match
+  if (incarnationId !== rt.incarnationId) {
+    return recordRejection(rt, actorId, receipt, "stale_incarnation", {
+      expectedIncarnation: rt.incarnationId,
+      gotIncarnation: incarnationId,
+    });
+  }
+  if (runGeneration !== rt.runGeneration) {
+    return recordRejection(rt, actorId, receipt, "stale_generation", {
+      expectedGeneration: rt.runGeneration,
+      gotGeneration: runGeneration,
+    });
+  }
+
+  // 3. Job existence, actor ownership & idempotency key match
+  const job = rt.queue.jobs.get(jobId);
   if (!job) {
     return recordRejection(rt, actorId, receipt, "unknown_job");
   }
   if (job.actorId !== actorId) {
     return recordRejection(rt, actorId, receipt, "actor_mismatch", { expectedActor: job.actorId });
   }
+  if (idempotencyKey !== undefined && idempotencyKey !== job.idempotencyKey) {
+    return recordRejection(rt, actorId, receipt, "idempotency_key_mismatch");
+  }
+
   const slot = rt.creatures.get(job.actorId);
   const body = rt.world.bodies.get(job.actorId);
 
-  // 3. Terminal job check
+  // 4. Terminal job & applied idempotencyKey check
   if (job.status !== "in_flight") {
-    if (job.status === "applied") {
+    if (job.status === "applied" || rt.queue.appliedIdempotencyKeys.has(job.idempotencyKey)) {
       return recordRejection(rt, job.actorId, receipt, "duplicate_job_terminal");
     }
-    if (job.status === "expired") {
+    if (job.status === "expired_unknown") {
       return recordRejection(rt, job.actorId, receipt, "late_expired");
     }
     if (job.status === "cancelled_dead") {
       return recordRejection(rt, job.actorId, receipt, "stale_dead");
     }
-    if (job.status === "aborted_process_stop") {
-      return recordRejection(rt, job.actorId, receipt, "stale_generation");
+    if (job.status === "unknown_outcome_stopped") {
+      return recordRejection(rt, job.actorId, receipt, "stale_incarnation");
     }
     return recordRejection(rt, job.actorId, receipt, "stale_superseded", { jobStatus: job.status });
   }
-
-  // 4. Process generation check
-  if (receipt.runGeneration !== undefined && receipt.runGeneration !== rt.runGeneration) {
-    return recordRejection(rt, job.actorId, receipt, "stale_generation", {
-      expectedGeneration: rt.runGeneration,
-      gotGeneration: receipt.runGeneration,
-    });
+  if (rt.queue.appliedIdempotencyKeys.has(job.idempotencyKey)) {
+    return recordRejection(rt, job.actorId, receipt, "duplicate_job_terminal");
   }
 
   // 5. Liveness check
@@ -214,26 +300,29 @@ function processReceipt(rt, receipt, hooks = {}) {
 
   // 6. Epoch check
   const activeEpoch = job.kind === "compact" ? slot.activeCompactEpoch : slot.activeWakeEpoch;
-  if (receipt.epoch !== activeEpoch || job.epoch !== receipt.epoch) {
+  if (epoch !== activeEpoch || job.epoch !== epoch) {
     return recordRejection(rt, job.actorId, receipt, "stale_epoch", {
       expectedEpoch: activeEpoch,
-      gotEpoch: receipt.epoch,
+      gotEpoch: epoch,
     });
   }
 
   // 7. Deadline / Late check
   if (rt.world.tick > job.deadlineTick) {
-    job.status = "expired";
+    job.status = "expired_unknown";
     job.resolvedTick = rt.world.tick;
-    job.resolutionReason = "late_expired";
+    job.resolutionReason = "late_expired_unknown_outcome";
     clearJobPointer(slot, job);
-    if (job.kind === "compact") {
-      slot.stats.compactsExpired += 1;
-      slot.compactStatus = "failed";
+    if (job.kind === "compact") slot.stats.compactsExpired += 1;
+    else slot.stats.wakesExpired += 1;
+    if (rt.options.autoRetryOnUnknown) {
+      if (job.kind === "compact") slot.compactStatus = "failed";
+      else {
+        slot.wakeRetries += 1;
+        slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
+      }
     } else {
-      slot.stats.wakesExpired += 1;
-      slot.wakeRetries += 1;
-      slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
+      quarantineUnknownOutcome(rt, slot, job, "late_expired_unknown_outcome");
     }
     return recordRejection(rt, job.actorId, receipt, "late_expired", {
       deadlineTick: job.deadlineTick,
@@ -294,7 +383,7 @@ function processReceipt(rt, receipt, hooks = {}) {
       actorId: job.actorId,
       jobId: job.jobId,
       jobKind: job.kind,
-      receiptId: receiptId ?? null,
+      receiptId,
       reason: job.resolutionReason,
     });
     return { accepted: false, reason: job.resolutionReason };
@@ -323,9 +412,7 @@ function processReceipt(rt, receipt, hooks = {}) {
       slot.wakeRetries += 1;
       slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
       clearJobPointer(slot, job);
-      return recordRejection(rt, job.actorId, receipt, "compile_error", {
-        message: err.message,
-      });
+      return recordRejection(rt, job.actorId, receipt, "compile_error", { message: err.message });
     }
     const proc = logosVm.start(compiled, {
       maxTicks: receipt.maxTicks ?? rt.options.maxTicksPerWake,
@@ -351,7 +438,7 @@ function processReceipt(rt, receipt, hooks = {}) {
     slot.queuedIntent = {
       intent: JSON.parse(JSON.stringify(intent)),
       jobId: job.jobId,
-      receiptId: receiptId ?? null,
+      receiptId,
       dispatchedTick: job.dispatchTick,
     };
     slot.activeWakeJobId = null;
@@ -398,19 +485,20 @@ function processReceipt(rt, receipt, hooks = {}) {
   job.status = "applied";
   job.resolvedTick = rt.world.tick;
   job.resolutionReason = "applied";
-  if (typeof receiptId === "string") {
-    rt.queue.seenReceiptIds.add(receiptId);
-  }
+  rt.queue.seenReceiptKeys.add(receiptKey);
+  rt.queue.appliedIdempotencyKeys.add(job.idempotencyKey);
   rt.auditLog.push({
     tick: rt.world.tick,
     kind: "receipt_applied",
     actorId: job.actorId,
     jobId: job.jobId,
+    idempotencyKey: job.idempotencyKey,
     jobKind: job.kind,
-    receiptId: receiptId ?? null,
+    receiptId,
+    receiptKey,
     dispatchTick: job.dispatchTick,
   });
-  return { accepted: true, jobId: job.jobId, kind: job.kind };
+  return { accepted: true, jobId: job.jobId, idempotencyKey: job.idempotencyKey, kind: job.kind };
 }
 
 function drainReadyReceipts(rt, hooks = {}) {
@@ -434,19 +522,22 @@ function sweepExpiredJobs(rt) {
   for (const job of rt.queue.jobs.values()) {
     if (job.status !== "in_flight") continue;
     if (rt.world.tick >= job.deadlineTick) {
-      job.status = "expired";
+      job.status = "expired_unknown";
       job.resolvedTick = rt.world.tick;
-      job.resolutionReason = "timeout";
+      job.resolutionReason = "timeout_unknown_outcome";
       const slot = rt.creatures.get(job.actorId);
       clearJobPointer(slot, job);
       if (slot) {
-        if (job.kind === "compact") {
-          slot.stats.compactsExpired += 1;
-          slot.compactStatus = "failed";
+        if (job.kind === "compact") slot.stats.compactsExpired += 1;
+        else slot.stats.wakesExpired += 1;
+        if (rt.options.autoRetryOnUnknown) {
+          if (job.kind === "compact") slot.compactStatus = "failed";
+          else {
+            slot.wakeRetries += 1;
+            slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
+          }
         } else {
-          slot.stats.wakesExpired += 1;
-          slot.wakeRetries += 1;
-          slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
+          quarantineUnknownOutcome(rt, slot, job, "timeout_unknown_outcome");
         }
       }
       rt.auditLog.push({
@@ -461,6 +552,116 @@ function sweepExpiredJobs(rt) {
     }
   }
   return expired;
+}
+
+// Explicit operator/reconciler gate to resolve a quarantined unknown-outcome job
+// without automatic blind re-dispatch.
+function reconcileUnknownJob(rt, actorId, lane, { outcome, receipt = null } = {}) {
+  const slot = rt.creatures.get(actorId);
+  const body = rt.world.bodies.get(actorId);
+  if (!slot || !body || !body.alive) return { ok: false, reason: "actor_dead_or_missing" };
+  const isCompact = lane === "compact";
+  const unresolved = isCompact ? slot.unresolvedCompact : slot.unresolvedWake;
+  if (!unresolved) return { ok: false, reason: "no_unresolved_job" };
+
+  if (outcome === "confirmed_absent" || outcome === "confirmed_failed") {
+    if (isCompact) {
+      slot.unresolvedCompact = null;
+      slot.activeCompactEpoch += 1;
+      slot.compactStatus = outcome === "confirmed_absent" ? "none" : "failed";
+    } else {
+      slot.unresolvedWake = null;
+      slot.activeWakeEpoch += 1;
+      slot.mode = "idle";
+      slot.nextWakeEligibleTick = rt.world.tick;
+    }
+    rt.auditLog.push({
+      tick: rt.world.tick,
+      kind: "unknown_job_reconciled",
+      actorId,
+      lane,
+      jobId: unresolved.jobId,
+      outcome,
+    });
+    return { ok: true, outcome };
+  }
+
+  if (outcome === "apply_reconciled") {
+    if (!receipt || typeof receipt !== "object") {
+      return { ok: false, reason: "missing_receipt" };
+    }
+    if (rt.queue.appliedIdempotencyKeys.has(unresolved.idempotencyKey)) {
+      return { ok: false, reason: "duplicate_idempotency_key" };
+    }
+    if (isCompact) {
+      const valid =
+        receipt.valid === true &&
+        typeof receipt.memorySummary === "string" &&
+        receipt.memorySummary.trim().length > 0 &&
+        receipt.memorySummary.length <= rt.options.maxCompactSummaryLen;
+      if (!valid) return { ok: false, reason: "malformed_compact" };
+      slot.memorySummary = receipt.memorySummary;
+      slot.memoryVersion += 1;
+      slot.compactStatus = "ok";
+      slot.unresolvedCompact = null;
+      slot.stats.compactsAccepted += 1;
+    } else if (unresolved.kind === "wake_intent") {
+      if (!receipt.intent || typeof receipt.intent !== "object" || typeof receipt.intent.op !== "string") {
+        return { ok: false, reason: "malformed_intent" };
+      }
+      slot.queuedIntent = {
+        intent: JSON.parse(JSON.stringify(receipt.intent)),
+        jobId: unresolved.jobId,
+        receiptId: receipt.receiptId ?? null,
+        dispatchedTick: unresolved.atTick,
+      };
+      slot.unresolvedWake = null;
+      slot.mode = "idle";
+      slot.stats.wakesAccepted += 1;
+    } else {
+      if (typeof receipt.source !== "string" || !receipt.source.trim()) {
+        return { ok: false, reason: "missing_source" };
+      }
+      const lang = receipt.lang || "py";
+      const compiled = compileLogosSource(receipt.source, lang);
+      slot.vm = {
+        source: receipt.source,
+        lang,
+        proc: logosVm.start(compiled, {
+          maxTicks: receipt.maxTicks ?? rt.options.maxTicksPerWake,
+          fuel: receipt.fuel ?? rt.options.fuel,
+        }),
+      };
+      slot.unresolvedWake = null;
+      slot.mode = "program_running";
+      slot.stats.wakesAccepted += 1;
+    }
+
+    const oldJob = rt.queue.jobs.get(unresolved.jobId);
+    if (oldJob) {
+      oldJob.status = "applied";
+      oldJob.resolvedTick = rt.world.tick;
+      oldJob.resolutionReason = "reconciled_applied";
+    }
+    rt.queue.appliedIdempotencyKeys.add(unresolved.idempotencyKey);
+    if (typeof receipt.receiptId === "string" && receipt.receiptId) {
+      rt.queue.seenReceiptKeys.add(
+        makeReceiptKey(unresolved.oldIncarnationId, unresolved.jobId, receipt.receiptId)
+      );
+    }
+    rt.auditLog.push({
+      tick: rt.world.tick,
+      kind: "unknown_job_reconciled",
+      actorId,
+      lane,
+      jobId: unresolved.jobId,
+      idempotencyKey: unresolved.idempotencyKey,
+      outcome,
+    });
+    return { ok: true, outcome };
+  }
+
+  return { ok: false, reason: "invalid_outcome" };
 }
 
 function enterSleep(rt, actorId, reason = "external_sleep_hook") {
@@ -489,7 +690,11 @@ function wakeCreature(rt, actorId, reason = "external_wake_hook", { cancelCompac
     slot.compactStatus = "aborted";
   }
   if (slot.mode === "sleeping") {
-    slot.mode = slot.vm && !TERMINAL_VM_STATUSES.has(slot.vm.proc.status) ? "program_running" : "idle";
+    slot.mode = slot.unresolvedWake
+      ? "unresolved_recovery"
+      : slot.vm && !TERMINAL_VM_STATUSES.has(slot.vm.proc.status)
+      ? "program_running"
+      : "idle";
     rt.auditLog.push({ tick: rt.world.tick, kind: "creature_woken", actorId, reason });
     return true;
   }
@@ -504,27 +709,103 @@ function revokeGrant(rt, actorId, op) {
   return true;
 }
 
+function invokeWorkerSubmit(rt, job, frozenRequest, deliver) {
+  const start = performance.now();
+  try {
+    // Strictly 2 arguments: immutable request + opaque deliver callback. Never passes rt/world.
+    const maybePromise = rt.worker.submit(frozenRequest, deliver);
+    const elapsedMs = performance.now() - start;
+    if (elapsedMs > rt.options.maxSyncSubmitMs) {
+      rt.queue.syncBlockWarnings += 1;
+      rt.auditLog.push({
+        tick: rt.world.tick,
+        kind: "worker_sync_block_warning",
+        actorId: job.actorId,
+        jobId: job.jobId,
+        elapsedMs: Math.round(elapsedMs * 100) / 100,
+        maxSyncSubmitMs: rt.options.maxSyncSubmitMs,
+      });
+    }
+    if (maybePromise && typeof maybePromise.then === "function") {
+      maybePromise.then(null, (err) => {
+        scheduleReceipt(
+          rt,
+          {
+            receiptId: `err-${job.jobId}`,
+            jobId: job.jobId,
+            idempotencyKey: job.idempotencyKey,
+            actorId: job.actorId,
+            incarnationId: job.incarnationId,
+            runGeneration: job.runGeneration,
+            epoch: job.epoch,
+            ok: false,
+            error: `worker_submit_async_error: ${err?.message || String(err)}`,
+          },
+          rt.world.tick
+        );
+      });
+    }
+  } catch (err) {
+    const slot = rt.creatures.get(job.actorId);
+    job.status = "failed";
+    job.resolvedTick = rt.world.tick;
+    job.resolutionReason = "worker_submit_error";
+    clearJobPointer(slot, job);
+    if (slot) {
+      if (job.kind === "compact") {
+        slot.stats.compactsFailed += 1;
+        slot.compactStatus = "failed";
+      } else {
+        slot.stats.wakesFailed += 1;
+        slot.wakeRetries += 1;
+        slot.nextWakeEligibleTick = rt.world.tick + rt.options.retryBackoffTicks;
+      }
+    }
+    rt.auditLog.push({
+      tick: rt.world.tick,
+      kind: "worker_submit_error",
+      actorId: job.actorId,
+      jobId: job.jobId,
+      message: err?.message || String(err),
+    });
+  }
+}
+
 function dispatchJob(rt, slot, kind, payload, stalePolicyOverride = null) {
   const body = rt.world.bodies.get(slot.id);
-  const jobId = `job-${rt.queue.nextJobSeq++}`;
+  const jobSeq = rt.queue.nextJobSeq++;
   const isCompact = kind === "compact";
   const epoch = isCompact ? ++slot.activeCompactEpoch : ++slot.activeWakeEpoch;
   const timeoutTicks = isCompact ? rt.options.compactTimeoutTicks : rt.options.timeoutTicks;
+  const jobId = `job-${rt.incarnationId.slice(0, 8)}-g${rt.runGeneration}-${jobSeq}`;
+  const idempotencyKey = sha256Hex(
+    canonicalJson({
+      incarnationId: rt.incarnationId,
+      runGeneration: rt.runGeneration,
+      actorId: slot.id,
+      kind,
+      epoch,
+      dispatchTick: rt.world.tick,
+      jobSeq,
+    })
+  );
 
+  const frozenPayload = deepFreeze(JSON.parse(JSON.stringify(payload)));
   const job = {
+    incarnationId: rt.incarnationId,
+    runGeneration: rt.runGeneration,
     jobId,
+    idempotencyKey,
     kind,
     actorId: slot.id,
-    runGeneration: rt.runGeneration,
     epoch,
     dispatchTick: rt.world.tick,
     deadlineTick: rt.world.tick + timeoutTicks,
     snapshotTick: rt.world.tick,
     snapshotPos: { x: body.x, z: body.z },
-    snapshotGrants: { ...body.grants },
     stalePolicy: stalePolicyOverride ? { ...stalePolicyOverride } : { ...rt.options.stalePolicy },
     status: "in_flight",
-    payload: deepFreeze(payload),
+    payload: frozenPayload,
     resolvedTick: null,
     resolutionReason: null,
   };
@@ -544,17 +825,42 @@ function dispatchJob(rt, slot, kind, payload, stalePolicyOverride = null) {
     tick: rt.world.tick,
     kind: "job_dispatched",
     actorId: slot.id,
+    incarnationId: rt.incarnationId,
+    runGeneration: rt.runGeneration,
     jobId,
+    idempotencyKey,
     jobKind: kind,
     epoch,
     deadlineTick: job.deadlineTick,
   });
 
   if (rt.worker && typeof rt.worker.submit === "function") {
-    const deliver = (receipt, { readyAtTick = rt.world.tick, wallTimeMs = Date.now() } = {}) => {
-      scheduleReceipt(rt, receipt, readyAtTick, wallTimeMs);
+    const frozenRequest = deepFreeze({
+      incarnationId: job.incarnationId,
+      runGeneration: job.runGeneration,
+      jobId: job.jobId,
+      idempotencyKey: job.idempotencyKey,
+      kind: job.kind,
+      actorId: job.actorId,
+      epoch: job.epoch,
+      dispatchTick: job.dispatchTick,
+      deadlineTick: job.deadlineTick,
+      payload: JSON.parse(JSON.stringify(payload)),
+    });
+    const deliver = (receipt, opts = {}) => {
+      const readyAtTick = opts.readyAtTick !== undefined ? opts.readyAtTick : rt.world.tick;
+      if (readyAtTick < job.dispatchTick) {
+        throw new Error(`Receipt readyAtTick (${readyAtTick}) cannot precede dispatchTick (${job.dispatchTick})`);
+      }
+      scheduleReceipt(rt, receipt, readyAtTick, opts.wallTimeMs ?? Date.now());
     };
-    rt.worker.submit(job, deliver, rt);
+
+    if (rt.options.dispatchMode === "deferred") {
+      setImmediate(() => invokeWorkerSubmit(rt, job, frozenRequest, deliver));
+    } else {
+      rt.queue.lastTickSyncSubmits += 1;
+      invokeWorkerSubmit(rt, job, frozenRequest, deliver);
+    }
   }
   return job;
 }
@@ -564,6 +870,9 @@ function verifyRuntimeInvariants(rt) {
   const inflightCompactByActor = new Map();
 
   for (const job of rt.queue.jobs.values()) {
+    if (job.status === "applied" && !rt.queue.appliedIdempotencyKeys.has(job.idempotencyKey)) {
+      throw new Error(`Applied job ${job.jobId} missing idempotencyKey in appliedIdempotencyKeys`);
+    }
     if (job.status !== "in_flight") continue;
     const body = rt.world.bodies.get(job.actorId);
     if (!body || !body.alive) {
@@ -586,10 +895,22 @@ function verifyRuntimeInvariants(rt) {
     const body = rt.world.bodies.get(slot.id);
     if (!body.alive) {
       if (slot.mode !== "dead") throw new Error(`Dead body ${slot.id} has mode=${slot.mode}`);
-      if (slot.activeWakeJobId || slot.activeCompactJobId || slot.queuedIntent) {
-        throw new Error(`Dead body ${slot.id} retains active job or queued intent`);
+      if (
+        slot.activeWakeJobId ||
+        slot.activeCompactJobId ||
+        slot.queuedIntent ||
+        slot.unresolvedWake ||
+        slot.unresolvedCompact
+      ) {
+        throw new Error(`Dead body ${slot.id} retains active job, unresolved hold, or queued intent`);
       }
       continue;
+    }
+    if (slot.mode === "unresolved_recovery" && !slot.unresolvedWake) {
+      throw new Error(`Actor ${slot.id} in unresolved_recovery without unresolvedWake`);
+    }
+    if (slot.unresolvedWake && slot.mode !== "unresolved_recovery" && slot.mode !== "sleeping") {
+      throw new Error(`Actor ${slot.id} has unresolvedWake but mode=${slot.mode}`);
     }
     if (slot.activeWakeJobId) {
       const j = rt.queue.jobs.get(slot.activeWakeJobId);
@@ -605,35 +926,28 @@ function verifyRuntimeInvariants(rt) {
     }
   }
 
-  // Every applied job with a receiptId recorded in auditLog must stay in seenReceiptIds.
   for (const entry of rt.auditLog) {
-    if (entry.kind === "receipt_applied" && typeof entry.receiptId === "string") {
-      if (!rt.queue.seenReceiptIds.has(entry.receiptId)) {
-        throw new Error(`Applied receiptId ${entry.receiptId} missing from seenReceiptIds`);
+    if (entry.kind === "receipt_applied" && typeof entry.receiptKey === "string") {
+      if (!rt.queue.seenReceiptKeys.has(entry.receiptKey)) {
+        throw new Error(`Applied receiptKey ${entry.receiptKey} missing from seenReceiptKeys`);
       }
     }
   }
   return true;
 }
 
-// Execute one non-blocking World Tick with strict 4-phase runtime ordering:
-//   Phase 1: Drain arrived receipts ready at current tick
-//   Phase 2: Sweep timed-out in_flight jobs
-//   Phase 3: Apply external boundary hooks, dispatch async wake/compact jobs (spatial order),
-//            and immediately drain any zero-delay mock receipts ready at current tick
-//   Phase 4: Execute ready local VMs / queued intents via unmodified repairSim.stepTick(),
-//            deliver normalized settlement receipts, sync deaths, verify invariants, log tick
 function stepRuntimeTick(rt, hooks = {}) {
   const tickStart = rt.world.tick;
   const wallStartMs = Date.now();
+  rt.queue.lastTickSyncSubmits = 0;
 
-  // Phase 1
+  // Phase 1: Drain arrived receipts ready at current tick
   const drainedPhase1 = drainReadyReceipts(rt, hooks);
 
-  // Phase 2
+  // Phase 2: Sweep timed-out in_flight jobs (quarantined as unknown by default)
   const expiredIds = sweepExpiredJobs(rt);
 
-  // Phase 3
+  // Phase 3: External hooks & spatial-order async dispatch
   if (hooks.onTickStart) hooks.onTickStart(rt, tickStart);
 
   const aliveBodies = [...rt.world.bodies.values()]
@@ -645,10 +959,10 @@ function stepRuntimeTick(rt, hooks = {}) {
     const slot = rt.creatures.get(body.id);
     if (!slot || slot.mode === "dead") continue;
 
-    // External Compact trigger (only while sleeping; no formal sleep/stimulus threshold hardcoded)
     const wantCompact =
       slot.mode === "sleeping" &&
       !slot.activeCompactJobId &&
+      !slot.unresolvedCompact &&
       slot.compactStatus === "none" &&
       (hooks.shouldCompact ? hooks.shouldCompact(rt, slot) : true);
 
@@ -661,10 +975,11 @@ function stepRuntimeTick(rt, hooks = {}) {
       dispatchedIds.push(compactJob.jobId);
     }
 
-    // Wake dispatch (never blocks world tick; only when awake, no active wake, no queued intent)
     const vmNeedsWake = !slot.vm || TERMINAL_VM_STATUSES.has(slot.vm.proc.status);
     const wakeEligible =
       slot.mode !== "sleeping" &&
+      slot.mode !== "unresolved_recovery" &&
+      !slot.unresolvedWake &&
       !slot.activeWakeJobId &&
       !slot.queuedIntent &&
       vmNeedsWake &&
@@ -735,7 +1050,6 @@ function stepRuntimeTick(rt, hooks = {}) {
     throw new Error(`Tick did not advance monotonically: ${tickStart} -> ${rt.world.tick}`);
   }
 
-  // Deliver settlement receipts back to VMs & synchronize deaths
   const tickEvents = rt.world.events.slice(eventStart);
   const outcomes = {};
   for (const body of rt.world.bodies.values()) {
@@ -750,6 +1064,8 @@ function stepRuntimeTick(rt, hooks = {}) {
     if (!body.alive && slot.mode !== "dead") {
       slot.mode = "dead";
       slot.queuedIntent = null;
+      slot.unresolvedWake = null;
+      slot.unresolvedCompact = null;
       for (const jobId of [slot.activeWakeJobId, slot.activeCompactJobId]) {
         if (!jobId) continue;
         const job = rt.queue.jobs.get(jobId);
@@ -782,6 +1098,8 @@ function stepRuntimeTick(rt, hooks = {}) {
     receiptsDrained: drainedPhase1.length + drainedPhase3.length,
     dispatchedIds,
     expiredIds,
+    syncSubmitsInTick: rt.queue.lastTickSyncSubmits,
+    syncBlockWarnings: rt.queue.syncBlockWarnings,
     inFlightAfterTick: inFlightJobs,
     actors: outcomes,
     eventCount: tickEvents.length,
@@ -829,26 +1147,33 @@ function createSummary(rt) {
       mode: slot.mode,
       memoryVersion: slot.memoryVersion,
       compactStatus: slot.compactStatus,
+      unresolvedWake: slot.unresolvedWake,
+      unresolvedCompact: slot.unresolvedCompact,
       stats: slot.stats,
     };
   }
   return {
     tick: rt.world.tick,
+    incarnationId: rt.incarnationId,
+    previousIncarnationIds: [...rt.previousIncarnationIds],
     runGeneration: rt.runGeneration,
     simFingerprint: repairSim.fingerprint(rt.world),
     stats: { ...rt.world.stats },
     creatures,
     totalJobs: rt.queue.jobs.size,
     inFlightCount: [...rt.queue.jobs.values()].filter((j) => j.status === "in_flight").length,
+    syncBlockWarnings: rt.queue.syncBlockWarnings,
     globalRejections: { ...rt.queue.globalRejections },
   };
 }
 
 module.exports = {
   createRuntime,
+  makeReceiptKey,
   scheduleReceipt,
   submitImmediateReceipt,
   processReceipt,
+  reconcileUnknownJob,
   enterSleep,
   wakeCreature,
   revokeGrant,

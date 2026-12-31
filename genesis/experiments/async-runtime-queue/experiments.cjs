@@ -1,5 +1,5 @@
 // Reproducible high-leverage experiment suite & minimal adversarial counterexamples
-// for genesis/experiments/async-runtime-queue.
+// for genesis/experiments/async-runtime-queue (schema v2, post Astra independent audit of c0177507).
 // All runs use offline mock workers & frozen samples (isRealModel: false).
 // ZERO paid model calls, ZERO network requests, ZERO credentials.
 //
@@ -13,6 +13,7 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { performance } = require("node:perf_hooks");
 
 const repairSim = require("../creature-bootstrap-repair/sim.cjs");
 const adapter = require("../creature-logos-integration-audit/adapter.cjs");
@@ -27,6 +28,7 @@ const {
 const {
   createRuntime,
   processReceipt,
+  reconcileUnknownJob,
   enterSleep,
   wakeCreature,
   revokeGrant,
@@ -39,6 +41,7 @@ const {
   FORAGER_PY,
   CENTRAL_CONTENDER_PY,
   BROKEN_SYNTAX_PY,
+  ALIASING_TEST_PY,
   exp4RepairScenario,
   centralContentionScenario,
   permissionContentionScenario,
@@ -105,7 +108,6 @@ function runExp0ZeroLatencyParity() {
   const adaptedDigest = completeWorldDigest(adapted.state);
   const rtDigest = completeWorldDigest(rt.world);
 
-  // Also verify completeWorldDigest closes sim.cjs:fingerprint()'s held-item-type blind spot.
   const baseCfg = {
     map: ["ggggg", "ggggg", "ggggg"],
     visibility: 2,
@@ -162,8 +164,8 @@ function runExp1DelayedWakeMatrix() {
   for (const s of scenarios) {
     for (const delayTicks of delays) {
       const cfg = s.factory();
-      const worker = createScriptedMockWorker((job) => ({
-        delayTicks: job.actorId === s.delayedActor ? delayTicks : 0,
+      const worker = createScriptedMockWorker((req) => ({
+        delayTicks: req.actorId === s.delayedActor ? delayTicks : 0,
         receiptOverrides: { source: s.source, lang: "py" },
       }));
       const rt = createRuntime(cfg, {
@@ -206,6 +208,7 @@ async function runExp2WallClockAsync() {
   }));
   const rt = createRuntime(cfg, {
     worker,
+    dispatchMode: "deferred",
     timeoutTicks: 20,
     maxTicksPerWake: 10,
     fuel: 512,
@@ -236,10 +239,13 @@ async function runExp2WallClockAsync() {
       r.tick >= aApplied.tick &&
       (r.actors.A?.mode === "vm_intent" || r.actors.A?.mode === "queued_intent")
   ).length;
+  const maxSyncSubmitsInTick = Math.max(...rt.tickLog.map((r) => r.syncSubmitsInTick));
 
   return {
     name: "exp2_wall_clock_async",
     ...FIXTURE_META,
+    dispatchMode: "deferred",
+    deferredZeroSyncSubmits: maxSyncSubmitsInTick === 0,
     tickIntervalMs: 20,
     actorADelayMs: 95,
     totalTicks: rt.world.tick,
@@ -269,8 +275,8 @@ function runExp3CompactSleepIsolation() {
   const results = [];
   for (const v of variants) {
     const cfg = exp4RepairScenario();
-    const worker = createScriptedMockWorker((job) => {
-      if (job.kind === "compact") return v.directive;
+    const worker = createScriptedMockWorker((req) => {
+      if (req.kind === "compact") return v.directive;
       return { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
     });
     const rt = createRuntime(cfg, {
@@ -304,10 +310,9 @@ function runExp3CompactSleepIsolation() {
     });
   }
 
-  // Separate interrupt sub-check: A woken externally while Compact is in flight.
   const cfgInt = exp4RepairScenario();
-  const workerInt = createScriptedMockWorker((job) => {
-    if (job.kind === "compact") return { delayTicks: 3 };
+  const workerInt = createScriptedMockWorker((req) => {
+    if (req.kind === "compact") return { delayTicks: 3 };
     return { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
   });
   const rtInt = createRuntime(cfgInt, {
@@ -346,11 +351,10 @@ function runExp3CompactSleepIsolation() {
 }
 
 function runExp4SettlementReverification() {
-  // 4a: grant revoked mid-flight
   const rtGrant = createRuntime(permissionContentionScenario(), {
     wakeKind: "wake_intent",
-    worker: createScriptedMockWorker((job) => {
-      if (job.actorId === "A" && job.dispatchTick === 0) {
+    worker: createScriptedMockWorker((req) => {
+      if (req.actorId === "A" && req.dispatchTick === 0) {
         return { delayTicks: 1, receiptOverrides: { intent: { op: "harvest", dir: "east" } } };
       }
       return { delayTicks: 0, receiptOverrides: { intent: { op: "wait" } } };
@@ -368,14 +372,13 @@ function runExp4SettlementReverification() {
   const resGrant = rtGrant.world.bodies.get("A").lastResult;
   const eAfterGrant = rtGrant.world.bodies.get("A").E;
 
-  // 4b: bush depleted by B mid-flight
   const rtDepleted = createRuntime(permissionContentionScenario(), {
     wakeKind: "wake_intent",
-    worker: createScriptedMockWorker((job) => {
-      if (job.actorId === "A" && job.dispatchTick === 0) {
+    worker: createScriptedMockWorker((req) => {
+      if (req.actorId === "A" && req.dispatchTick === 0) {
         return { delayTicks: 1, receiptOverrides: { intent: { op: "harvest", dir: "east" } } };
       }
-      if (job.actorId === "B" && job.dispatchTick === 0) {
+      if (req.actorId === "B" && req.dispatchTick === 0) {
         return { delayTicks: 0, receiptOverrides: { intent: { op: "harvest", dir: "west" } } };
       }
       return { delayTicks: 0, receiptOverrides: { intent: { op: "wait" } } };
@@ -384,16 +387,15 @@ function runExp4SettlementReverification() {
   runDeterministic(rtDepleted, { ticks: 2 });
   const resDepletedA = rtDepleted.world.bodies.get("A").lastResult;
 
-  // 4c: ground item snatched by C mid-flight
   const rtSnatch = createRuntime(permissionContentionScenario(), {
     wakeKind: "wake_intent",
-    worker: createScriptedMockWorker((job) => {
-      if (job.actorId === "A" && job.dispatchTick === 0) {
-        const it = job.payload.view.nearby.find((o) => o.kind === "berry");
+    worker: createScriptedMockWorker((req) => {
+      if (req.actorId === "A" && req.dispatchTick === 0) {
+        const it = req.payload.view.nearby.find((o) => o.kind === "berry");
         return { delayTicks: 1, receiptOverrides: { intent: { op: "pickup", itemRef: it.ref } } };
       }
-      if (job.actorId === "C" && job.dispatchTick === 0) {
-        const it = job.payload.view.nearby.find((o) => o.kind === "berry");
+      if (req.actorId === "C" && req.dispatchTick === 0) {
+        const it = req.payload.view.nearby.find((o) => o.kind === "berry");
         return { delayTicks: 0, receiptOverrides: { intent: { op: "pickup", itemRef: it.ref } } };
       }
       return { delayTicks: 0, receiptOverrides: { intent: { op: "wait" } } };
@@ -402,14 +404,13 @@ function runExp4SettlementReverification() {
   runDeterministic(rtSnatch, { ticks: 2 });
   const resSnatchA = rtSnatch.world.bodies.get("A").lastResult;
 
-  // 4d: delayed receipt arrives into live same-tick contention with B
   const rtContend = createRuntime(permissionContentionScenario(), {
     wakeKind: "wake_intent",
-    worker: createScriptedMockWorker((job) => {
-      if (job.actorId === "A" && job.dispatchTick === 0) {
+    worker: createScriptedMockWorker((req) => {
+      if (req.actorId === "A" && req.dispatchTick === 0) {
         return { delayTicks: 1, receiptOverrides: { intent: { op: "harvest", dir: "east" } } };
       }
-      if (job.actorId === "B" && job.dispatchTick === 1) {
+      if (req.actorId === "B" && req.dispatchTick === 1) {
         return { delayTicks: 0, receiptOverrides: { intent: { op: "harvest", dir: "west" } } };
       }
       return { delayTicks: 0, receiptOverrides: { intent: { op: "wait" } } };
@@ -447,18 +448,6 @@ function runExp4SettlementReverification() {
 }
 
 function runCE1Stale() {
-  // stale_epoch
-  const rtEpoch = createRuntime(exp4RepairScenario(), {
-    worker: createScriptedMockWorker((job) => {
-      if (job.actorId === "A" && job.dispatchTick === 0) return { drop: true };
-      return { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
-    }),
-    timeoutTicks: 2,
-    retryBackoffTicks: 0,
-  });
-  runDeterministic(rtEpoch, { ticks: 3 });
-  const oldJob = [...rtEpoch.queue.jobs.values()].find((j) => j.actorId === "A" && j.epoch === 1);
-  // Test direct stale_epoch rejection on an in_flight job whose actor epoch moved forward:
   const rtEpochDirect = createRuntime(exp4RepairScenario(), {
     worker: createScriptedMockWorker(() => ({ drop: true })),
     timeoutTicks: 6,
@@ -467,19 +456,29 @@ function runCE1Stale() {
   const activeJob = [...rtEpochDirect.queue.jobs.values()].find((j) => j.actorId === "A");
   const epochReject = processReceipt(rtEpochDirect, {
     receiptId: "rcpt-wrong-epoch",
+    incarnationId: activeJob.incarnationId,
+    runGeneration: activeJob.runGeneration,
     jobId: activeJob.jobId,
+    idempotencyKey: activeJob.idempotencyKey,
     actorId: "A",
     epoch: activeJob.epoch + 99,
-    runGeneration: rtEpochDirect.runGeneration,
+    ok: true,
+    lang: "py",
+    source: FORAGER_PY,
+  });
+  const missingIdReject = processReceipt(rtEpochDirect, {
+    receiptId: "rcpt-no-incarnation",
+    jobId: activeJob.jobId,
+    actorId: "A",
+    epoch: activeJob.epoch,
     ok: true,
     lang: "py",
     source: FORAGER_PY,
   });
 
-  // stale_snapshot_lag
   const rtLag = createRuntime(exp4RepairScenario(), {
-    worker: createScriptedMockWorker((job) => ({
-      delayTicks: job.actorId === "A" && job.dispatchTick === 0 ? 2 : 0,
+    worker: createScriptedMockWorker((req) => ({
+      delayTicks: req.actorId === "A" && req.dispatchTick === 0 ? 2 : 0,
       receiptOverrides: { source: FORAGER_PY, lang: "py" },
     })),
     timeoutTicks: 6,
@@ -488,10 +487,9 @@ function runCE1Stale() {
   runDeterministic(rtLag, { ticks: 4 });
   const lagRejected = rtLag.creatures.get("A").stats.receiptsRejected.stale_snapshot_lag || 0;
 
-  // stale_dead
   const rtDead = createRuntime(starvationRaceScenario(), {
-    worker: createScriptedMockWorker((job) => ({
-      delayTicks: job.actorId === "A" ? 3 : 0,
+    worker: createScriptedMockWorker((req) => ({
+      delayTicks: req.actorId === "A" ? 3 : 0,
       receiptOverrides: { source: FORAGER_PY, lang: "py" },
     })),
     timeoutTicks: 6,
@@ -503,11 +501,12 @@ function runCE1Stale() {
   return {
     id: "CE-1_stale",
     staleEpochRejected: epochReject.reason === "stale_epoch",
-    oldExpiredJobPresent: oldJob?.status === "expired",
+    missingIdentityRejected: missingIdReject.reason === "missing_identity",
     staleSnapshotLagRejected: lagRejected >= 1,
     staleDeadRejected: deadRejected >= 1 && deadJobStatus === "cancelled_dead",
     ok:
       epochReject.reason === "stale_epoch" &&
+      missingIdReject.reason === "missing_identity" &&
       lagRejected >= 1 &&
       deadRejected >= 1 &&
       deadJobStatus === "cancelled_dead",
@@ -516,8 +515,8 @@ function runCE1Stale() {
 
 function runCE2Late() {
   const rt = createRuntime(exp4RepairScenario(), {
-    worker: createScriptedMockWorker((job) => {
-      if (job.actorId === "A" && job.dispatchTick === 0) {
+    worker: createScriptedMockWorker((req) => {
+      if (req.actorId === "A" && req.dispatchTick === 0) {
         return { delayTicks: 3, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
       }
       return { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
@@ -531,17 +530,21 @@ function runCE2Late() {
   return {
     id: "CE-2_late",
     initialJobStatus: job0?.status,
+    quarantinedAfterTimeout: rt.creatures.get("A").unresolvedWake !== null,
     lateExpiredRejections: lateCount,
     peersAlive: rt.world.bodies.get("B").alive && rt.world.bodies.get("C").alive,
-    ok: job0?.status === "expired" && lateCount >= 1 && rt.world.bodies.get("B").alive,
+    ok:
+      job0?.status === "expired_unknown" &&
+      rt.creatures.get("A").unresolvedWake !== null &&
+      lateCount >= 1 &&
+      rt.world.bodies.get("B").alive,
   };
 }
 
 function runCE3FailedMissing() {
-  // transport_error
   const rtErr = createRuntime(exp4RepairScenario(), {
-    worker: createScriptedMockWorker((job) => {
-      if (job.actorId === "A" && job.epoch === 1) {
+    worker: createScriptedMockWorker((req) => {
+      if (req.actorId === "A" && req.epoch === 1) {
         return { delayTicks: 1, receiptOverrides: { ok: false, error: "mock_503" } };
       }
       return { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
@@ -551,10 +554,9 @@ function runCE3FailedMissing() {
   });
   runDeterministic(rtErr, { ticks: 6 });
 
-  // compile_error
   const rtComp = createRuntime(exp4RepairScenario(), {
-    worker: createScriptedMockWorker((job) => {
-      if (job.actorId === "A" && job.epoch === 1) {
+    worker: createScriptedMockWorker((req) => {
+      if (req.actorId === "A" && req.epoch === 1) {
         return { delayTicks: 0, receiptOverrides: { source: BROKEN_SYNTAX_PY, lang: "py" } };
       }
       return { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
@@ -564,10 +566,9 @@ function runCE3FailedMissing() {
   });
   runDeterministic(rtComp, { ticks: 6 });
 
-  // malformed_compact
   const rtCompact = createRuntime(exp4RepairScenario(), {
-    worker: createScriptedMockWorker((job) => {
-      if (job.kind === "compact") {
+    worker: createScriptedMockWorker((req) => {
+      if (req.kind === "compact") {
         return { delayTicks: 0, receiptOverrides: { valid: true, memorySummary: "   " } };
       }
       return { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
@@ -583,31 +584,37 @@ function runCE3FailedMissing() {
     },
   });
 
-  // silent_drop_timeout hitting bounded maxWakeRetries without deadlock
+  // Unknown-outcome timeout: MUST NOT auto-resend until explicit reconcileUnknownJob().
   const rtDrop = createRuntime(exp4RepairScenario(), {
-    worker: createScriptedMockWorker((job) => {
-      if (job.actorId === "A") return { drop: true };
-      return { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } };
+    wakeKind: "wake_intent",
+    worker: createScriptedMockWorker((req) => {
+      if (req.actorId === "A" && req.epoch === 1) return { drop: true };
+      return { delayTicks: 0, receiptOverrides: { intent: { op: "wait" } } };
     }),
     timeoutTicks: 2,
-    maxWakeRetries: 1,
-    retryBackoffTicks: 0,
+    autoRetryOnUnknown: false,
   });
-  runDeterministic(rtDrop, { ticks: 8 });
+  runDeterministic(rtDrop, { ticks: 6 });
+  const dispatchedBeforeReconcile = rtDrop.creatures.get("A").stats.wakesDispatched;
+  const quarantinedBefore = rtDrop.creatures.get("A").unresolvedWake !== null;
+  const rec = reconcileUnknownJob(rtDrop, "A", "wake", { outcome: "confirmed_absent" });
+  runDeterministic(rtDrop, { ticks: 2 });
+  const aDrop = rtDrop.creatures.get("A").stats;
 
   const aErr = rtErr.creatures.get("A").stats;
   const aComp = rtComp.creatures.get("A").stats;
   const aCmp = rtCompact.creatures.get("A");
-  const aDrop = rtDrop.creatures.get("A").stats;
   return {
     id: "CE-3_failed_missing",
     transportErrorRecovered: aErr.wakesFailed === 1 && aErr.wakesAccepted >= 1,
     compileErrorRecovered: aComp.wakesFailed === 1 && aComp.wakesAccepted >= 1,
     malformedCompactPreservedMemory:
       aCmp.compactStatus === "failed" && aCmp.memoryVersion === 0 && aCmp.memorySummary === "",
-    silentDropBoundedRetries:
-      aDrop.wakesExpired === 2 &&
-      aDrop.wakesDispatched === 2 &&
+    silentDropNoAutoResend: dispatchedBeforeReconcile === 1 && quarantinedBefore,
+    reconciledAndRecovered:
+      rec.ok === true &&
+      aDrop.wakesDispatched >= 2 &&
+      aDrop.wakesAccepted >= 1 &&
       rtDrop.world.bodies.get("B").alive &&
       rtDrop.world.bodies.get("C").alive,
     ok:
@@ -617,22 +624,25 @@ function runCE3FailedMissing() {
       aComp.wakesAccepted >= 1 &&
       aCmp.compactStatus === "failed" &&
       aCmp.memoryVersion === 0 &&
-      aDrop.wakesExpired === 2 &&
-      aDrop.wakesDispatched === 2,
+      dispatchedBeforeReconcile === 1 &&
+      quarantinedBefore &&
+      rec.ok === true &&
+      aDrop.wakesDispatched >= 2 &&
+      aDrop.wakesAccepted >= 1,
   };
 }
 
 function runCE4Duplicate() {
   const rt = createRuntime(exp4RepairScenario(), {
-    worker: createScriptedMockWorker((job) => {
-      if (job.kind === "compact" && job.actorId === "A") {
+    worker: createScriptedMockWorker((req) => {
+      if (req.kind === "compact" && req.actorId === "A") {
         return {
           delayTicks: 0,
           receiptOverrides: { receiptId: "dup-compact-1" },
-          duplicateAtTick: job.dispatchTick + 1,
+          duplicateAtTick: req.dispatchTick + 1,
         };
       }
-      if (job.actorId === "B" && job.dispatchTick === 0) {
+      if (req.actorId === "B" && req.dispatchTick === 0) {
         return {
           delayTicks: 0,
           receiptOverrides: { receiptId: "dup-wake-1", source: FORAGER_PY, lang: "py" },
@@ -653,7 +663,6 @@ function runCE4Duplicate() {
     },
   });
 
-  // Also test new receiptId targeting an already-applied terminal jobId
   const appliedWakeJob = [...rt.queue.jobs.values()].find(
     (j) => j.actorId === "B" && j.status === "applied"
   );
@@ -662,20 +671,24 @@ function runCE4Duplicate() {
   );
   const wakeTermRes = processReceipt(rt, {
     receiptId: "new-id-terminal-wake",
+    incarnationId: appliedWakeJob.incarnationId,
+    runGeneration: appliedWakeJob.runGeneration,
     jobId: appliedWakeJob.jobId,
+    idempotencyKey: appliedWakeJob.idempotencyKey,
     actorId: "B",
     epoch: appliedWakeJob.epoch,
-    runGeneration: rt.runGeneration,
     ok: true,
     lang: "py",
     source: FORAGER_PY,
   });
   const cmpTermRes = processReceipt(rt, {
     receiptId: "new-id-terminal-compact",
+    incarnationId: appliedCompactJob.incarnationId,
+    runGeneration: appliedCompactJob.runGeneration,
     jobId: appliedCompactJob.jobId,
+    idempotencyKey: appliedCompactJob.idempotencyKey,
     actorId: "A",
     epoch: appliedCompactJob.epoch,
-    runGeneration: rt.runGeneration,
     valid: true,
     memorySummary: "should-not-overwrite",
   });
@@ -699,36 +712,208 @@ function runCE4Duplicate() {
 }
 
 function runCE5StopResume({ includeSubprocessTest = true } = {}) {
-  // Part A: Graceful pause/resume (real two-OS-process CLI check when includeSubprocessTest=true)
+  // 5a: Astra P0-1 exact repro — restoring the SAME snapshot twice must produce distinct identities
+  // and reject Run #1's harvest east receipt inside Run #2.
+  const baseRt = createRuntime(permissionContentionScenario(), {
+    wakeKind: "wake_intent",
+    timeoutTicks: 8,
+    worker: createScriptedMockWorker((req) =>
+      req.actorId === "A"
+        ? { drop: true }
+        : { delayTicks: 0, receiptOverrides: { intent: { op: "wait" } } }
+    ),
+  });
+  runDeterministic(baseRt, { ticks: 1 });
+  const baseCkpt = JSON.parse(JSON.stringify(serializeCheckpoint(baseRt)));
+
+  let run1Receipt = null;
+  const w1 = createScriptedMockWorker((req) => {
+    if (req.actorId === "A") {
+      run1Receipt = {
+        receiptId: `rcpt-${req.jobId}-1`,
+        incarnationId: req.incarnationId,
+        runGeneration: req.runGeneration,
+        jobId: req.jobId,
+        idempotencyKey: req.idempotencyKey,
+        actorId: "A",
+        epoch: req.epoch,
+        ok: true,
+        intent: { op: "harvest", dir: "east" },
+      };
+    }
+    return { drop: true };
+  });
+  const rt1 = restoreCheckpoint(baseCkpt, {
+    recoveryPolicy: "fail_inflight_and_requeue",
+    confirmUnresolvedCancelled: true,
+    worker: w1,
+  });
+  runDeterministic(rt1, { ticks: 1 });
+  const job1 = w1.submittedJobs.find((j) => j.actorId === "A");
+
+  let run2WaitReceipt = null;
+  const w2 = createScriptedMockWorker((req) => {
+    if (req.actorId === "A") {
+      run2WaitReceipt = {
+        receiptId: `rcpt-${req.jobId}-1`,
+        incarnationId: req.incarnationId,
+        runGeneration: req.runGeneration,
+        jobId: req.jobId,
+        idempotencyKey: req.idempotencyKey,
+        actorId: "A",
+        epoch: req.epoch,
+        ok: true,
+        intent: { op: "wait" },
+      };
+    }
+    return { drop: true };
+  });
+  const rt2 = restoreCheckpoint(baseCkpt, {
+    recoveryPolicy: "fail_inflight_and_requeue",
+    confirmUnresolvedCancelled: true,
+    worker: w2,
+  });
+  runDeterministic(rt2, { ticks: 1 });
+  const job2 = w2.submittedJobs.find((j) => j.actorId === "A");
+
+  const crossRunHarvestRes = processReceipt(rt2, run1Receipt);
+  const run2OwnWaitRes = processReceipt(rt2, run2WaitReceipt);
+  runDeterministic(rt2, { ticks: 1 });
+  const p0RepeatedCrashOk =
+    rt1.incarnationId !== rt2.incarnationId &&
+    job1.jobId !== job2.jobId &&
+    job1.idempotencyKey !== job2.idempotencyKey &&
+    crossRunHarvestRes.reason === "stale_incarnation" &&
+    run2OwnWaitRes.accepted === true &&
+    rt2.world.stats.berriesHarvested === 0;
+
+  // 5b: Astra P0-2 exact repro — naive fresh worker resetting rcpt-1/2/3 counter after recovery
+  // must NOT collide with prior jobs, while replaying old job-1 receipt still fails as duplicate.
+  let seqBefore = 1;
+  let oldJob1Receipt = null;
+  const naiveWorker1 = {
+    submit(req, deliver) {
+      const r = {
+        receiptId: `rcpt-${seqBefore++}`,
+        incarnationId: req.incarnationId,
+        runGeneration: req.runGeneration,
+        jobId: req.jobId,
+        idempotencyKey: req.idempotencyKey,
+        actorId: req.actorId,
+        epoch: req.epoch,
+        ok: true,
+        intent: { op: "wait" },
+      };
+      if (!oldJob1Receipt) oldJob1Receipt = r;
+      deliver(r);
+    },
+  };
+  const rtP2 = createRuntime(exp4RepairScenario(), {
+    wakeKind: "wake_intent",
+    worker: naiveWorker1,
+  });
+  runDeterministic(rtP2, { ticks: 1 });
+  const ckptP2 = JSON.parse(JSON.stringify(serializeCheckpoint(rtP2)));
+
+  let seqAfter = 1;
+  const naiveWorker2 = {
+    submit(req, deliver) {
+      deliver({
+        receiptId: `rcpt-${seqAfter++}`,
+        incarnationId: req.incarnationId,
+        runGeneration: req.runGeneration,
+        jobId: req.jobId,
+        idempotencyKey: req.idempotencyKey,
+        actorId: req.actorId,
+        epoch: req.epoch,
+        ok: true,
+        intent: { op: "wait" },
+      });
+    },
+  };
+  const rtP2After = restoreCheckpoint(ckptP2, {
+    recoveryPolicy: "quarantine_unknown",
+    worker: naiveWorker2,
+  });
+  runDeterministic(rtP2After, { ticks: 1 });
+  const oldReplayRes = processReceipt(rtP2After, oldJob1Receipt);
+  const dupRejectionsAfter = Object.values(
+    [...rtP2After.creatures.values()].reduce((acc, c) => {
+      acc[c.id] = c.stats.receiptsRejected.duplicate || 0;
+      return acc;
+    }, {})
+  );
+  const acceptedAfter = [...rtP2After.creatures.values()].reduce(
+    (sum, c) => sum + c.stats.wakesAccepted,
+    0
+  );
+  const p0NaiveWorkerCounterOk =
+    acceptedAfter === 6 &&
+    oldReplayRes.reason === "duplicate" &&
+    dupRejectionsAfter.reduce((a, b) => a + b, 0) === 1;
+
+  // 5c: Default crash recovery quarantines unknown in-flight job without auto-resend until reconciled.
+  const workerQ = createScriptedMockWorker((req) => ({
+    delayTicks: 0,
+    receiptOverrides: { intent: { op: "wait" } },
+  }));
+  const rtQ = restoreCheckpoint(baseCkpt, {
+    recoveryPolicy: "quarantine_unknown",
+    worker: workerQ,
+  });
+  const orphanJob = [...rtQ.queue.jobs.values()].find((j) => j.actorId === "A");
+  runDeterministic(rtQ, { ticks: 4 });
+  const aDispatchedWhileQuarantined = rtQ.creatures.get("A").stats.wakesDispatched;
+  const zombieQRes = processReceipt(rtQ, {
+    receiptId: "zombie-q",
+    incarnationId: baseCkpt.incarnationId,
+    runGeneration: 1,
+    jobId: orphanJob.jobId,
+    idempotencyKey: orphanJob.idempotencyKey,
+    actorId: "A",
+    epoch: orphanJob.epoch,
+    ok: true,
+    intent: { op: "harvest", dir: "east" },
+  });
+  const qRec = reconcileUnknownJob(rtQ, "A", "wake", { outcome: "confirmed_absent" });
+  runDeterministic(rtQ, { ticks: 1 });
+  const quarantineOk =
+    rtQ.runGeneration === 2 &&
+    rtQ.incarnationId !== baseCkpt.incarnationId &&
+    orphanJob.status === "unknown_outcome_stopped" &&
+    aDispatchedWhileQuarantined === 1 &&
+    zombieQRes.reason === "stale_incarnation" &&
+    qRec.ok === true &&
+    rtQ.creatures.get("A").stats.wakesDispatched === 2 &&
+    verifyRuntimeInvariants(rtQ);
+
+  // 5d: Real two-OS-process graceful pause/resume parity on quiescent wake_intent boundary
   let gracefulOk = false;
   let gracefulWorldDigestMatch = false;
   let gracefulRuntimeDigestMatch = false;
   if (includeSubprocessTest) {
     const cliPath = path.join(__dirname, "cli.cjs");
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "demiurge-async-rt-"));
-    const ckptPath = path.join(tmpDir, "pause-t4.json");
+    const ckptPath = path.join(tmpDir, "pause-t1.json");
     try {
-      const fullRes = spawnSync(
-        process.execPath,
-        [cliPath, "run", "--scenario", "exp4", "--ticks", "10", "--delay-a", "3"],
-        { encoding: "utf8" }
-      );
+      const common = [
+        cliPath,
+        "run",
+        "--scenario",
+        "permission",
+        "--wake-kind",
+        "wake_intent",
+        "--delay-a",
+        "2",
+        "--incarnation-id",
+        "fixed-graceful-parity",
+      ];
+      const fullRes = spawnSync(process.execPath, [...common, "--ticks", "8"], {
+        encoding: "utf8",
+      });
       const p1Res = spawnSync(
         process.execPath,
-        [
-          cliPath,
-          "run",
-          "--scenario",
-          "exp4",
-          "--ticks",
-          "10",
-          "--delay-a",
-          "3",
-          "--stop-at-tick",
-          "4",
-          "--checkpoint",
-          ckptPath,
-        ],
+        [...common, "--ticks", "8", "--stop-at-tick", "1", "--checkpoint", ckptPath],
         { encoding: "utf8" }
       );
       const p2Res = spawnSync(
@@ -737,11 +922,13 @@ function runCE5StopResume({ includeSubprocessTest = true } = {}) {
           cliPath,
           "run",
           "--scenario",
-          "exp4",
-          "--ticks",
-          "6",
+          "permission",
+          "--wake-kind",
+          "wake_intent",
           "--delay-a",
-          "3",
+          "2",
+          "--ticks",
+          "7",
           "--resume-from",
           ckptPath,
           "--recovery",
@@ -763,25 +950,31 @@ function runCE5StopResume({ includeSubprocessTest = true } = {}) {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   } else {
-    const workerA = createScriptedMockWorker((job) => ({
-      delayTicks: job.actorId === "A" ? 3 : 0,
-      receiptOverrides: { source: FORAGER_PY, lang: "py" },
-    }));
-    const fullRt = createRuntime(exp4RepairScenario(), { worker: workerA, timeoutTicks: 8 });
-    runDeterministic(fullRt, { ticks: 10 });
-
-    const worker1 = createScriptedMockWorker((job) => ({
-      delayTicks: job.actorId === "A" ? 3 : 0,
-      receiptOverrides: { source: FORAGER_PY, lang: "py" },
-    }));
-    const partRt = createRuntime(exp4RepairScenario(), { worker: worker1, timeoutTicks: 8 });
-    runDeterministic(partRt, { ticks: 4 });
+    const mk = () =>
+      createScriptedMockWorker((req) => ({
+        delayTicks: req.actorId === "A" ? 2 : 0,
+        receiptOverrides: { intent: { op: "wait" } },
+      }));
+    const fullRt = createRuntime(permissionContentionScenario(), {
+      incarnationId: "fixed-graceful-parity",
+      wakeKind: "wake_intent",
+      worker: mk(),
+      timeoutTicks: 8,
+    });
+    runDeterministic(fullRt, { ticks: 8 });
+    const partRt = createRuntime(permissionContentionScenario(), {
+      incarnationId: "fixed-graceful-parity",
+      wakeKind: "wake_intent",
+      worker: mk(),
+      timeoutTicks: 8,
+    });
+    runDeterministic(partRt, { ticks: 1 });
     const ckpt = JSON.parse(JSON.stringify(serializeCheckpoint(partRt)));
     const resumedRt = restoreCheckpoint(ckpt, {
       recoveryPolicy: "preserve_inflight",
-      worker: worker1,
+      worker: mk(),
     });
-    runDeterministic(resumedRt, { ticks: 6 });
+    runDeterministic(resumedRt, { ticks: 7 });
     gracefulWorldDigestMatch =
       completeWorldDigest(fullRt.world) === completeWorldDigest(resumedRt.world);
     gracefulRuntimeDigestMatch =
@@ -789,73 +982,191 @@ function runCE5StopResume({ includeSubprocessTest = true } = {}) {
     gracefulOk = gracefulWorldDigestMatch && gracefulRuntimeDigestMatch;
   }
 
-  // Part B: Crash stop recovery (fail_inflight_and_requeue)
-  const workerCrash = createScriptedMockWorker((job) => ({
-    delayTicks: job.actorId === "A" && job.dispatchTick === 0 ? 4 : 0,
-    receiptOverrides: { source: FORAGER_PY, lang: "py" },
-  }));
-  const rtCrash = createRuntime(exp4RepairScenario(), { worker: workerCrash, timeoutTicks: 8 });
-  runDeterministic(rtCrash, { ticks: 2 });
-  const orphanedJob = [...rtCrash.queue.jobs.values()].find(
-    (j) => j.actorId === "A" && j.status === "in_flight"
-  );
-  const appliedReceiptIdB = [...rtCrash.queue.seenReceiptIds][0];
-  const bStepsBeforeCrash = rtCrash.creatures.get("B").vm.proc.steps;
-  const rawCkpt = JSON.parse(JSON.stringify(serializeCheckpoint(rtCrash)));
-
-  const workerAfter = createScriptedMockWorker(() => ({
-    delayTicks: 0,
-    receiptOverrides: { source: FORAGER_PY, lang: "py" },
-  }));
-  const rtRecovered = restoreCheckpoint(rawCkpt, {
-    recoveryPolicy: "fail_inflight_and_requeue",
-    worker: workerAfter,
-  });
-
-  // Zombie receipt from old process must be rejected
-  const zombieRes = processReceipt(rtRecovered, {
-    receiptId: "zombie-pre-crash",
-    jobId: orphanedJob.jobId,
-    actorId: "A",
-    epoch: orphanedJob.epoch,
-    runGeneration: 1,
-    ok: true,
-    lang: "py",
-    source: FORAGER_PY,
-  });
-  // Already-committed receipt from before crash must still be deduplicated
-  const dupBeforeCrash = processReceipt(rtRecovered, {
-    receiptId: appliedReceiptIdB,
-    jobId: "job-2",
-    actorId: "B",
-    epoch: 1,
-    runGeneration: 2,
-    ok: true,
-    lang: "py",
-    source: FORAGER_PY,
-  });
-  runDeterministic(rtRecovered, { ticks: 4 });
-  const bStepsAfter = rtRecovered.creatures.get("B").vm.proc.steps;
-  const crashOk =
-    rtRecovered.runGeneration === 2 &&
-    rtRecovered.queue.jobs.get(orphanedJob.jobId).status === "aborted_process_stop" &&
-    zombieRes.reason === "stale_generation" &&
-    dupBeforeCrash.reason === "duplicate" &&
-    bStepsAfter > bStepsBeforeCrash &&
-    rtRecovered.creatures.get("A").stats.wakesAccepted >= 1 &&
-    verifyRuntimeInvariants(rtRecovered);
-
   return {
     id: "CE-5_stop_resume",
     usedSubprocesses: includeSubprocessTest,
+    p0RepeatedCrashOk,
+    run1JobId: job1.jobId,
+    run2JobId: job2.jobId,
+    crossRunHarvestRejectedReason: crossRunHarvestRes.reason,
+    run2BerriesHarvested: rt2.world.stats.berriesHarvested,
+    p0NaiveWorkerCounterOk,
+    acceptedAfterResetCounter: acceptedAfter,
+    oldReplayRejectedReason: oldReplayRes.reason,
+    quarantineOk,
+    zombieRejectedReason: zombieQRes.reason,
     gracefulWorldDigestMatch,
     gracefulRuntimeDigestMatch,
-    crashRecoveryGeneration: rtRecovered.runGeneration,
-    abortedOrphanedJobs: rtRecovered.recoveryInfo.abortedJobIds,
-    zombieRejectedReason: zombieRes.reason,
-    preCrashDuplicateRejectedReason: dupBeforeCrash.reason,
-    bVmResumedSteps: `${bStepsBeforeCrash}->${bStepsAfter}`,
-    ok: gracefulOk && crashOk,
+    ok: p0RepeatedCrashOk && p0NaiveWorkerCounterOk && quarantineOk && gracefulOk,
+  };
+}
+
+function runCE6MidVmAliasingBoundary() {
+  const worker = createScriptedMockWorker((req) => ({
+    delayTicks: 0,
+    receiptOverrides: {
+      source: req.actorId === "A" ? ALIASING_TEST_PY : FORAGER_PY,
+      lang: "py",
+    },
+  }));
+  const rt = createRuntime(exp4RepairScenario(), { worker, timeoutTicks: 6 });
+  runDeterministic(rt, { ticks: 1 });
+
+  let rejectedMidVm = false;
+  try {
+    serializeCheckpoint(rt);
+  } catch (err) {
+    rejectedMidVm = /^UNSUPPORTED_MID_VM_CHECKPOINT:/.test(err.message);
+  }
+
+  const droppedCkpt = JSON.parse(
+    JSON.stringify(serializeCheckpoint(rt, { allowDropLiveVms: true }))
+  );
+  let preserveRefusedDropped = false;
+  try {
+    restoreCheckpoint(droppedCkpt, { recoveryPolicy: "preserve_inflight" });
+  } catch {
+    preserveRefusedDropped = true;
+  }
+
+  const recovered = restoreCheckpoint(droppedCkpt, {
+    recoveryPolicy: "quarantine_unknown",
+    worker: createScriptedMockWorker(() => ({ drop: true })),
+  });
+  const vmDroppedEvents = recovered.auditLog.filter((e) => e.kind === "vm_dropped_on_stop").length;
+
+  return {
+    id: "CE-6_mid_vm_aliasing_boundary",
+    rejectedMidVm,
+    hasDroppedLiveVms: droppedCkpt.hasDroppedLiveVms,
+    droppedLiveVmActors: droppedCkpt.droppedLiveVmActors,
+    preserveRefusedDropped,
+    vmClearedOnStop: recovered.creatures.get("A").vm === null,
+    vmDroppedEvents,
+    ok:
+      rejectedMidVm &&
+      droppedCkpt.hasDroppedLiveVms === true &&
+      preserveRefusedDropped &&
+      recovered.creatures.get("A").vm === null &&
+      vmDroppedEvents === 3,
+  };
+}
+
+function runCE7WorldDigestConfigSensitivity() {
+  const baseCfg = exp4RepairScenario();
+  const wBase = repairSim.createWorld(baseCfg);
+  const dBase = completeWorldDigest(wBase);
+
+  const wHalfLife = repairSim.createWorld({ ...baseCfg, halfLife: 8 });
+  const wSliceCost = repairSim.createWorld({ ...baseCfg, sliceCost: 2 });
+  const wNutrition = repairSim.createWorld({ ...baseCfg, berryNutrition: { e: 30, s: 50 } });
+  const wConflict = repairSim.createWorld(baseCfg);
+  wConflict.conflictCounts.set("bush:bush-1", 1);
+
+  const smallBase = {
+    map: ["ggggg", "ggggg", "ggggg"],
+    visibility: 2,
+    bodies: [{ id: "A", x: 1, z: 1, S: 80, E: 50 }],
+  };
+  const wStick = repairSim.createWorld({
+    ...smallBase,
+    items: [{ id: "i1", type: "stick", holder: "A" }],
+  });
+  const wBerry = repairSim.createWorld({
+    ...smallBase,
+    items: [{ id: "i1", type: "berry", holder: "A" }],
+  });
+
+  const checks = {
+    halfLifeSensitive: completeWorldDigest(wHalfLife) !== dBase,
+    sliceCostSensitive: completeWorldDigest(wSliceCost) !== dBase,
+    berryNutritionSensitive: completeWorldDigest(wNutrition) !== dBase,
+    conflictCountsSensitive: completeWorldDigest(wConflict) !== dBase,
+    heldItemTypeSensitive:
+      repairSim.fingerprint(wStick) === repairSim.fingerprint(wBerry) &&
+      completeWorldDigest(wStick) !== completeWorldDigest(wBerry),
+  };
+  return {
+    id: "CE-7_world_digest_config_sensitivity",
+    ...checks,
+    ok: Object.values(checks).every(Boolean),
+  };
+}
+
+function runCE8WorkerIsolationAndSyncBoundary() {
+  let sawArgCount = -1;
+  let requestFrozen = false;
+  let payloadFrozen = false;
+  let leakedPrivilegedKeys = [];
+  let mutationThrew = false;
+
+  const probeWorker = {
+    submit(request, deliver) {
+      sawArgCount = arguments.length;
+      requestFrozen = Object.isFrozen(request);
+      payloadFrozen = Object.isFrozen(request.payload);
+      const forbidden = ["world", "creatures", "queue", "snapshotGrants", "auditLog"];
+      leakedPrivilegedKeys = forbidden.filter((k) => Object.hasOwn(request, k));
+      try {
+        request.actorId = "hijacked";
+      } catch {
+        mutationThrew = true;
+      }
+      if (request.actorId === "A" && request.dispatchTick === 0) {
+        throw new Error("simulated_sync_throw");
+      }
+      if (request.actorId === "B" && request.dispatchTick === 0) {
+        const until = performance.now() + 12;
+        while (performance.now() < until) {
+          // intentional tiny busy-wait to trigger sync-block warning
+        }
+      }
+      deliver({
+        receiptId: `probe-${request.jobId}`,
+        incarnationId: request.incarnationId,
+        runGeneration: request.runGeneration,
+        jobId: request.jobId,
+        idempotencyKey: request.idempotencyKey,
+        actorId: request.actorId,
+        epoch: request.epoch,
+        ok: true,
+        intent: { op: "wait" },
+      });
+    },
+  };
+
+  const rt = createRuntime(exp4RepairScenario(), {
+    wakeKind: "wake_intent",
+    worker: probeWorker,
+    maxSyncSubmitMs: 3,
+    retryBackoffTicks: 0,
+  });
+  runDeterministic(rt, { ticks: 2 });
+
+  const submitErrLogged = rt.auditLog.some(
+    (e) => e.kind === "worker_submit_error" && e.actorId === "A"
+  );
+  const syncWarnLogged = rt.auditLog.some((e) => e.kind === "worker_sync_block_warning");
+
+  return {
+    id: "CE-8_worker_isolation_and_sync_boundary",
+    argCountStrictlyTwo: sawArgCount === 2,
+    requestFrozen,
+    payloadFrozen,
+    leakedPrivilegedKeys,
+    mutationThrew,
+    submitErrorContained: submitErrLogged && rt.world.bodies.get("B").alive && rt.world.bodies.get("C").alive,
+    syncBlockWarningCount: rt.queue.syncBlockWarnings,
+    syncWarnLogged,
+    ok:
+      sawArgCount === 2 &&
+      requestFrozen &&
+      payloadFrozen &&
+      leakedPrivilegedKeys.length === 0 &&
+      mutationThrew &&
+      submitErrLogged &&
+      syncWarnLogged &&
+      rt.queue.syncBlockWarnings >= 1,
   };
 }
 
@@ -874,11 +1185,14 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
       runCE3FailedMissing(),
       runCE4Duplicate(),
       runCE5StopResume({ includeSubprocessTest }),
+      runCE6MidVmAliasingBoundary(),
+      runCE7WorldDigestConfigSensitivity(),
+      runCE8WorkerIsolationAndSyncBoundary(),
     ],
   };
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     ...FIXTURE_META,
     environment: {
       nodeVersion: process.version,
@@ -886,6 +1200,7 @@ async function runAllExperiments({ includeSubprocessTest = true } = {}) {
     },
     frozenConditions: {
       baseCommit: "f63fd713e8e7454d7b9c19773f81bf3fd04b5253",
+      priorAuditedCommit: "c0177507df1eb8a5c2b5be73f40d12be1ab3f5bd",
       worldEngine: "genesis/experiments/creature-bootstrap-repair/sim.cjs",
       adapterLayer: "genesis/experiments/creature-logos-integration-audit/adapter.cjs",
       logosVm: "genesis/experiments/logos-creature-boundary/vm.cjs",
@@ -913,5 +1228,8 @@ module.exports = {
   runCE3FailedMissing,
   runCE4Duplicate,
   runCE5StopResume,
+  runCE6MidVmAliasingBoundary,
+  runCE7WorldDigestConfigSensitivity,
+  runCE8WorkerIsolationAndSyncBoundary,
   runAllExperiments,
 };

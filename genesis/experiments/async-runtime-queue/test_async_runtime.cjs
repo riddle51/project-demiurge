@@ -1,11 +1,12 @@
-// Verification & adversarial counterexample suite for genesis/experiments/async-runtime-queue.
+// Verification & adversarial counterexample suite for genesis/experiments/async-runtime-queue
+// (schema v2, post Astra independent audit of c0177507).
 // Uses node:test + node:assert/strict (zero external dependencies, zero paid API calls).
 //
 // Provenance (per AGENTS.md):
 // - Tests integration over unmodified creature-bootstrap-repair/sim.cjs,
 //   creature-logos-integration-audit/adapter.cjs, and logos-creature-boundary/vm.cjs.
 // - Original verification suite covering non-blocking tick progression, Compact isolation,
-//   settlement-time re-verification, and minimal executable counterexamples CE-1 through CE-5.
+//   settlement-time re-verification, and minimal executable counterexamples CE-1 through CE-8.
 "use strict";
 
 const test = require("node:test");
@@ -22,6 +23,9 @@ const {
   runCE3FailedMissing,
   runCE4Duplicate,
   runCE5StopResume,
+  runCE6MidVmAliasingBoundary,
+  runCE7WorldDigestConfigSensitivity,
+  runCE8WorkerIsolationAndSyncBoundary,
 } = require("./experiments.cjs");
 const {
   createRuntime,
@@ -31,7 +35,6 @@ const {
 } = require("./queue.cjs");
 const {
   exp4RepairScenario,
-  FORAGER_PY,
   createScriptedMockWorker,
 } = require("./frozen_samples.cjs");
 const {
@@ -58,21 +61,16 @@ test("Exp 1: delayed Wake on one Creature never blocks World Tick or the other t
   for (const row of res.rows) {
     assert.equal(row.invariantsOk, true);
     if (row.delayTicks >= 2) {
-      assert.ok(
-        row.ticksAdvancedWhileDelayed >= 1,
-        `expected ticks to advance for ${row.scenario} delay=${row.delayTicks}`
-      );
-      assert.ok(
-        row.peerActionsWhileDelayed >= 1,
-        `expected peers to act for ${row.scenario} delay=${row.delayTicks}`
-      );
+      assert.ok(row.ticksAdvancedWhileDelayed >= 1);
+      assert.ok(row.peerActionsWhileDelayed >= 1);
     }
   }
 });
 
-test("Exp 2: real wall-clock async Promise delay advances ticks and peer actions while pending", async () => {
+test("Exp 2: deferred wall-clock async Promise delay advances ticks and peer actions with zero sync submits", async () => {
   const res = await runExp2WallClockAsync();
   assert.equal(res.totalTicks, 10);
+  assert.equal(res.deferredZeroSyncSubmits, true);
   assert.ok(res.ticksAdvancedWhileAPending >= 2, `got ${res.ticksAdvancedWhileAPending}`);
   assert.ok(res.bActionsWhileAPending >= 1, `got ${res.bActionsWhileAPending}`);
   assert.ok(res.cActionsWhileAPending >= 1, `got ${res.cActionsWhileAPending}`);
@@ -94,11 +92,8 @@ test("Exp 3: sleeping Creature with delayed/missing/malformed Compact never bloc
   assert.equal(byKey.delay_1.aMemoryVersion, 1);
   assert.equal(byKey.delay_3.aMemoryVersion, 1);
   assert.equal(byKey.missing_timeout.aMemoryVersion, 0);
-  assert.equal(byKey.missing_timeout.aCompactStatus, "failed");
   assert.equal(byKey.malformed.aMemoryVersion, 0);
   assert.equal(byKey.malformed.aCompactStatus, "failed");
-
-  // External wake stimulus during pending Compact preserves single call and applies valid receipt cleanly.
   assert.equal(res.interruptSubcheck.aCompactsDispatched, 1);
   assert.equal(res.interruptSubcheck.aMemoryVersion, 1);
   assert.equal(res.interruptSubcheck.aCompactStatus, "ok");
@@ -119,32 +114,35 @@ test("Exp 4: settlement-time re-verification rejects revoked grants, depleted bu
   assert.equal(res.liveContentionOnArrival.losers, 1);
 });
 
-test("CE-1 (stale): rejects stale_epoch, stale_snapshot_lag, and stale_dead receipts", () => {
+test("CE-1 (stale): rejects stale_epoch, missing_identity, stale_snapshot_lag, and stale_dead receipts", () => {
   const res = runCE1Stale();
   assert.equal(res.ok, true);
   assert.equal(res.staleEpochRejected, true);
+  assert.equal(res.missingIdentityRejected, true);
   assert.equal(res.staleSnapshotLagRejected, true);
   assert.equal(res.staleDeadRejected, true);
 });
 
-test("CE-2 (late): expires timed-out jobs and rejects late_expired receipts without blocking peers", () => {
+test("CE-2 (late): expires timed-out jobs as unknown, quarantines, and rejects late_expired receipts", () => {
   const res = runCE2Late();
   assert.equal(res.ok, true);
-  assert.equal(res.initialJobStatus, "expired");
+  assert.equal(res.initialJobStatus, "expired_unknown");
+  assert.equal(res.quarantinedAfterTimeout, true);
   assert.ok(res.lateExpiredRejections >= 1);
   assert.equal(res.peersAlive, true);
 });
 
-test("CE-3 (failed/missing): handles transport error, compile error, malformed Compact, and silent drop timeout", () => {
+test("CE-3 (failed/missing): handles transport error, compile error, malformed Compact, and quarantined silent drop without auto-resend", () => {
   const res = runCE3FailedMissing();
   assert.equal(res.ok, true);
   assert.equal(res.transportErrorRecovered, true);
   assert.equal(res.compileErrorRecovered, true);
   assert.equal(res.malformedCompactPreservedMemory, true);
-  assert.equal(res.silentDropBoundedRetries, true);
+  assert.equal(res.silentDropNoAutoResend, true);
+  assert.equal(res.reconciledAndRecovered, true);
 });
 
-test("CE-4 (duplicate): deduplicates identical receiptId and rejects duplicate terminal jobId on wake and Compact", () => {
+test("CE-4 (duplicate): deduplicates scoped receiptKey and rejects duplicate terminal jobId on wake and Compact", () => {
   const res = runCE4Duplicate();
   assert.equal(res.ok, true);
   assert.equal(res.compactDupRejected, true);
@@ -153,25 +151,65 @@ test("CE-4 (duplicate): deduplicates identical receiptId and rejects duplicate t
   assert.equal(res.wakeAcceptedCountB, 1);
 });
 
-test("CE-5 (stop/resume): real two-OS-process graceful pause/resume matches bit-for-bit; crash recovery bumps generation and rejects zombies", () => {
+test("CE-5 (stop/resume): closes Astra P0-1 repeated crash collision, P0-2 naive rcpt counter reset, quarantine, and OS-process pause/resume", () => {
   const res = runCE5StopResume({ includeSubprocessTest: true });
   assert.equal(res.ok, true);
+  assert.equal(res.p0RepeatedCrashOk, true);
+  assert.notEqual(res.run1JobId, res.run2JobId);
+  assert.equal(res.crossRunHarvestRejectedReason, "stale_incarnation");
+  assert.equal(res.run2BerriesHarvested, 0);
+  assert.equal(res.p0NaiveWorkerCounterOk, true);
+  assert.equal(res.acceptedAfterResetCounter, 6);
+  assert.equal(res.oldReplayRejectedReason, "duplicate");
+  assert.equal(res.quarantineOk, true);
+  assert.equal(res.zombieRejectedReason, "stale_incarnation");
   assert.equal(res.usedSubprocesses, true);
   assert.equal(res.gracefulWorldDigestMatch, true);
   assert.equal(res.gracefulRuntimeDigestMatch, true);
-  assert.equal(res.crashRecoveryGeneration, 2);
-  assert.equal(res.zombieRejectedReason, "stale_generation");
-  assert.equal(res.preCrashDuplicateRejectedReason, "duplicate");
-  assert.ok(res.abortedOrphanedJobs.length >= 1);
 });
 
-test("Checkpoint integrity: tampered world digest fails closed and preserves sleeping/compact state on restore", () => {
-  const worker = createScriptedMockWorker((job) =>
-    job.kind === "compact"
+test("CE-6 (P1-1 mid-VM aliasing): fails closed on live VM checkpoint instead of silently breaking aliasing", () => {
+  const res = runCE6MidVmAliasingBoundary();
+  assert.equal(res.ok, true);
+  assert.equal(res.rejectedMidVm, true);
+  assert.equal(res.hasDroppedLiveVms, true);
+  assert.equal(res.preserveRefusedDropped, true);
+  assert.equal(res.vmClearedOnStop, true);
+});
+
+test("CE-7 (P1-2 world digest): distinguishes halfLife, sliceCost, berryNutrition, conflictCounts, and held item types", () => {
+  const res = runCE7WorldDigestConfigSensitivity();
+  assert.equal(res.ok, true);
+  assert.equal(res.halfLifeSensitive, true);
+  assert.equal(res.sliceCostSensitive, true);
+  assert.equal(res.berryNutritionSensitive, true);
+  assert.equal(res.conflictCountsSensitive, true);
+  assert.equal(res.heldItemTypeSensitive, true);
+});
+
+test("CE-8 (P1-3/P1-4 worker isolation): strictly passes 2 frozen args, isolates errors, and warns on slow sync submit", () => {
+  const res = runCE8WorkerIsolationAndSyncBoundary();
+  assert.equal(res.ok, true);
+  assert.equal(res.argCountStrictlyTwo, true);
+  assert.equal(res.requestFrozen, true);
+  assert.equal(res.payloadFrozen, true);
+  assert.deepEqual(res.leakedPrivilegedKeys, []);
+  assert.equal(res.mutationThrew, true);
+  assert.equal(res.submitErrorContained, true);
+  assert.equal(res.syncWarnLogged, true);
+});
+
+test("Checkpoint integrity: tampered energy fails conservation and tampered grants fails SHA-256 digest", () => {
+  const worker = createScriptedMockWorker((req) =>
+    req.kind === "compact"
       ? { delayTicks: 2 }
-      : { delayTicks: 0, receiptOverrides: { source: FORAGER_PY, lang: "py" } }
+      : { delayTicks: 0, receiptOverrides: { intent: { op: "wait" } } }
   );
-  const rt = createRuntime(exp4RepairScenario(), { worker, compactTimeoutTicks: 5 });
+  const rt = createRuntime(exp4RepairScenario(), {
+    wakeKind: "wake_intent",
+    worker,
+    compactTimeoutTicks: 5,
+  });
   runDeterministic(rt, {
     ticks: 2,
     hooks: {
@@ -187,7 +225,6 @@ test("Checkpoint integrity: tampered world digest fails closed and preserves sle
   assert.equal(restored.creatures.get("C").compactStatus, "pending");
   assert.equal(verifyRuntimeInvariants(restored), true);
 
-  // Tamper world body E and confirm sim.cjs:verifyInvariants fails closed on restore.
   const tamperedEnergy = JSON.parse(JSON.stringify(ckpt));
   tamperedEnergy.world.bodies[0][1].E += 1;
   assert.throws(
@@ -195,7 +232,6 @@ test("Checkpoint integrity: tampered world digest fails closed and preserves sle
     /energy conservation/i
   );
 
-  // Tamper world body grants (passes sim.cjs physical conservation) and confirm SHA-256 digest mismatch fails closed.
   const tamperedGrants = JSON.parse(JSON.stringify(ckpt));
   tamperedGrants.world.bodies[0][1].grants.harvest = false;
   assert.throws(

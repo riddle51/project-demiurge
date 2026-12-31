@@ -1,5 +1,6 @@
 // Frozen offline 3-Creature scenarios, LOGOS programs, and deterministic / wall-clock mock workers.
 // All workers and fixtures in this file are strictly offline mocks (isRealModel: false).
+// Workers receive strictly (frozenRequest, deliver) — never rt/world/other Creatures/grants.
 // ZERO paid model calls, ZERO network requests, ZERO credentials, ZERO citations in mock prompts.
 //
 // Provenance (per AGENTS.md):
@@ -186,80 +187,94 @@ while step < 14:
 
 const BROKEN_SYNTAX_PY = "def broken(:\n    pass\n";
 
-// Deterministic tick-scheduled mock worker (zero Promises, zero timers, zero API calls).
-// scriptFn(job, rt) returns either:
-//   - null / undefined (silent drop: simulate missing response)
-//   - { delayTicks, receiptOverrides, duplicateAtTick, drop }
-//   - an array of such directives (for testing duplicate / stale / multi-receipt arrivals)
+// Witness for mid-execution object aliasing: naive JSON checkpointing loses a == b identity.
+const ALIASING_TEST_PY = `
+a = self.sense()
+b = a
+self.wait()
+if a == b:
+    self.move("east")
+else:
+    self.move("west")
+`;
+
+// Deterministic tick-scheduled mock worker (strictly 2 args: frozenRequest, deliver).
+// Derives receiptId from request.jobId and propagates full execution identity.
 function createScriptedMockWorker(scriptFn) {
-  let seq = 1;
   const submittedJobs = [];
   return {
     ...FIXTURE_META,
     submittedJobs,
-    submit(job, deliver, rt) {
+    submit(request, deliver) {
       submittedJobs.push({
-        jobId: job.jobId,
-        actorId: job.actorId,
-        kind: job.kind,
-        epoch: job.epoch,
-        dispatchTick: job.dispatchTick,
-        runGeneration: job.runGeneration,
+        incarnationId: request.incarnationId,
+        runGeneration: request.runGeneration,
+        jobId: request.jobId,
+        idempotencyKey: request.idempotencyKey,
+        actorId: request.actorId,
+        kind: request.kind,
+        epoch: request.epoch,
+        dispatchTick: request.dispatchTick,
       });
-      const directive = scriptFn ? scriptFn(job, rt) : { delayTicks: 0 };
+      const directive = scriptFn ? scriptFn(request) : { delayTicks: 0 };
       if (!directive) return;
       const list = Array.isArray(directive) ? directive : [directive];
-      for (const item of list) {
-        if (!item || item.drop) continue;
+      list.forEach((item, idx) => {
+        if (!item || item.drop) return;
         const delayTicks = item.delayTicks ?? 0;
         const baseReceipt =
-          job.kind === "compact"
+          request.kind === "compact"
             ? {
-                receiptId: `rcpt-${seq++}`,
-                jobId: job.jobId,
-                actorId: job.actorId,
-                epoch: job.epoch,
-                runGeneration: job.runGeneration,
+                receiptId: `rcpt-${request.jobId}-${idx + 1}`,
+                incarnationId: request.incarnationId,
+                runGeneration: request.runGeneration,
+                jobId: request.jobId,
+                idempotencyKey: request.idempotencyKey,
+                actorId: request.actorId,
+                epoch: request.epoch,
                 valid: true,
-                memorySummary: `mem-t${job.dispatchTick}-v${(job.payload?.memoryVersion ?? 0) + 1}`,
+                memorySummary: `mem-t${request.dispatchTick}-v${(request.payload?.memoryVersion ?? 0) + 1}`,
                 ...FIXTURE_META,
               }
-            : job.kind === "wake_intent"
+            : request.kind === "wake_intent"
             ? {
-                receiptId: `rcpt-${seq++}`,
-                jobId: job.jobId,
-                actorId: job.actorId,
-                epoch: job.epoch,
-                runGeneration: job.runGeneration,
+                receiptId: `rcpt-${request.jobId}-${idx + 1}`,
+                incarnationId: request.incarnationId,
+                runGeneration: request.runGeneration,
+                jobId: request.jobId,
+                idempotencyKey: request.idempotencyKey,
+                actorId: request.actorId,
+                epoch: request.epoch,
                 ok: true,
                 intent: { op: "wait" },
                 ...FIXTURE_META,
               }
             : {
-                receiptId: `rcpt-${seq++}`,
-                jobId: job.jobId,
-                actorId: job.actorId,
-                epoch: job.epoch,
-                runGeneration: job.runGeneration,
+                receiptId: `rcpt-${request.jobId}-${idx + 1}`,
+                incarnationId: request.incarnationId,
+                runGeneration: request.runGeneration,
+                jobId: request.jobId,
+                idempotencyKey: request.idempotencyKey,
+                actorId: request.actorId,
+                epoch: request.epoch,
                 ok: true,
                 lang: "py",
                 source: FORAGER_PY,
                 ...FIXTURE_META,
               };
         const finalReceipt = { ...baseReceipt, ...(item.receiptOverrides || {}) };
-        deliver(finalReceipt, { readyAtTick: job.dispatchTick + delayTicks });
+        deliver(finalReceipt, { readyAtTick: request.dispatchTick + delayTicks });
         if (item.duplicateAtTick !== undefined) {
           deliver(finalReceipt, { readyAtTick: item.duplicateAtTick });
         }
-      }
+      });
     },
   };
 }
 
-// Real wall-clock async mock worker backed by setTimeout (zero network, zero model calls).
-// Tracks pending timers so dispose() cleanly cancels them before process exit.
+// Real wall-clock async mock worker backed by setTimeout (strictly 2 args: frozenRequest, deliver).
+// Never reads rt.world.tick; calls deliver(receipt) so the runtime assigns arrival tick privately.
 function createWallClockMockWorker(delayByActorMs, responseFn) {
-  let seq = 1;
   const timers = new Set();
   const events = [];
   let disposed = false;
@@ -272,46 +287,49 @@ function createWallClockMockWorker(delayByActorMs, responseFn) {
       for (const t of timers) clearTimeout(t);
       timers.clear();
     },
-    submit(job, deliver, rt) {
-      const delayMs = delayByActorMs[job.actorId] ?? 0;
+    submit(request, deliver) {
+      const delayMs = delayByActorMs[request.actorId] ?? 0;
       const submittedAtMs = Date.now();
       const base =
-        job.kind === "compact"
+        request.kind === "compact"
           ? {
-              receiptId: `wc-rcpt-${seq++}`,
-              jobId: job.jobId,
-              actorId: job.actorId,
-              epoch: job.epoch,
-              runGeneration: job.runGeneration,
+              receiptId: `wc-rcpt-${request.jobId}`,
+              incarnationId: request.incarnationId,
+              runGeneration: request.runGeneration,
+              jobId: request.jobId,
+              idempotencyKey: request.idempotencyKey,
+              actorId: request.actorId,
+              epoch: request.epoch,
               valid: true,
-              memorySummary: `wc-mem-t${job.dispatchTick}`,
+              memorySummary: `wc-mem-t${request.dispatchTick}`,
               ...FIXTURE_META,
             }
           : {
-              receiptId: `wc-rcpt-${seq++}`,
-              jobId: job.jobId,
-              actorId: job.actorId,
-              epoch: job.epoch,
-              runGeneration: job.runGeneration,
+              receiptId: `wc-rcpt-${request.jobId}`,
+              incarnationId: request.incarnationId,
+              runGeneration: request.runGeneration,
+              jobId: request.jobId,
+              idempotencyKey: request.idempotencyKey,
+              actorId: request.actorId,
+              epoch: request.epoch,
               ok: true,
               lang: "py",
               source: FORAGER_PY,
               ...FIXTURE_META,
             };
-      const override = responseFn ? responseFn(job, rt) : null;
+      const override = responseFn ? responseFn(request) : null;
       const receipt = override ? { ...base, ...override } : base;
 
       if (delayMs <= 0) {
         const resolvedAtMs = Date.now();
         events.push({
-          jobId: job.jobId,
-          actorId: job.actorId,
+          jobId: request.jobId,
+          actorId: request.actorId,
           submittedAtMs,
           resolvedAtMs,
-          submittedAtTick: job.dispatchTick,
-          resolvedAtTick: rt.world.tick,
+          submittedAtTick: request.dispatchTick,
         });
-        deliver(receipt, { readyAtTick: rt.world.tick, wallTimeMs: resolvedAtMs });
+        deliver(receipt, { wallTimeMs: resolvedAtMs });
         return;
       }
 
@@ -320,14 +338,13 @@ function createWallClockMockWorker(delayByActorMs, responseFn) {
         if (disposed) return;
         const resolvedAtMs = Date.now();
         events.push({
-          jobId: job.jobId,
-          actorId: job.actorId,
+          jobId: request.jobId,
+          actorId: request.actorId,
           submittedAtMs,
           resolvedAtMs,
-          submittedAtTick: job.dispatchTick,
-          resolvedAtTick: rt.world.tick,
+          submittedAtTick: request.dispatchTick,
         });
-        deliver(receipt, { readyAtTick: rt.world.tick, wallTimeMs: resolvedAtMs });
+        deliver(receipt, { wallTimeMs: resolvedAtMs });
       }, delayMs);
       timers.add(timer);
     },
@@ -341,6 +358,7 @@ module.exports = {
   singleStepExpression,
   CENTRAL_CONTENDER_PY,
   BROKEN_SYNTAX_PY,
+  ALIASING_TEST_PY,
   exp4RepairScenario,
   centralContentionScenario,
   permissionContentionScenario,

@@ -1,16 +1,21 @@
-// Lossless checkpoint serialization, complete SHA-256 digests, and atomic I/O
+// Checkpoint serialization, complete SHA-256 digests, and atomic I/O
 // for the isolated asynchronous multi-Creature runtime queue research module.
 //
+// Schema v2 boundaries (following independent audit of c0177507):
+// - Mints a fresh incarnationId (UUID) and increments runGeneration on every stop/crash recovery
+//   so restoring the same snapshot twice never reuses jobId/idempotencyKey identity.
+// - Quarantines in-flight jobs on crash/stop as unknown_outcome_stopped instead of auto-resending
+//   unless explicitly confirmed cancelled.
+// - Explicitly defers general mid-execution VM heap serialization (object aliasing / frozen flags):
+//   serializeCheckpoint() fails closed if a live VM exists unless { allowDropLiveVms: true } is
+//   passed, and preserve_inflight refuses checkpoints with dropped live VMs.
+// - Complete world digest covers all sim.cjs config/map/ledger/ref/conflictCounts/item fields.
+//
 // Provenance (per AGENTS.md):
-// - Adapted from genesis/experiments/creature-bootstrap-repair/sim.cjs (480c969528af5bb0675ff53ecc731bef16c8a74a):
-//   serializes and restores its exact Map/Set world state and invokes verifyInvariants() on restore.
-// - Adapted from genesis/experiments/logos-creature-boundary/{vm,parse_py,parse_js}.cjs (040f092bd30b212e86d1be48236653fbd0a71558):
-//   serializes VM execution state and recompiles source on restore without modifying vm.cjs.
-// - Compared against genesis/experiments/creature-bootstrap-repair/sim.cjs:fingerprint():
-//   adds sorted heldItemTypes, grants, capacity, lastResult, and ledger totals to close the known
-//   held-item-type collision blind spot without touching sim.cjs.
-// - Inspired by SWARM_STEP (Swarm robot scheduler/CESK tick stepping) and PZ_PARALLEL (parallel
-//   snapshot/action boundary), adapted here only for checkpoint boundaries.
+// - Adapted from genesis/experiments/creature-bootstrap-repair/sim.cjs (480c969528af5bb0675ff53ecc731bef16c8a74a)
+// - Adapted from genesis/experiments/logos-creature-boundary/{vm,parse_py,parse_js}.cjs (040f092bd30b212e86d1be48236653fbd0a71558)
+// - Compared against genesis/experiments/creature-bootstrap-repair/sim.cjs:fingerprint()
+// - Inspired by SWARM_STEP and PZ_PARALLEL (checkpoint/snapshot boundaries).
 // - Original project research design; zero external dependencies, zero paid model calls, zero credential access.
 "use strict";
 
@@ -23,19 +28,8 @@ const logosVm = require("../logos-creature-boundary/vm.cjs");
 const { parsePy } = require("../logos-creature-boundary/parse_py.cjs");
 const { parseJs } = require("../logos-creature-boundary/parse_js.cjs");
 
-const SCHEMA_VERSION = 1;
-
-// Obtain vm.cjs's exact frozen SELF_SENTINEL object reference via a 1-op probe
-// so serialized stack frames containing `self` preserve strict `===` identity on restore.
-let cachedSelfSentinel = null;
-function getVmSelfSentinel() {
-  if (cachedSelfSentinel !== null) return cachedSelfSentinel;
-  const compiled = logosVm.compileProgram(parsePy("self"));
-  const probe = logosVm.start(compiled, { maxTicks: 1, fuel: 1 });
-  logosVm.resume(probe, { sense: () => ({}), allowInvent: false });
-  cachedSelfSentinel = probe.stack[0];
-  return cachedSelfSentinel;
-}
+const SCHEMA_VERSION = 2;
+const TERMINAL_VM_STATUSES = new Set(["done", "return", "horizon", "fault"]);
 
 function sha256Hex(str) {
   return crypto.createHash("sha256").update(str, "utf8").digest("hex");
@@ -60,8 +54,12 @@ function compileLogosSource(source, lang = "py") {
   return logosVm.compileProgram(ast);
 }
 
-// Complete cryptographic world digest closing sim.cjs:fingerprint()'s held-item-type blind spot
-// without modifying sim.cjs.
+function isVmLive(vmEntry) {
+  return Boolean(vmEntry && !TERMINAL_VM_STATUSES.has(vmEntry.proc.status));
+}
+
+// Complete cryptographic world digest covering all state and physics config fields that
+// govern future evolution of unmodified sim.cjs.
 function completeWorldDigest(state) {
   const bodies = [...state.bodies.values()]
     .sort((a, b) => a.id.localeCompare(b.id))
@@ -79,7 +77,7 @@ function completeWorldDigest(state) {
         E: round6(b.E),
         C: round6(b.C),
         S: round6(b.S),
-        sAnchor: round6(b.sAnchor),
+        sAnchor: b.sAnchor,
         sAnchorTick: b.sAnchorTick,
         capacity: b.capacity,
         visibility: b.visibility,
@@ -107,31 +105,58 @@ function completeWorldDigest(state) {
       regenEvery: b.regenEvery,
       regenAmount: b.regenAmount,
       phase: b.phase,
+      initial: b.initial,
       regenerated: b.regenerated,
     }));
 
-  const groundItems = [...state.items.values()]
-    .filter((it) => it.loc.kind === "ground")
-    .map((it) => ({ id: it.id, type: it.type, x: it.loc.x, z: it.loc.z }))
-    .sort((a, b) => a.id.localeCompare(b.id));
+  const items = [...state.items.values()]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((it) => ({
+      id: it.id,
+      type: it.type,
+      loc: it.loc,
+    }));
 
-  const consumedByType = {};
-  for (const it of state.items.values()) {
-    if (it.loc.kind === "consumed") {
-      consumedByType[it.type] = (consumedByType[it.type] || 0) + 1;
-    }
-  }
+  const refs = [...state.refs.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([id, table]) => ({
+      id,
+      seq: { ...table.seq },
+      toLocal: [...table.toLocal.entries()].sort((a, b) => a[0].localeCompare(b[0])),
+    }));
+
+  const conflictCounts = [...state.conflictCounts.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0])
+  );
+
+  const initialItemsByType = [...state.ledger.initialItemsByType.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([type, idSet]) => [type, [...idSet].sort()]);
 
   return sha256Hex(
     canonicalJson({
       tick: state.tick,
+      width: state.width,
+      height: state.height,
+      map: state.map,
+      visibility: state.visibility,
+      tactileSense: state.tactileSense,
+      contact: state.contact,
+      halfLife: state.halfLife,
+      sliceCost: state.sliceCost,
+      moveCost: state.moveCost,
+      berryNutrition: state.berryNutrition,
+      initialConflictOffset: state.initialConflictOffset,
+      nextWorldItemSeq: state.nextWorldItemSeq,
+      conflictCounts,
+      refs,
       bodies,
       bushes,
-      groundItems,
-      consumedByType,
+      items,
       stats: state.stats,
       ledger: {
         initialBushBerries: state.ledger.initialBushBerries,
+        initialItemsByType,
         initialTotalE: round6(state.ledger.initialTotalE),
         totalIntakeE: round6(state.ledger.totalIntakeE),
         totalSpentE: round6(state.ledger.totalSpentE),
@@ -155,21 +180,12 @@ function completeRuntimeDigest(rt) {
       activeCompactEpoch: c.activeCompactEpoch,
       activeWakeJobId: c.activeWakeJobId,
       activeCompactJobId: c.activeCompactJobId,
+      unresolvedWake: c.unresolvedWake,
+      unresolvedCompact: c.unresolvedCompact,
       wakeRetries: c.wakeRetries,
       nextWakeEligibleTick: c.nextWakeEligibleTick,
       queuedIntent: c.queuedIntent,
-      vm: c.vm
-        ? {
-            lang: c.vm.lang,
-            status: c.vm.proc.status,
-            steps: c.vm.proc.steps,
-            ticksRun: c.vm.proc.ticksRun,
-            yields: c.vm.proc.yields,
-            pc: c.vm.proc.frames.length > 0 ? c.vm.proc.frames[c.vm.proc.frames.length - 1].pc : null,
-            frameCount: c.vm.proc.frames.length,
-            error: c.vm.proc.error,
-          }
-        : null,
+      hasLiveVm: isVmLive(c.vm),
     }));
 
   const jobStatuses = {};
@@ -180,62 +196,18 @@ function completeRuntimeDigest(rt) {
   return sha256Hex(
     canonicalJson({
       worldDigest: completeWorldDigest(rt.world),
+      incarnationId: rt.incarnationId,
       runGeneration: rt.runGeneration,
       creatures,
       queue: {
         nextJobSeq: rt.queue.nextJobSeq,
         nextDeliverySeq: rt.queue.nextDeliverySeq,
-        seenReceiptCount: rt.queue.seenReceiptIds.size,
+        seenReceiptKeys: [...rt.queue.seenReceiptKeys].sort(),
+        appliedIdempotencyKeys: [...rt.queue.appliedIdempotencyKeys].sort(),
         jobStatuses,
       },
     })
   );
-}
-
-function serializePlainValue(value) {
-  if (value === undefined) return { __rt_undef__: true };
-  if (value === null || typeof value !== "object") return value;
-  if (Object.hasOwn(value, "__logos_self__") && value.__logos_self__ === true) {
-    return { __rt_self__: true };
-  }
-  if (Array.isArray(value)) return value.map((v) => serializePlainValue(v));
-  const proto = Object.getPrototypeOf(value);
-  const out = {};
-  if (proto === null) out.__rt_null_dict__ = true;
-  for (const key of Object.keys(value)) {
-    out[key] = serializePlainValue(value[key]);
-  }
-  return out;
-}
-
-function deserializePlainValue(raw) {
-  if (raw === null || typeof raw !== "object") return raw;
-  if (Object.hasOwn(raw, "__rt_undef__") && raw.__rt_undef__ === true) return undefined;
-  if (Object.hasOwn(raw, "__rt_self__") && raw.__rt_self__ === true) return getVmSelfSentinel();
-  if (Array.isArray(raw)) return raw.map((v) => deserializePlainValue(v));
-  const isNullDict = Object.hasOwn(raw, "__rt_null_dict__") && raw.__rt_null_dict__ === true;
-  const target = isNullDict ? Object.create(null) : {};
-  for (const key of Object.keys(raw)) {
-    if (key === "__rt_null_dict__") continue;
-    target[key] = deserializePlainValue(raw[key]);
-  }
-  return target;
-}
-
-function serializeDictNullProto(dict) {
-  const out = {};
-  for (const key of Object.keys(dict)) {
-    out[key] = serializePlainValue(dict[key]);
-  }
-  return out;
-}
-
-function deserializeDictNullProto(raw) {
-  const dict = Object.create(null);
-  for (const key of Object.keys(raw)) {
-    dict[key] = deserializePlainValue(raw[key]);
-  }
-  return dict;
 }
 
 function serializeWorld(state) {
@@ -337,63 +309,18 @@ function deserializeWorld(raw) {
   return state;
 }
 
-function serializeVmProc(vmEntry) {
-  if (!vmEntry) return null;
-  const p = vmEntry.proc;
-  return {
-    source: vmEntry.source,
-    lang: vmEntry.lang,
-    fuel: p.fuel,
-    maxTicks: p.maxTicks,
-    frames: p.frames.map((f) => ({
-      fnIdx: f.fnIdx,
-      pc: f.pc,
-      locals: serializeDictNullProto(f.locals),
-      baseStack: f.baseStack,
-      iters: f.iters.map((it) => ({
-        items: serializePlainValue(it.items),
-        idx: it.idx,
-      })),
-    })),
-    stack: p.stack.map((v) => serializePlainValue(v)),
-    status: p.status,
-    steps: p.steps,
-    ticksRun: p.ticksRun,
-    yields: p.yields,
-    hasReturnValue: p.returnValue !== undefined,
-    returnValue: p.returnValue !== undefined ? serializePlainValue(p.returnValue) : null,
-    pendingIntent: p.pendingIntent ? JSON.parse(JSON.stringify(p.pendingIntent)) : null,
-    error: p.error ?? null,
-  };
-}
+function serializeCheckpoint(rt, { allowDropLiveVms = false } = {}) {
+  const droppedLiveVmActors = [...rt.creatures.values()]
+    .filter((slot) => isVmLive(slot.vm))
+    .map((slot) => slot.id)
+    .sort();
 
-function deserializeVmProc(raw) {
-  if (!raw) return null;
-  const compiled = compileLogosSource(raw.source, raw.lang);
-  const proc = logosVm.start(compiled, { maxTicks: raw.maxTicks, fuel: raw.fuel });
-  // Restore locals as mutable null-prototype dicts (never deep-freeze mutable user locals/stack).
-  proc.frames = raw.frames.map((f) => ({
-    fnIdx: f.fnIdx,
-    pc: f.pc,
-    locals: deserializeDictNullProto(f.locals),
-    baseStack: f.baseStack,
-    iters: f.iters.map((it) => ({
-      items: deserializePlainValue(it.items),
-      idx: it.idx,
-    })),
-  }));
-  proc.stack = raw.stack.map((v) => deserializePlainValue(v));
-  proc.status = raw.status;
-  proc.steps = raw.steps;
-  proc.ticksRun = raw.ticksRun;
-  proc.yields = raw.yields;
-  proc.returnValue = raw.hasReturnValue ? deserializePlainValue(raw.returnValue) : undefined;
-  proc.pendingIntent = raw.pendingIntent ? JSON.parse(JSON.stringify(raw.pendingIntent)) : null;
-  proc.error = raw.error ?? null;
-  return { source: raw.source, lang: raw.lang, proc };
-}
+  if (droppedLiveVmActors.length > 0 && !allowDropLiveVms) {
+    throw new Error(
+      `UNSUPPORTED_MID_VM_CHECKPOINT: live VM heap persistence is deferred (aliasing/freeze identity); actors=[${droppedLiveVmActors.join(",")}]`
+    );
+  }
 
-function serializeCheckpoint(rt) {
   const creatures = [];
   for (const [id, slot] of rt.creatures.entries()) {
     creatures.push([
@@ -402,7 +329,7 @@ function serializeCheckpoint(rt) {
         id: slot.id,
         spawn: { ...slot.spawn },
         mode: slot.mode,
-        vm: serializeVmProc(slot.vm),
+        vm: null, // General mid-execution VM heap serialization intentionally deferred in schema v2.
         queuedIntent: slot.queuedIntent ? JSON.parse(JSON.stringify(slot.queuedIntent)) : null,
         memorySummary: slot.memorySummary,
         memoryVersion: slot.memoryVersion,
@@ -411,6 +338,10 @@ function serializeCheckpoint(rt) {
         activeCompactEpoch: slot.activeCompactEpoch,
         activeWakeJobId: slot.activeWakeJobId,
         activeCompactJobId: slot.activeCompactJobId,
+        unresolvedWake: slot.unresolvedWake ? JSON.parse(JSON.stringify(slot.unresolvedWake)) : null,
+        unresolvedCompact: slot.unresolvedCompact
+          ? JSON.parse(JSON.stringify(slot.unresolvedCompact))
+          : null,
         wakeRetries: slot.wakeRetries,
         nextWakeEligibleTick: slot.nextWakeEligibleTick,
         stats: JSON.parse(JSON.stringify(slot.stats)),
@@ -428,8 +359,12 @@ function serializeCheckpoint(rt) {
   return {
     schemaVersion: SCHEMA_VERSION,
     savedAtTick: rt.world.tick,
+    incarnationId: rt.incarnationId,
+    previousIncarnationIds: [...rt.previousIncarnationIds],
     runGeneration: rt.runGeneration,
     startTick: rt.startTick,
+    hasDroppedLiveVms: droppedLiveVmActors.length > 0,
+    droppedLiveVmActors,
     options: JSON.parse(JSON.stringify(rt.options)),
     world: serializeWorld(rt.world),
     creatures,
@@ -438,8 +373,10 @@ function serializeCheckpoint(rt) {
       nextDeliverySeq: rt.queue.nextDeliverySeq,
       jobs,
       pendingInbox: JSON.parse(JSON.stringify(rt.queue.pendingInbox)),
-      seenReceiptIds: [...rt.queue.seenReceiptIds],
+      seenReceiptKeys: [...rt.queue.seenReceiptKeys],
+      appliedIdempotencyKeys: [...rt.queue.appliedIdempotencyKeys],
       globalRejections: { ...rt.queue.globalRejections },
+      syncBlockWarnings: rt.queue.syncBlockWarnings,
     },
     tickLog: JSON.parse(JSON.stringify(rt.tickLog)),
     auditLog: JSON.parse(JSON.stringify(rt.auditLog)),
@@ -451,12 +388,24 @@ function serializeCheckpoint(rt) {
   };
 }
 
-function restoreCheckpoint(raw, { recoveryPolicy = "preserve_inflight", worker = null } = {}) {
+function restoreCheckpoint(
+  raw,
+  {
+    recoveryPolicy = "quarantine_unknown",
+    confirmUnresolvedCancelled = false,
+    worker = null,
+  } = {}
+) {
   if (!raw || raw.schemaVersion !== SCHEMA_VERSION) {
     throw new Error(`Unsupported checkpoint schemaVersion: ${raw?.schemaVersion}`);
   }
-  if (!["preserve_inflight", "fail_inflight_and_requeue"].includes(recoveryPolicy)) {
+  if (!["preserve_inflight", "quarantine_unknown", "fail_inflight_and_requeue"].includes(recoveryPolicy)) {
     throw new Error(`Invalid recoveryPolicy: ${recoveryPolicy}`);
+  }
+  if (recoveryPolicy === "preserve_inflight" && raw.hasDroppedLiveVms) {
+    throw new Error(
+      `Cannot use preserve_inflight on checkpoint with dropped live VMs: [${(raw.droppedLiveVmActors || []).join(",")}]`
+    );
   }
 
   const world = deserializeWorld(raw.world);
@@ -474,7 +423,7 @@ function restoreCheckpoint(raw, { recoveryPolicy = "preserve_inflight", worker =
         id: s.id,
         spawn: { ...s.spawn },
         mode: s.mode,
-        vm: deserializeVmProc(s.vm),
+        vm: null,
         queuedIntent: s.queuedIntent ? JSON.parse(JSON.stringify(s.queuedIntent)) : null,
         memorySummary: s.memorySummary,
         memoryVersion: s.memoryVersion,
@@ -483,6 +432,10 @@ function restoreCheckpoint(raw, { recoveryPolicy = "preserve_inflight", worker =
         activeCompactEpoch: s.activeCompactEpoch,
         activeWakeJobId: s.activeWakeJobId,
         activeCompactJobId: s.activeCompactJobId,
+        unresolvedWake: s.unresolvedWake ? JSON.parse(JSON.stringify(s.unresolvedWake)) : null,
+        unresolvedCompact: s.unresolvedCompact
+          ? JSON.parse(JSON.stringify(s.unresolvedCompact))
+          : null,
         wakeRetries: s.wakeRetries,
         nextWakeEligibleTick: s.nextWakeEligibleTick,
         stats: JSON.parse(JSON.stringify(s.stats)),
@@ -498,39 +451,104 @@ function restoreCheckpoint(raw, { recoveryPolicy = "preserve_inflight", worker =
   const droppedInboxCount =
     recoveryPolicy === "preserve_inflight" ? 0 : raw.queue.pendingInbox.length;
 
+  let incarnationId = raw.incarnationId;
+  const previousIncarnationIds = [...(raw.previousIncarnationIds || [])];
   let runGeneration = raw.runGeneration;
   const abortedJobIds = [];
+  const quarantinedActors = [];
+  const auditLog = JSON.parse(JSON.stringify(raw.auditLog));
 
-  if (recoveryPolicy === "fail_inflight_and_requeue") {
-    runGeneration += 1;
+  if (recoveryPolicy !== "preserve_inflight") {
+    // Always mint a fresh incarnationId so repeated restores from the same snapshot never collide.
+    previousIncarnationIds.push(raw.incarnationId);
+    incarnationId = crypto.randomUUID();
+    runGeneration = raw.runGeneration + 1;
+
+    for (const actorId of raw.droppedLiveVmActors || []) {
+      const slot = creatures.get(actorId);
+      const body = world.bodies.get(actorId);
+      if (slot && body?.alive && slot.mode === "program_running") {
+        slot.mode = "idle";
+      }
+      auditLog.push({
+        tick: world.tick,
+        kind: "vm_dropped_on_stop",
+        actorId,
+        incarnationId,
+      });
+    }
+
+    const allowAutoRequeue =
+      recoveryPolicy === "fail_inflight_and_requeue" && confirmUnresolvedCancelled === true;
+
     for (const job of jobs.values()) {
-      if (job.status === "in_flight") {
-        // Keep aborted job record so zombie receipts from the stopped process are rejected cleanly.
-        job.status = "aborted_process_stop";
-        job.resolvedTick = world.tick;
-        job.resolutionReason = "process_stop_recovery";
-        abortedJobIds.push(job.jobId);
+      if (job.status !== "in_flight") continue;
+      // Preserve stopped job record so zombie receipts from the old incarnation are rejected cleanly.
+      job.status = "unknown_outcome_stopped";
+      job.resolvedTick = world.tick;
+      job.resolutionReason = "process_stop_unknown_outcome";
+      abortedJobIds.push(job.jobId);
 
-        const slot = creatures.get(job.actorId);
-        if (slot) {
-          if (job.kind === "compact") {
-            if (slot.activeCompactJobId === job.jobId) slot.activeCompactJobId = null;
-            slot.activeCompactEpoch += 1;
-            slot.compactStatus = "aborted";
-          } else {
-            if (slot.activeWakeJobId === job.jobId) slot.activeWakeJobId = null;
-            slot.activeWakeEpoch += 1;
-            if (slot.mode === "awaiting_wake") slot.mode = "idle";
-            slot.nextWakeEligibleTick = world.tick;
-          }
+      const slot = creatures.get(job.actorId);
+      if (!slot) continue;
+
+      if (job.kind === "compact") {
+        if (slot.activeCompactJobId === job.jobId) slot.activeCompactJobId = null;
+        slot.activeCompactEpoch += 1;
+        if (allowAutoRequeue) {
+          slot.compactStatus = "aborted";
+        } else {
+          slot.unresolvedCompact = {
+            jobId: job.jobId,
+            idempotencyKey: job.idempotencyKey,
+            oldIncarnationId: raw.incarnationId,
+            kind: job.kind,
+            reason: "process_stop_unknown_outcome",
+            atTick: world.tick,
+          };
+          slot.compactStatus = "unresolved_unknown";
+          quarantinedActors.push(`${job.actorId}:compact`);
+        }
+      } else {
+        if (slot.activeWakeJobId === job.jobId) slot.activeWakeJobId = null;
+        slot.activeWakeEpoch += 1;
+        if (allowAutoRequeue) {
+          if (slot.mode === "awaiting_wake") slot.mode = "idle";
+          slot.nextWakeEligibleTick = world.tick;
+        } else {
+          slot.unresolvedWake = {
+            jobId: job.jobId,
+            idempotencyKey: job.idempotencyKey,
+            oldIncarnationId: raw.incarnationId,
+            kind: job.kind,
+            reason: "process_stop_unknown_outcome",
+            atTick: world.tick,
+          };
+          slot.mode = "unresolved_recovery";
+          quarantinedActors.push(`${job.actorId}:wake`);
         }
       }
     }
+
+    auditLog.push({
+      tick: world.tick,
+      kind: "process_stop_recovery",
+      recoveryPolicy,
+      confirmUnresolvedCancelled,
+      oldIncarnationId: raw.incarnationId,
+      incarnationId,
+      runGeneration,
+      abortedJobIds,
+      quarantinedActors,
+      droppedInboxCount,
+    });
   }
 
-  const rt = {
+  return {
     world,
     startTick: raw.startTick,
+    incarnationId,
+    previousIncarnationIds,
     runGeneration,
     options: JSON.parse(JSON.stringify(raw.options)),
     creatures,
@@ -539,31 +557,27 @@ function restoreCheckpoint(raw, { recoveryPolicy = "preserve_inflight", worker =
       nextDeliverySeq: raw.queue.nextDeliverySeq,
       jobs,
       pendingInbox,
-      seenReceiptIds: new Set(raw.queue.seenReceiptIds),
+      seenReceiptKeys: new Set(raw.queue.seenReceiptKeys),
+      appliedIdempotencyKeys: new Set(raw.queue.appliedIdempotencyKeys),
       globalRejections: { ...raw.queue.globalRejections },
+      syncBlockWarnings: raw.queue.syncBlockWarnings || 0,
+      lastTickSyncSubmits: 0,
     },
     worker,
     tickLog: JSON.parse(JSON.stringify(raw.tickLog)),
-    auditLog: JSON.parse(JSON.stringify(raw.auditLog)),
+    auditLog,
     recoveryInfo: {
       recoveryPolicy,
+      confirmUnresolvedCancelled,
       restoredFromTick: raw.savedAtTick,
+      oldIncarnationId: raw.incarnationId,
+      incarnationId,
       abortedJobIds,
+      quarantinedActors,
       droppedInboxCount,
+      droppedLiveVmActors: [...(raw.droppedLiveVmActors || [])],
     },
   };
-
-  if (recoveryPolicy === "fail_inflight_and_requeue" && abortedJobIds.length > 0) {
-    rt.auditLog.push({
-      tick: world.tick,
-      kind: "process_stop_recovery",
-      runGeneration,
-      abortedJobIds,
-      droppedInboxCount,
-    });
-  }
-
-  return rt;
 }
 
 function saveCheckpointFile(filePath, checkpoint) {
@@ -584,12 +598,11 @@ module.exports = {
   canonicalJson,
   sha256Hex,
   compileLogosSource,
+  isVmLive,
   completeWorldDigest,
   completeRuntimeDigest,
   serializeWorld,
   deserializeWorld,
-  serializeVmProc,
-  deserializeVmProc,
   serializeCheckpoint,
   restoreCheckpoint,
   saveCheckpointFile,
