@@ -26,6 +26,7 @@
 //   live owner's in-flight "sent" Wake or compiler ticket into "unknown" mid-dispatch.
 "use strict";
 
+const native = require("./creature-native.cjs");
 const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const world = require("./creature-world.cjs");
@@ -187,6 +188,44 @@ function encodeEnvelope(head) {
   });
 }
 
+// Older v1 heads have no native turns. Once present, check the actor-local chain
+// against the durable holds and the exact program waiting for or running in the VM.
+function verifyNativeBindings(head, runtime) {
+  if (head.nativeHistory === undefined) return;
+  requireCondition(Array.isArray(head.nativeHistory), "Invalid native history");
+  const lastEpoch = new Map();
+  const ids = new Set();
+  for (const turn of head.nativeHistory) {
+    const key = validateWakeKey(turn.key);
+    const hold = head.holds[key.idempotencyKey];
+    requireCondition(hold && canonicalEqual(hold.key, key) &&
+      key.epoch > (lastEpoch.get(key.actorId) ?? 0) && key.epoch <= head.wakeEpochs[key.actorId],
+      "Invalid native turn identity");
+    lastEpoch.set(key.actorId, key.epoch);
+    const [user, assistant, tool] = turn.messages;
+    const id = assistant.tool_calls[0].id;
+    const identity = JSON.stringify([key.actorId, id]);
+    requireCondition(turn.messages.length === 3 && user.role === "user" && assistant.role === "assistant" &&
+      assistant.tool_calls.length === 1 && isNonEmptyString(id) && !ids.has(identity) &&
+      tool.role === "tool" && tool.tool_call_id === id, "Invalid native message pairing");
+    ids.add(identity);
+  }
+  for (const [actor, slot] of Object.entries(head.wakes)) {
+    if (!slot?.native) continue;
+    const run = slot.native;
+    requireCondition(slot.key.epoch > (lastEpoch.get(actor) ?? 0), "Native turn already closed");
+    if (slot.status !== "ready" && slot.status !== "settled") continue;
+    const call = run.assistant.tool_calls[0];
+    const spec = slot.status === "ready" ? slot.receipt.program : runtime.programSpecs.get(actor);
+    requireCondition(!ids.has(JSON.stringify([actor, call.id])) && spec.lang === run.lang &&
+      spec.source === JSON.parse(call.function.arguments).code, "Native program mismatch");
+    if (slot.status === "settled") {
+      requireCondition(isVmActive(runtime, actor) && runtime.wakes.get(actor) === run.installation,
+        "Native VM mismatch");
+    }
+  }
+}
+
 function verifyHeadInvariants(head, runtime) {
   requireCondition(isPlainObject(head), "Head payload must be an object");
   requireCondition(head.format === DISPATCHER_FORMAT, "Invalid dispatcher head format");
@@ -201,6 +240,7 @@ function verifyHeadInvariants(head, runtime) {
   requireCondition(isPlainObject(head.sensedEdges), "Invalid sensedEdges");
   requireCondition(Array.isArray(head.settledLog), "Invalid settledLog");
 
+  verifyNativeBindings(head, runtime);
   const bodyIds = new Set(runtime.state.bodies.keys());
 
   for (const [token, hold] of Object.entries(head.holds)) {
@@ -294,7 +334,17 @@ function verifyHeadInvariants(head, runtime) {
 function readHeadInTx(db) {
   const row = db.prepare("SELECT envelope FROM head WHERE id = 1").get();
   requireCondition(Boolean(row && typeof row.envelope === "string"), "Missing dispatcher head row");
-  const env = world.parseStrictJson(row.envelope, MAX_ENVELOPE_BYTES);
+  return decodeEnvelope(row.envelope);
+}
+
+function checkedEnvelope(head) {
+  const encoded = encodeEnvelope(head);
+  decodeEnvelope(encoded);
+  return encoded;
+}
+
+function decodeEnvelope(encoded) {
+  const env = world.parseStrictJson(encoded, MAX_ENVELOPE_BYTES);
   requireCondition(hasExactKeys(env, ["payload", "digest"]), "Invalid dispatcher envelope");
   requireCondition(env.payload?.format === DISPATCHER_FORMAT, "Invalid dispatcher format");
   requireCondition(world.sha256Hex(world.canonicalJson(env.payload)) === env.digest,
@@ -309,10 +359,11 @@ function changeHead(db, updater, { onBeforeCommit = null } = {}) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const { head, runtime } = readHeadInTx(db);
+    const previous = head.runtimeCheckpoint;
     const result = updater(head, runtime);
-    head.runtimeCheckpoint = logos.saveRuntimeCheckpoint(runtime);
-    verifyHeadInvariants(head, runtime);
-    db.prepare("UPDATE head SET envelope = ? WHERE id = 1").run(encodeEnvelope(head));
+    // tick stages its checked size projection alongside the terminal turns.
+    if (head.runtimeCheckpoint === previous) head.runtimeCheckpoint = logos.saveRuntimeCheckpoint(runtime);
+    db.prepare("UPDATE head SET envelope = ? WHERE id = 1").run(checkedEnvelope(head));
     if (typeof onBeforeCommit === "function") onBeforeCommit();
     db.exec("COMMIT");
     return result;
@@ -341,15 +392,17 @@ function recordMockAcceptance(db, key, request, receipt) {
   }
 }
 
-function verifyAgainstMockService(db, key, normalizedReceipt) {
+function verifyAgainstMockService(db, key, normalizedReceipt, requestDigest = null) {
   const row = db.prepare(
-    "SELECT idempotency_key, kind, binding, receipt FROM mock_service WHERE idempotency_key = ?"
+    "SELECT idempotency_key, kind, binding, request, receipt FROM mock_service WHERE idempotency_key = ?"
   ).get(key.idempotencyKey);
   requireCondition(Boolean(row), "mock mismatch");
   requireCondition(row.kind === key.kind, "mock mismatch");
   requireCondition(row.binding === world.canonicalJson(key), "mock mismatch");
+  if (requestDigest !== null) requireCondition(world.sha256Hex(row.request) === requestDigest, "mock mismatch");
   const stored = world.parseStrictJson(row.receipt, MAX_ENVELOPE_BYTES);
   requireCondition(canonicalEqual(stored, normalizedReceipt), "mock mismatch");
+  return stored;
 }
 
 function archiveQuarantine(head, slot, { superseded = false, reason = "unknown" } = {}) {
@@ -403,7 +456,7 @@ function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAK
     verifyHeadInvariants(head, runtime);
     db.exec("BEGIN IMMEDIATE");
     try {
-      db.prepare("INSERT INTO head(id, envelope) VALUES (1, ?)").run(encodeEnvelope(head));
+      db.prepare("INSERT INTO head(id, envelope) VALUES (1, ?)").run(checkedEnvelope(head));
       db.exec("COMMIT");
     } catch (err) {
       try { db.exec("ROLLBACK"); } catch {}
@@ -415,7 +468,11 @@ function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAK
   }
 }
 
-function reserveWake(db, actorId, { replace = false, onBeforeCommit = null } = {}) {
+function reserveWake(db, actorId, options = {}) {
+  return reserve(db, actorId, options, null);
+}
+
+function reserve(db, actorId, { replace = false, onBeforeCommit = null }, lang) {
   return changeHead(
     db,
     (head, runtime) => {
@@ -443,7 +500,13 @@ function reserveWake(db, actorId, { replace = false, onBeforeCommit = null } = {
 
       const view = deepClone(projectLocalReadOnly(runtime.state, runtime.spawns, actorId));
       const sensed = head.sensedEdges[actorId].splice(0);
-      const request = { actorId, tick: runtime.state.tick, view, sensed };
+      let request = { actorId, tick: runtime.state.tick, view, sensed };
+      let user;
+      if (lang) {
+        head.nativeHistory ??= [];
+        user = { role: "user", content: world.canonicalJson({ lang, view, sensed }) };
+        request = { tools: [native.tool], messages: [...nativeMessages(head, actorId), user] };
+      }
 
       const epoch = head.wakeEpochs[actorId] + 1;
       head.wakeEpochs[actorId] = epoch;
@@ -467,6 +530,7 @@ function reserveWake(db, actorId, { replace = false, onBeforeCommit = null } = {
         status: "sent",
         key: deepClone(key),
         originTick: runtime.state.tick,
+        ...(lang ? { native: { lang, user } } : {}),
         requestDigest: world.sha256Hex(world.canonicalJson(request)),
         superseded: false,
         receipt: null,
@@ -475,6 +539,74 @@ function reserveWake(db, actorId, { replace = false, onBeforeCommit = null } = {
     },
     { onBeforeCommit }
   );
+}
+
+function nativeMessages(head, actorId) {
+  return (head.nativeHistory ?? []).filter(turn => turn.key.actorId === actorId)
+    .flatMap(turn => turn.messages);
+}
+
+function dispatchNativeWake(db, actorId, responder, { lang = "py", replace, onBeforeCommit, afterReserve } = {}) {
+  requireCondition(lang === "py" || lang === "js", "Invalid native frontend");
+  const { key, request } = reserve(db, actorId, { replace, onBeforeCommit }, lang);
+  if (afterReserve) afterReserve(deepClone(key));
+  let reply;
+  try {
+    reply = native.projectChoice(responder(world.deepFreeze(deepClone(request)), world.deepFreeze(deepClone(key))));
+  } catch {
+    reply = { status: "external_unknown" };
+  }
+  const receipt = { key, reply };
+  recordMockAcceptance(db, key, request, receipt);
+  return receipt;
+}
+
+// Called only inside the admission or terminal tick transaction. No recovery-time append.
+function closeNative(head, slot, result) {
+  const { user, assistant } = slot.native;
+  const tool = {
+    role: "tool",
+    tool_call_id: assistant.tool_calls[0].id,
+    content: JSON.stringify({ wake: slot.key.epoch, observedTick: slot.originTick, ...result }),
+  };
+  head.nativeHistory.push({ key: slot.key, messages: [user, assistant, tool] });
+  delete slot.native;
+}
+
+function deliverNativeWakeReply(db, receipt, { onBeforeCommit = null } = {}) {
+  requireCondition(hasExactKeys(receipt, ["key", "reply"]), "Invalid native receipt");
+  const key = validateWakeKey(receipt.key);
+  return changeHead(db, (head, runtime) => {
+    const slot = head.wakes[key.actorId];
+    requireCondition(runtime.state.bodies.get(key.actorId)?.alive && slot?.native &&
+      slot.status === "sent" && canonicalEqual(slot.key, key), "inactive");
+    const { reply } = verifyAgainstMockService(db, key, receipt, slot.requestDigest);
+    const reject = reason => {
+      slot.status = "failed";
+      slot.failureReason = reason;
+      delete slot.native;
+      return { ...key, accepted: false, reason };
+    };
+    if (reply.status === "external_unknown") {
+      slot.status = "unknown";
+      archiveQuarantine(head, slot, { reason: reply.status });
+      return { ...key, accepted: false, reason: reply.status };
+    }
+    if (reply.status !== "call") return reject(reply.status);
+    const id = reply.assistant.tool_calls[0].id;
+    if (head.nativeHistory.some(turn => turn.key.actorId === key.actorId &&
+        turn.messages[2].tool_call_id === id)) return reject("duplicate_call_id");
+
+    slot.native.assistant = deepClone(reply.assistant);
+    const { program, error } = native.preflight(slot.native.assistant, slot.native.lang);
+    if (error) {
+      closeNative(head, slot, { status: "compile_error", error });
+      return reject("compile_error");
+    }
+    slot.receipt = { key, program };
+    slot.status = "ready";
+    return { ...key, accepted: true };
+  }, { onBeforeCommit });
 }
 
 function dispatchWake(db, actorId, mockWakeResponder, options = {}) {
@@ -502,7 +634,7 @@ function deliverWakeReply(db, receipt, { verifyMockService = false, onBeforeComm
       const body = runtime.state.bodies.get(actorId);
       requireCondition(Boolean(body && body.alive), "inactive");
       const slot = head.wakes[actorId];
-      requireCondition(Boolean(slot && slot.status === "sent"), "inactive");
+      requireCondition(Boolean(slot && !slot.native && slot.status === "sent"), "inactive");
       requireCondition(canonicalEqual(slot.key, key), "inactive");
       requireCondition(
         Object.hasOwn(head.holds, key.idempotencyKey) &&
@@ -597,6 +729,85 @@ function projectLocalReadOnly(state, spawns, bodyId) {
   return logos.projectView(world.observe({ ...state, refs: clonedRefs }, bodyId), spawns.get(bodyId));
 }
 
+// World settlement is complete. Only project pending VM outcomes here. A failed
+// size check may rebuild this projection, never re-run a policy or a world step.
+function projectOutcomes(head, runtime) {
+  const projected = { ...head, wakes: { ...head.wakes } };
+  if (head.nativeHistory) projected.nativeHistory = head.nativeHistory.slice();
+  for (const [actorId, current] of Object.entries(head.wakes)) {
+    if (current?.status !== "settled" || current.vmError) continue;
+    const slot = { ...current };
+    projected.wakes[actorId] = slot;
+    const proc = runtime.procs.get(actorId);
+    if (slot.native) {
+      const run = slot.native;
+      requireCondition(proc && runtime.wakes.get(actorId) === run.installation, "lost native installation");
+      const result = native.terminal(proc, run.startedTick, runtime.state.tick);
+      if (result) closeNative(projected, slot, result);
+    }
+    if (proc?.status === "fault" && proc.error) slot.vmError = proc.error;
+  }
+  return projected;
+}
+
+function finishTick(head, runtime, changed, priorReturns) {
+  function fault(id) {
+    logos.confineProcFault(runtime.procs.get(id), "runtime_checkpoint_capacity");
+    if (priorReturns.has(id)) runtime.returns.set(id, priorReturns.get(id));
+    else runtime.returns.delete(id);
+  }
+
+  // A single string can already exceed the entire reader budget. Avoid
+  // constructing multiple escaped copies in the checkpoint and tool history.
+  for (const id of changed) {
+    const proc = runtime.procs.get(id);
+    if (proc && exceedsStringBudget(proc)) fault(id);
+  }
+
+  let candidates;
+  for (;;) {
+    const checkpoint = logos.saveRuntimeCheckpoint(runtime);
+    if (Buffer.byteLength(checkpoint) <= logos.MAX_RUNTIME_BYTES) {
+      const projected = projectOutcomes(head, runtime);
+      projected.runtimeCheckpoint = checkpoint;
+      if (Buffer.byteLength(encodeEnvelope(projected)) <= MAX_ENVELOPE_BYTES) {
+        Object.assign(head, projected);
+        return;
+      }
+    }
+
+    // For aggregate overflow consider only growing VM state from this tick.
+    // Never reclaim history, the journal, idle actors or prior return values.
+    if (!candidates) {
+      const before = vmSizes(head.runtimeCheckpoint);
+      const after = vmSizes(checkpoint);
+      candidates = [...changed].map(id => ({
+        id, growth: (after.get(id) ?? 0) - (before.get(id) ?? 0),
+      })).filter(({ id, growth }) => growth > 0 && runtime.procs.get(id)?.status !== "fault")
+        .sort((a, b) => b.growth - a.growth);
+    }
+    requireCondition(candidates.length, "Dispatcher storage capacity exhausted");
+    fault(candidates.shift().id);
+  }
+}
+
+function vmSizes(checkpoint) {
+  const { procs, returns } = JSON.parse(checkpoint).payload;
+  const sizes = new Map(procs.map(row => [row.id, Buffer.byteLength(JSON.stringify(row))]));
+  for (const [id, value] of returns) sizes.set(id, (sizes.get(id) ?? 0) + Buffer.byteLength(JSON.stringify(value)));
+  return sizes;
+}
+
+function exceedsStringBudget(proc) {
+  let remaining = logos.MAX_RUNTIME_BYTES;
+  function visit(value) {
+    if (typeof value === "string") remaining -= Buffer.byteLength(value);
+    else if (value && typeof value === "object") return Object.values(value).some(visit);
+    return remaining <= 0;
+  }
+  return visit([proc.frames, proc.stack, proc.returnValue, proc.pendingIntent, proc.error]);
+}
+
 function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null } = {}) {
   let stimulusActors = null;
   if (stimulus !== null) {
@@ -670,6 +881,10 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
         );
         const rec = validateWakeReceipt(slot.receipt);
         requireCondition(canonicalEqual(rec.key, slot.key), `Ready wake receipt mismatch for ${actorId}`);
+        if (slot.native) {
+          slot.native.installation = runtime.wakes.get(actorId) + 1;
+          slot.native.startedTick = openingTick;
+        }
         consumedWakeIds.add(actorId);
         return { source: rec.program.source, lang: rec.program.lang };
       }
@@ -713,6 +928,8 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
         return undefined;
       }
 
+      const changed = new Set([...runtime.procs.keys()].filter(id => isVmActive(runtime, id)));
+      const priorReturns = new Map(runtime.returns);
       logos.stepRuntime(runtime, actorPrograms, {
         interventions,
         submitCompiler,
@@ -722,18 +939,11 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
       if (stagingError) throw stagingError;
 
       for (const actorId of consumedWakeIds) {
+        changed.add(actorId);
         const slot = head.wakes[actorId];
         slot.status = "settled";
         slot.settledAtTick = runtime.state.tick;
         slot.receipt = null;
-      }
-
-      for (const [actorId, slot] of Object.entries(head.wakes)) {
-        if (!slot || slot.status !== "settled" || slot.vmError) continue;
-        const proc = runtime.procs.get(actorId);
-        if (proc && proc.status === "fault" && proc.error) {
-          slot.vmError = proc.error;
-        }
       }
 
       for (const actorId of admittedCompilerIds) {
@@ -820,6 +1030,7 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
         }
       }
 
+      finishTick(head, runtime, changed, priorReturns);
       return {
         tick: runtime.state.tick,
         consumedWakes: [...consumedWakeIds].sort(),
@@ -887,6 +1098,8 @@ module.exports = {
   detectLocalBushEdges,
   reserveWake,
   dispatchWake,
+  dispatchNativeWake,
+  deliverNativeWakeReply,
   deliverWakeReply,
   dispatchCompiler,
   deliverCompilerReply,

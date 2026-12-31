@@ -19,6 +19,7 @@ const { parsePy } = require("./experiments/logos-creature-boundary/parse_py.cjs"
 const { parseJs } = require("./experiments/logos-creature-boundary/parse_js.cjs");
 
 const RUNTIME_CHECKPOINT_FORMAT = "genesis.creature.runtime_checkpoint.v1";
+const MAX_RUNTIME_BYTES = 4 * 1024 * 1024;
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype", "__logos_self__"]);
 
 function deepFreeze(value) {
@@ -535,7 +536,7 @@ function saveRuntimeCheckpoint(runtime) {
 
 function loadRuntimeCheckpoint(serialized) {
   const raw = typeof serialized === "string"
-    ? world.parseStrictJson(serialized, 4 * 1024 * 1024)
+    ? world.parseStrictJson(serialized, MAX_RUNTIME_BYTES)
     : serialized;
   if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
       Object.keys(raw).length !== 2 || !Object.hasOwn(raw, "payload") || !Object.hasOwn(raw, "digest")) {
@@ -594,6 +595,8 @@ function loadRuntimeCheckpoint(serialized) {
 
 module.exports = {
   RUNTIME_CHECKPOINT_FORMAT,
+  MAX_RUNTIME_BYTES,
+  confineProcFault,
   deepFreeze,
   deltaToDir,
   projectView,
