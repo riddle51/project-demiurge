@@ -10,6 +10,7 @@
 //   deferred craft completion delivery, and runtime checkpoint recovery.
 // - Inspired by SWARM_STEP (resumable fuel-metered execution), TOONTALK_LOGO (object-bound callable methods),
 //   WOT_TD11 (uniform affordance/method discovery), PTC_ANTHROPIC (bounded local execution), and MLIR_FULL (fail-closed validation).
+// - Original opt-in hungerProjection support in projectView() and read-only projectLocalView() helper hide private satiety S and emit hungry: true only when alive && S < HUNGER_THRESHOLD_S (adapted from HUNGER.md/INTAKE.md/PROJECTION.md).
 // - Original project promotion; zero VM/parser edits, zero frozen experiment edits, zero external dependencies, zero API calls.
 "use strict";
 
@@ -64,7 +65,16 @@ function projectLastResult(lastResult, spawn) {
   return out;
 }
 
-function projectView(simObs, spawn) {
+function projectView(simObs, spawn, options = {}) {
+  if (options.hungerProjection !== undefined && typeof options.hungerProjection !== "boolean") {
+    throw new Error("hungerProjection must be a boolean");
+  }
+  const hideSatiety = options.hungerProjection === true || !Object.hasOwn(simObs.self, "S");
+  const hungry = hideSatiety && (
+    Object.hasOwn(simObs.self, "hungry")
+      ? simObs.self.hungry === true
+      : Boolean(simObs.self.alive && world.isHungrySatiety(simObs.self.S))
+  );
   const mfg = simObs.manufacturing === true;
   const blockedLocal = new Set(["0,0"]);
   for (const b of simObs.bushes) blockedLocal.add(`${b.dx},${b.dz}`);
@@ -112,12 +122,13 @@ function projectView(simObs, spawn) {
         entry.maxUses = it.maxUses;
       }
     }
+    if (it.contained) entry.contained = true;
     nearby.push(entry);
   }
   for (const o of simObs.others) {
     nearby.push({
       ref: o.ref,
-      kind: "creature",
+      kind: o.corpse ? "corpse" : "creature",
       dx: o.dx,
       dz: o.dz,
       dist: Math.abs(o.dx) + Math.abs(o.dz),
@@ -154,7 +165,7 @@ function projectView(simObs, spawn) {
     z: simObs.self.z - spawn.z,
     E: simObs.self.E,
     C: simObs.self.C,
-    S: simObs.self.S,
+    ...(hideSatiety ? (hungry ? { hungry: true } : {}) : { S: simObs.self.S }),
     alive: simObs.self.alive,
     bagUsed: simObs.self.load,
     bagLimit: simObs.self.capacity,
@@ -174,6 +185,23 @@ function projectView(simObs, spawn) {
     tiles,
     nearby,
   });
+}
+
+function projectLocalView(runtime, bodyId, options = {}) {
+  const orig = runtime.state.refs.get(bodyId);
+  if (!orig) throw new Error(`Unknown body: ${bodyId}`);
+  const clonedTable = {
+    seq: { ...orig.seq },
+    toLocal: new Map(orig.toLocal),
+    toWorld: new Map([...orig.toWorld.entries()].map(([k, v]) => [k, { ...v }])),
+  };
+  const clonedRefs = new Map(runtime.state.refs);
+  clonedRefs.set(bodyId, clonedTable);
+  return projectView(
+    world.observe({ ...runtime.state, refs: clonedRefs }, bodyId),
+    runtime.spawns.get(bodyId),
+    options
+  );
 }
 
 function normalizeInputArg(list) {
@@ -600,6 +628,7 @@ module.exports = {
   deepFreeze,
   deltaToDir,
   projectView,
+  projectLocalView,
   translateIntent,
   normalizeReceipt,
   compileSource,

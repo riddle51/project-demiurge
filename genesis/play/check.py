@@ -6,7 +6,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parent
-out = root / "evidence"
+out = root / "evidence-v3"
 out.mkdir(exist_ok=True)
 
 
@@ -83,14 +83,16 @@ def play(browser, mobile):
         assert data == json.loads((out / "play.json").read_text(encoding="utf8"))
     for i, gap in [(1, 6), (2, 2)]:
         page.select_option("#mode", index=i)
-        for _ in range(gap+1):
-            click("下一帧")
-        assert f"跳拍 T{gap} → T13" in text("#roles")
         original = ("continuous" if i == 1 else "one-action")
         source = root.parent / "experiments" / ("multicreature-"+original) / "replay.json"
-        a=json.loads(text("#raw"))["frame"]
-        expected=json.loads(source.read_text())["status"]["world"]["end"]
-        assert a==expected,(a,expected)
+        world = json.loads(source.read_text())["status"]["world"]
+        assert json.loads(text("#raw"))["frame"] == world["start"]
+        for row in world["rounds"]:
+            click("下一帧")
+            assert json.loads(text("#raw"))["frame"] == row["world"]
+        click("下一帧")
+        assert f"跳拍 T{gap} → T13" in text("#roles")
+        assert json.loads(text("#raw"))["frame"] == world["end"]
         click("上一帧")
     page.select_option("#mode", index=0)
     assert "T 10" in text("#clock")
@@ -111,6 +113,41 @@ def play(browser, mobile):
     assert "饥饿" in text("#status")
     click("吃果")
     assert "饥饿" not in text("#status") and "饱腹" not in text("body")
+    click(page.locator("summary"))
+    page.select_option("#mode", index=3)
+    click("一步")
+    click(page.locator(".cell").nth(21))
+    assert "尸内 4/4" in text("#things")
+    assert "未知" in text("#things")
+    if mobile:
+        shot("corpse")
+    click("取尸内纤维 ×3 (3,2)")
+    assert text("#feedback")=="纤维 +3" and "1 / 4" in text("#stats")
+    click(page.locator(".cell").nth(21))
+    assert "尸内 3/4" in text("#things")
+    click(page.locator(".cell").nth(23))
+    assert "储存格 2/4" in text("#things")
+    click("拾纤维 ×2 (5,2)")
+    assert text("#feedback")=="纤维 +2" and "2 / 4" in text("#stats")
+    click("交还 · 全局")
+    click(page.locator(".cell").nth(21))
+    assert text("#crowding").count("挤至")==2
+    if not mobile:
+        shot("crowding")
+    click(page.locator("summary"))
+    with page.expect_download() as download:
+        click("导出 JSON")
+    if not mobile:
+        download.value.save_as(out / "crowd.json")
+    else:
+        assert download.value.path().read_bytes()==(out / "crowd.json").read_bytes()
+    page.select_option("#mode", index=4)
+    assert "T 00" in text("#clock")
+    click("北")
+    click("采果 (4,0)")
+    assert text("#feedback")=="果 +1"
+    page.select_option("#mode", index=3)
+    assert "T 03" in text("#clock")
     assert not errors, errors
     print(size, data["fingerprint"], "passed")
     page.close()

@@ -12,6 +12,7 @@
 // - Inspired by SWARM_STEP (bounded deterministic tick execution and preemption), TOONTALK_LOGO (world-object carriers),
 //   and PZ_PARALLEL (simultaneous start-of-tick observation and atomic step settlement).
 // - Compared against SWM_HANDOFF (deferred semantic crafting contract).
+// - Original opt-in hungerProjection mode hides private satiety S from observe() and emits hungry: true only when alive && S < HUNGER_THRESHOLD_S (adapted from HUNGER.md/INTAKE.md/PROJECTION.md; preserves legacy observe/checkpoint payloads when disabled).
 // - Original project promotion; zero external dependencies, zero edits to frozen experiments, zero model API calls.
 "use strict";
 
@@ -79,9 +80,21 @@ function deepClone(obj) {
   return obj === undefined ? undefined : JSON.parse(JSON.stringify(obj));
 }
 
+const HUNGER_THRESHOLD_S = 50;
+
+function isHungrySatiety(S) {
+  return typeof S === "number" && Number.isFinite(S) && S < HUNGER_THRESHOLD_S;
+}
+
+function normalizeHungerProjectionConfig(raw) {
+  if (raw === undefined || raw === false) return false;
+  if (raw === true) return true;
+  throw new Error("hungerProjection must be a boolean");
+}
+
 function computeCapacity(L, S) {
   if (L <= 0 || S <= 10) return 0;
-  const loss = clamp((50 - S) / 40, 0, 1);
+  const loss = clamp((HUNGER_THRESHOLD_S - S) / 40, 0, 1);
   return L * (1 - loss);
 }
 
@@ -541,6 +554,45 @@ function isReady(state, bodyId) {
   return state.tick >= body.busyUntil && body.job === null;
 }
 
+function validItemText(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+const ADD_ITEM_FIELDS = new Set(["kind", "id", "type", "qty", "holder", "x", "z"]);
+
+// v2/v3 distinguish malformed item input from a valid but occupied destination.
+function validateItemInput(state, spec, initial) {
+  if (!isPlainObject(spec) || !validItemText(spec.type) ||
+      ((!initial || Object.hasOwn(spec, "id")) && !validItemText(spec.id)) ||
+      (Object.hasOwn(spec, "qty") && !isIntIn(spec.qty, 1, 64))) {
+    throw new Error("Invalid item fields");
+  }
+  if (!initial && Object.keys(spec).some(key => !ADD_ITEM_FIELDS.has(key))) {
+    throw new Error("Invalid add_item field");
+  }
+  // The food ledger has no exogenous berry credits.
+  if (!initial && spec.type === "berry") throw new Error("Invalid add_item berry supply");
+  if (Object.hasOwn(spec, "holder")) {
+    if (Object.hasOwn(spec, "x") || Object.hasOwn(spec, "z") ||
+        !validItemText(spec.holder) || !state.bodies.get(spec.holder)?.alive) {
+      throw new Error("Invalid item holder");
+    }
+  } else if (!Number.isSafeInteger(spec.x) || !Number.isSafeInteger(spec.z) ||
+             !passable(state, spec.x, spec.z)) {
+    throw new Error("Invalid item position");
+  }
+}
+
+// Each occupied candidate consumes a distinct sequence number. At most
+// occupied.size + 1 probes are needed even for a contiguous reserved prefix.
+function allocateItemId(cursor, prefix, occupied) {
+  for (let i = 0; i <= occupied.size; i++) {
+    const id = prefix + "-" + String(cursor.nextWorldItemSeq++).padStart(4, "0");
+    if (!occupied.has(id)) return id;
+  }
+  throw new Error("Invalid item sequence");
+}
+
 function createWorld(config) {
   const map = config.map.map((row) => String(row));
   const height = map.length;
@@ -559,6 +611,7 @@ function createWorld(config) {
   });
   const initialConflictOffset = config.initialConflictOffset ?? 0;
   const manufacturing = normalizeManufacturingConfig(config.manufacturing);
+  const hungerProjection = normalizeHungerProjectionConfig(config.hungerProjection);
 
   const bushes = new Map();
   let initialBushBerries = 0;
@@ -631,9 +684,19 @@ function createWorld(config) {
   const items = new Map();
   const initialItemsByType = new Map();
   const initialNonBerryUnits = new Map();
-  let nextWorldItemSeq = 1;
+  const cursor = { nextWorldItemSeq: 1 };
+  const initial = { config, map, width, height, bodies, bushes };
+  const reserved = usesCorpses(initial) ? new Set() : null;
+  if (reserved) {
+    if (config.items !== undefined && !Array.isArray(config.items)) throw new Error("Invalid initial items");
+    for (const it of config.items || []) {
+      validateItemInput(initial, it, true);
+      if (it.id) reserved.add(it.id);
+    }
+  }
   for (const it of config.items || []) {
-    const worldId = it.id || `witem-${String(nextWorldItemSeq++).padStart(4, "0")}`;
+    const worldId = it.id || (reserved ? allocateItemId(cursor, "witem", reserved)
+      : `witem-${String(cursor.nextWorldItemSeq++).padStart(4, "0")}`);
     if (items.has(worldId)) throw new Error(`Duplicate item id: ${worldId}`);
     const loc = it.holder
       ? { kind: "body", id: it.holder }
@@ -706,13 +769,14 @@ function createWorld(config) {
     berryNutrition,
     initialConflictOffset,
     manufacturing,
+    ...(hungerProjection ? { hungerProjection: true } : {}),
     bodies,
     bushes,
     items,
     recipes: manufacturing.enabled ? new Map() : undefined,
     craftOutcomes: manufacturing.enabled ? [] : undefined,
     refs,
-    nextWorldItemSeq,
+    nextWorldItemSeq: cursor.nextWorldItemSeq,
     conflictCounts: new Map(),
     ledger,
     events: [],
@@ -743,6 +807,192 @@ function bushAt(state, x, z) {
   return null;
 }
 
+// Original project experiment. Scope, provenance and unresolved cases: reports/genesis-cell-capacity.md.
+function groundLimits(state) {
+  const study = state.config.cellCapacityStudy;
+  if (study === undefined) return null;
+  if (!state.manufacturing.enabled || !["slots-v1", "slots-v2", "slots-v3"].includes(study?.version) || !Array.isArray(study.piles)) {
+    throw new Error("Invalid cell capacity study");
+  }
+  const piles = new Set();
+  for (const { x, z } of study.piles) {
+    const key = x + "," + z;
+    if (!Number.isInteger(x) || !Number.isInteger(z) || !passable(state, x, z) || piles.has(key)) {
+      throw new Error("Invalid storage pile");
+    }
+    piles.add(key);
+  }
+  return piles;
+}
+
+function usesCorpses(state) {
+  const version = state.config.cellCapacityStudy?.version;
+  return version === "slots-v2" || version === "slots-v3";
+}
+
+function corpseAt(state, x, z) {
+  if (usesCorpses(state)) {
+    for (const b of state.bodies.values()) if (!b.alive && b.x === x && b.z === z) return b;
+  }
+  return null;
+}
+
+function freeGroundSlot(state, piles, x, z) {
+  return passable(state, x, z) && !corpseAt(state, x, z) &&
+    groundItemsAt(state, x, z).length < (piles.has(x + "," + z) ? 4 : 1);
+}
+
+function placeOrRefuse(state, loc, item, actor) {
+  if (!usesCorpses(state)) {
+    checkIncoming(state, loc);
+    return true;
+  }
+  const { x, z } = loc;
+  if (Number.isInteger(x) && Number.isInteger(z) && freeGroundSlot(state, groundLimits(state), x, z)) return true;
+  recordEvent(state, "placement_refused", actor, { item, at: [x, z], reason: "no_ground_slot" });
+  return false;
+}
+
+// One index per death phase. Only ordinary, stationary floor IDs can transmit
+// pressure. Piles can receive items but cannot be emptied to open a path.
+function crowdingIndex(state, piles) {
+  const floor = new Map();
+  for (const item of state.items.values()) {
+    if (item.loc.kind !== "ground") continue;
+    const key = posKey(item.loc.x, item.loc.z);
+    if (!floor.has(key)) floor.set(key, []);
+    floor.get(key).push(item);
+  }
+  const blocked = new Set([...state.bushes.values()].map(b => posKey(b.x, b.z)));
+  const living = new Set();
+  for (const b of state.bodies.values()) (b.alive ? living : blocked).add(posKey(b.x, b.z));
+  return { floor, blocked, living, piles, moved: new Set() };
+}
+
+const MAX_PUSH_STEPS = 4;
+function pushToVacancy(state, index, actor, item) {
+  const { floor, blocked, living, piles, moved } = index;
+  const { x, z } = item.loc;
+  const seen = new Set([posKey(x, z)]);
+  let layer = [{ x, z, item, prev: null }];
+  let end = null;
+  for (let depth = 1; depth <= MAX_PUSH_STEPS && layer.length && !end; depth++) {
+    const next = [];
+    for (const prev of layer) {
+      for (const [dx, dz] of Object.values(DIRS)) {
+        const nx = prev.x + dx, nz = prev.z + dz;
+        const key = posKey(nx, nz);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const terrain = terrainAt(state, nx, nz);
+        if (!terrain || terrain === "w" || blocked.has(key)) continue;
+        const stock = floor.get(key) ?? [];
+        if (!stock.length || (piles.has(key) && stock.length < 4)) {
+          // At equal depth, prefer a completely empty cell over a spare pile slot.
+          if (!end || (!stock.length && end.partial)) end = { x: nx, z: nz, prev, partial: !!stock.length };
+        } else if (!piles.has(key) && !living.has(key) && !moved.has(stock[0].id)) {
+          next.push({ x: nx, z: nz, item: stock[0], prev });
+        }
+      }
+    }
+    layer = next;
+  }
+  if (!end) {
+    recordEvent(state, "crowding_blocked", actor, { item: item.id, at: [x, z], reason: "no_local_path" });
+    return;
+  }
+  // Fill the vacancy first. Every event is one legal edge, with no transient overflow.
+  for (let dest = end; dest.prev; dest = dest.prev) {
+    const src = dest.prev;
+    const from = floor.get(posKey(src.x, src.z));
+    const key = posKey(dest.x, dest.z);
+    if (!floor.has(key)) floor.set(key, []);
+    from.splice(from.indexOf(src.item), 1);
+    floor.get(key).push(src.item);
+    src.item.loc = { kind: "ground", x: dest.x, z: dest.z };
+    moved.add(src.item.id);
+    recordEvent(state, "displaced", actor, { item: src.item.id, from: [src.x, src.z], to: [dest.x, dest.z] });
+  }
+}
+
+// All deaths are already marked. No displacement may enter another death cell.
+function settleCorpses(state, deaths) {
+  if (!deaths.length) return;
+  const piles = groundLimits(state);
+  const index = state.config.cellCapacityStudy.version === "slots-v3" ? crowdingIndex(state, piles) : null;
+  for (const body of deaths) {
+    const { x, z, id } = body;
+    const held = inventoryOf(state, id);
+    for (const item of held) item.loc = { kind: "corpse", id };
+    recordEvent(state, "starved", id, { at: [x, z], dropped: [], contained: held.map(i => i.id) });
+    if (index) {
+      const sources = index.floor.get(posKey(x, z)) ?? [];
+      for (const item of sources.slice()) pushToVacancy(state, index, id, item);
+      continue;
+    }
+    for (const item of groundItemsAt(state, x, z)) {
+      const step = Object.values(DIRS).find(([dx, dz]) => freeGroundSlot(state, piles, x + dx, z + dz));
+      if (!step) {
+        // The pre-existing ground slot remains occupied and can only be emptied.
+        recordEvent(state, "crowding_blocked", id, { item: item.id, at: [x, z], reason: "no_adjacent_slot" });
+        continue;
+      }
+      const [nx, nz] = [x + step[0], z + step[1]];
+      item.loc = { kind: "ground", x: nx, z: nz };
+      recordEvent(state, "displaced", id, { item: item.id, from: [x, z], to: [nx, nz] });
+    }
+  }
+}
+
+function checkPlacement(state, piles, loc, occupied, death = false) {
+  const { x, z } = loc;
+  if (!Number.isInteger(x) || !Number.isInteger(z) || !passable(state, x, z)) {
+    throw new Error("Invalid ground placement");
+  }
+  const limit = piles.has(x + "," + z) ? 4 : 1;
+  if (occupied >= limit) {
+    throw new Error(death ? "Cell study unresolved: death overflow" : "Ground cell full");
+  }
+}
+
+function checkIncoming(state, loc, death = false) {
+  const piles = groundLimits(state);
+  if (piles) checkPlacement(state, piles, loc, groundItemsAt(state, loc.x, loc.z).length, death);
+}
+
+function checkInventorySlot(state, id, item) {
+  const body = state.bodies.get(id);
+  if (body?.alive && inventoryOf(state, id).length < body.capacity) return true;
+  if (!usesCorpses(state)) throw new Error("No inventory slot");
+  recordEvent(state, "placement_refused", id, { item, reason: "no_inventory_slot" });
+  return false;
+}
+
+function verifySlots(state) {
+  const piles = groundLimits(state);
+  if (!piles) return;
+  const counts = new Map();
+  if (usesCorpses(state)) {
+    if (!isIntIn(state.nextWorldItemSeq, 1, Number.MAX_SAFE_INTEGER - state.items.size - 1)) {
+      throw new Error("Invalid item sequence");
+    }
+    for (const [id, it] of state.items) {
+      if (!validItemText(id) || it.id !== id || !validItemText(it.type)) throw new Error("Invalid item identity");
+    }
+  }
+  for (const body of state.bodies.values()) {
+    if (body.capacity !== 4) throw new Error("Cell study requires four inventory slots");
+  }
+  for (const { loc, type, tool, qty } of state.items.values()) {
+    if ((tool || type === "berry") && qty !== 1) throw new Error("Non-stackable item quantity");
+    if (loc.kind !== "ground") continue;
+    const key = loc.x + "," + loc.z;
+    const count = counts.get(key) ?? 0;
+    checkPlacement(state, piles, loc, count);
+    counts.set(key, count + 1);
+  }
+}
+
 function groundItemsAt(state, x, z) {
   const out = [];
   for (const it of state.items.values()) {
@@ -769,7 +1019,7 @@ function passable(state, x, z) {
 function canStep(state, body, dx, dz) {
   const nx = body.x + dx;
   const nz = body.z + dz;
-  return passable(state, nx, nz) && !bodyAt(state, nx, nz);
+  return passable(state, nx, nz) && !bodyAt(state, nx, nz) && !corpseAt(state, nx, nz);
 }
 
 function observe(state, bodyId) {
@@ -803,7 +1053,17 @@ function observe(state, bodyId) {
   }
 
   const visibleItems = [];
-  const itemsInView = [...state.items.values()]
+  const visibleStock = [];
+  if (usesCorpses(state) && me.alive && me.grants.pickup === true) {
+    for (const it of state.items.values()) {
+      if (it.loc.kind !== "corpse") continue;
+      const owner = state.bodies.get(it.loc.id);
+      if (manhattan([me.x, me.z], [owner.x, owner.z]) <= Math.min(1, state.contact, r)) {
+        visibleStock.push({ ...it, loc: { kind: "ground", x: owner.x, z: owner.z }, contained: true });
+      }
+    }
+  }
+  const itemsInView = [...state.items.values(), ...visibleStock]
     .filter((it) => it.loc.kind === "ground" && manhattan([me.x, me.z], [it.loc.x, it.loc.z]) <= r)
     .sort((a, b) => a.loc.z - b.loc.z || a.loc.x - b.loc.x || a.type.localeCompare(b.type));
   for (const it of itemsInView) {
@@ -822,16 +1082,18 @@ function observe(state, bodyId) {
         view.maxUses = it.tool.maxUses;
       }
     }
+    if (usesCorpses(state) && it.contained) view.contained = true;
     visibleItems.push(view);
   }
 
   const visibleBodies = [];
   const othersInView = [...state.bodies.values()]
-    .filter((o) => o.id !== me.id && o.alive && manhattan([me.x, me.z], [o.x, o.z]) <= r)
+    .filter((o) => o.id !== me.id && (o.alive || usesCorpses(state)) && manhattan([me.x, me.z], [o.x, o.z]) <= r)
     .sort((a, b) => a.z - b.z || a.x - b.x);
   for (const o of othersInView) {
     visibleBodies.push({
       ref: getOrAssignLocalRef(refTable, "body", o.id),
+      ...(!o.alive ? { corpse: true } : {}),
       dx: o.x - me.x,
       dz: o.z - me.z,
     });
@@ -863,12 +1125,13 @@ function observe(state, bodyId) {
       }
     : null;
 
+  const hideSatiety = state.hungerProjection === true;
   const selfObj = {
     x: me.x,
     z: me.z,
     E: me.E,
     C: me.C,
-    S: me.S,
+    ...(hideSatiety ? (me.alive && isHungrySatiety(me.S) ? { hungry: true } : {}) : { S: me.S }),
     alive: me.alive,
     load: inv.length,
     capacity: me.capacity,
@@ -930,6 +1193,9 @@ function applyIntervention(state, iv) {
     if (it.loc.kind !== "body" && it.loc.kind !== "ground") {
       throw new Error(`Cannot transfer non-free item: ${iv.itemId}`);
     }
+    if (state.config.cellCapacityStudy && !(it.loc.kind === "body" && it.loc.id === dest.id)) {
+      if (!checkInventorySlot(state, dest.id, it.id)) return;
+    }
     it.loc = { kind: "body", id: dest.id };
     recordEvent(state, "exogenous_transfer", dest.id, { item: it.id });
     return;
@@ -938,17 +1204,21 @@ function applyIntervention(state, iv) {
     const it = state.items.get(iv.itemId);
     if (!it || it.loc.kind !== "body") throw new Error(`Invalid drop_item: ${iv.itemId}`);
     const holder = state.bodies.get(it.loc.id);
+    if (!placeOrRefuse(state, holder, it.id, holder.id)) return;
     it.loc = { kind: "ground", x: holder.x, z: holder.z };
     recordEvent(state, "exogenous_drop", holder.id, { item: it.id });
     return;
   }
   if (iv.kind === "add_item") {
+    if (usesCorpses(state)) validateItemInput(state, iv, false);
     if (state.items.has(iv.id)) throw new Error(`Duplicate item in add_item: ${iv.id}`);
     const qty = iv.qty ?? 1;
     if (!isIntIn(qty, 1, 64)) throw new Error(`Invalid add_item qty: ${qty}`);
     const loc = iv.holder
       ? { kind: "body", id: iv.holder }
       : { kind: "ground", x: iv.x, z: iv.z };
+    if (loc.kind === "ground" && !placeOrRefuse(state, loc, iv.id, null)) return;
+    if (loc.kind === "body" && state.config.cellCapacityStudy && !checkInventorySlot(state, loc.id, iv.id)) return;
     state.items.set(iv.id, {
       id: iv.id,
       type: iv.type,
@@ -1103,6 +1373,16 @@ function stepTick(state, policies = {}, options = {}) {
   }
   activeStepping.add(state);
   try {
+    if (state.config.cellCapacityStudy !== undefined) {
+      // Stage mutations until all placements settle. Existing history is append-only.
+      const { events, journal, config, berryNutrition, ...live } = state;
+      const draft = { ...structuredClone(live), config, berryNutrition,
+        events: [], journal: [] };
+      stepTickImpl(draft, policies, options);
+      for (const event of draft.events) events.push(event);
+      journal.push(...draft.journal);
+      return Object.assign(state, draft, { events, journal });
+    }
     return stepTickImpl(state, policies, options);
   } finally {
     activeStepping.delete(state);
@@ -1110,6 +1390,13 @@ function stepTick(state, policies = {}, options = {}) {
 }
 
 function stepTickImpl(state, policies = {}, options = {}) {
+  // Check raw inputs before JSON cloning can erase invalid optional fields.
+  if (usesCorpses(state) && options.interventions != null) {
+    if (!Array.isArray(options.interventions)) throw new Error("Invalid interventions");
+    for (const iv of options.interventions) {
+      if (iv?.kind === "add_item") validateItemInput(state, iv, false);
+    }
+  }
   if (options.compilerReplies != null && !Array.isArray(options.compilerReplies)) {
     throw new Error("Expected compilerReplies array");
   }
@@ -1170,6 +1457,9 @@ function stepTickImpl(state, policies = {}, options = {}) {
 
   // Phase 3: Settle against S_T
   const startOccupied = new Set(aliveBodies.map((b) => posKey(b.x, b.z)));
+  if (usesCorpses(state)) {
+    for (const b of state.bodies.values()) if (!b.alive) startOccupied.add(posKey(b.x, b.z));
+  }
   const startPos = new Map(aliveBodies.map((b) => [b.id, { x: b.x, z: b.z }]));
   const eatenThisTick = new Map();
 
@@ -1446,7 +1736,7 @@ function stepTickImpl(state, policies = {}, options = {}) {
       continue;
     }
 
-    if (!body.grants[intent.op]) {
+    if (!body.grants[intent.op] || (usesCorpses(state) && intent.op === "pickup" && body.grants.pickup !== true)) {
       body.lastResult = { ok: false, op: intent.op, reason: "unauthorized" };
       recordEvent(state, "refused", id, { op: intent.op, reason: "unauthorized" });
       continue;
@@ -1527,12 +1817,14 @@ function stepTickImpl(state, policies = {}, options = {}) {
         recordEvent(state, "refused", id, { op: "pickup", reason: "no_target" });
         continue;
       }
-      if (item.loc.kind !== "ground") {
+      const contained = item.loc.kind === "corpse" && usesCorpses(state);
+      const target = contained ? state.bodies.get(item.loc.id) : item.loc;
+      if (!contained && item.loc.kind !== "ground") {
         body.lastResult = { ok: false, op: "pickup", reason: "unavailable" };
         recordEvent(state, "refused", id, { op: "pickup", reason: "unavailable" });
         continue;
       }
-      if (manhattan([startX, startZ], [item.loc.x, item.loc.z]) > state.contact) {
+      if (manhattan([startX, startZ], [target.x, target.z]) > (contained ? Math.min(1, state.contact, body.visibility) : state.contact)) {
         body.lastResult = { ok: false, op: "pickup", reason: "inaccessible" };
         recordEvent(state, "refused", id, { op: "pickup", reason: "inaccessible" });
         continue;
@@ -1584,7 +1876,9 @@ function stepTickImpl(state, policies = {}, options = {}) {
         continue;
       }
       bush.berries -= 1;
-      const worldItemId = `wberry-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+      const worldItemId = usesCorpses(state) ? allocateItemId(state, "wberry", state.items)
+        : `wberry-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+      if (state.config.cellCapacityStudy && state.items.has(worldItemId)) throw new Error("Duplicate harvest ID");
       const berry = mfg
         ? { id: worldItemId, type: "berry", qty: 1, loc: { kind: "body", id: body.id }, tool: null, craftedFrom: null }
         : { id: worldItemId, type: "berry", loc: { kind: "body", id: body.id } };
@@ -1624,7 +1918,7 @@ function stepTickImpl(state, policies = {}, options = {}) {
     const ordered = orderContenders(state, `item:${worldItemId}`, contenders);
     for (const entry of ordered) {
       const { body, item } = entry;
-      if (item.loc.kind !== "ground") {
+      if (item.loc.kind !== "ground" && item.loc.kind !== "corpse") {
         state.stats.pickupConflicts += 1;
         body.lastResult = { ok: false, op: "pickup", reason: "unavailable" };
         recordEvent(state, "refused", body.id, { op: "pickup", item: item.id, reason: "unavailable" });
@@ -1715,8 +2009,10 @@ function stepTickImpl(state, policies = {}, options = {}) {
         body.job = null;
         body.busyUntil = state.tick;
       }
+      if (usesCorpses(state)) continue;
       const dropped = [];
       for (const it of inventoryOf(state, body.id)) {
+        checkIncoming(state, body, true);
         it.loc = { kind: "ground", x: body.x, z: body.z };
         dropped.push(it.id);
       }
@@ -1730,6 +2026,8 @@ function stepTickImpl(state, policies = {}, options = {}) {
       body.E = Math.min(body.C, Math.max(0, rawE));
     }
   }
+
+  if (usesCorpses(state)) settleCorpses(state, aliveBodies.filter(b => !b.alive));
 
   // Phase 4b: Settle due cooldowns and deferred craft jobs atomically (no implicit substitution!)
   if (mfg) {
@@ -1819,7 +2117,9 @@ function stepTickImpl(state, policies = {}, options = {}) {
 
         // Atomic single commit: consume exact pinned parts, register/reuse recipe, mint tool instance.
         const canonicalRule = compat.rule;
-        const outputItemId = `wtool-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+        const outputItemId = usesCorpses(state) ? allocateItemId(state, "wtool", state.items)
+          : `wtool-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+        if (state.config.cellCapacityStudy && state.items.has(outputItemId)) throw new Error("Duplicate tool ID");
         for (const { it, part } of selected) {
           if (it.qty === part.qty) {
             it.loc = { kind: "crafted_into", id: outputItemId, tick: state.tick };
@@ -1988,6 +2288,7 @@ function validateCraftJob(job, manufacturingEnabled, tick) {
 }
 
 function verifyInvariants(state) {
+  verifySlots(state);
   const mfg = Boolean(state.manufacturing?.enabled);
 
   // 1. Occupancy, bounds, life-boundary, and job integrity
@@ -2013,6 +2314,11 @@ function verifyInvariants(state) {
     }
 
     if (!b.alive) {
+      if (usesCorpses(state)) {
+        const key = posKey(b.x, b.z);
+        if (!passable(state, b.x, b.z) || occupied.has(key)) throw new Error("Invalid corpse occupancy");
+        occupied.add(key);
+      }
       if (b.E !== 0 || b.C !== 0) throw new Error(`Dead body ${b.id} has non-zero E/C`);
       continue;
     }
@@ -2095,7 +2401,11 @@ function verifyInvariants(state) {
     const partialUnits = new Map();
     for (const it of state.items.values()) {
       if (!isIntIn(it.qty, 1, 64)) throw new Error(`Invalid qty for item ${it.id}`);
-      if (it.loc.kind === "body") {
+      if (it.loc.kind === "corpse" && usesCorpses(state)) {
+        const owner = state.bodies.get(it.loc.id);
+        if (!owner || owner.alive) throw new Error("Invalid corpse owner");
+        load.set(owner.id, (load.get(owner.id) || 0) + 1);
+      } else if (it.loc.kind === "body") {
         const holder = state.bodies.get(it.loc.id);
         if (!holder || !holder.alive) throw new Error(`Item ${it.id} held by dead/missing ${it.loc.id}`);
         load.set(holder.id, (load.get(holder.id) || 0) + 1);
@@ -2119,7 +2429,7 @@ function verifyInvariants(state) {
 
       if (it.tool) {
         if (it.type !== "harvest_hook") throw new Error(`Unexpected tool type ${it.type}`);
-        if (it.loc.kind !== "body" && it.loc.kind !== "ground") {
+        if (it.loc.kind !== "body" && it.loc.kind !== "ground" && it.loc.kind !== "corpse") {
           throw new Error(`Invalid tool loc for ${it.id}`);
         }
         const rec = state.recipes.get(it.tool.signature);
@@ -2207,6 +2517,9 @@ function fingerprint(state, { labelInvariant = false } = {}) {
   const bodies = [...state.bodies.values()]
     .sort((a, b) => a.z - b.z || a.x - b.x || (labelInvariant ? 0 : a.id.localeCompare(b.id)))
     .map((b) => {
+      const stock = !b.alive && usesCorpses(state)
+        ? [...state.items.values()].filter(it => it.loc.kind === "corpse" && it.loc.id === b.id)
+        : inventoryOf(state, b.id);
       const row = {
         ...(labelInvariant ? {} : { id: b.id }),
         x: b.x,
@@ -2215,12 +2528,12 @@ function fingerprint(state, { labelInvariant = false } = {}) {
         E: Math.round(b.E * 1e6) / 1e6,
         C: Math.round(b.C * 1e6) / 1e6,
         S: Math.round(b.S * 1e6) / 1e6,
-        load: inventoryOf(state, b.id).length,
+        load: stock.length,
       };
       if (mfg) {
         row.busyUntil = b.busyUntil;
         row.jobKind = b.job ? b.job.kind : null;
-        row.held = inventoryOf(state, b.id)
+        row.held = stock
           .map((it) => ({
             type: it.type,
             qty: it.qty,
@@ -2250,6 +2563,8 @@ function fingerprint(state, { labelInvariant = false } = {}) {
   if (mfg) {
     payload.recipes = [...state.recipes.keys()].sort();
   }
+  const piles = groundLimits(state);
+  if (piles) payload.cellCapacityStudy = { version: state.config.cellCapacityStudy.version, piles: [...piles].sort() };
   return fnv1a32(JSON.stringify(payload));
 }
 
@@ -2332,6 +2647,7 @@ function saveCheckpoint(state) {
     berryNutrition: { e: state.berryNutrition.e, s: state.berryNutrition.s },
     initialConflictOffset: state.initialConflictOffset,
     manufacturing: deepClone(state.manufacturing),
+    ...(state.hungerProjection === true ? { hungerProjection: true } : {}),
     bodies: [...state.bodies.entries()].map(([k, v]) => [k, deepClone(v)]),
     bushes: [...state.bushes.entries()].map(([k, v]) => [k, deepClone(v)]),
     items: [...state.items.entries()].map(([k, v]) => [k, deepClone(v)]),
@@ -2364,6 +2680,11 @@ function loadCheckpoint(serialized) {
   }
   const manufacturing = normalizeManufacturingConfig(payload.manufacturing);
   const mfg = manufacturing.enabled;
+  const hungerProjection = normalizeHungerProjectionConfig(payload.hungerProjection);
+  const configHungerProjection = normalizeHungerProjectionConfig(payload.config?.hungerProjection);
+  if (hungerProjection !== configHungerProjection) {
+    throw new Error("Checkpoint hungerProjection mismatch");
+  }
 
   // Strictly re-validate every recipe even if digest matched.
   const recipes = mfg ? new Map() : undefined;
@@ -2394,6 +2715,7 @@ function loadCheckpoint(serialized) {
 
   const bushes = new Map(payload.bushes.map(([id, b]) => [id, deepClone(b)]));
   const items = new Map(payload.items.map(([id, it]) => [id, deepClone(it)]));
+  if (usesCorpses(payload) && items.size !== payload.items.length) throw new Error("Duplicate checkpoint item");
   const refs = new Map(
     payload.refs.map(([bodyId, tbl]) => [
       bodyId,
@@ -2456,6 +2778,7 @@ function loadCheckpoint(serialized) {
     berryNutrition: Object.freeze({ e: payload.berryNutrition.e, s: payload.berryNutrition.s }),
     initialConflictOffset: payload.initialConflictOffset,
     manufacturing,
+    ...(hungerProjection ? { hungerProjection: true } : {}),
     bodies,
     bushes,
     items,
@@ -2482,6 +2805,8 @@ module.exports = {
   stepTick,
   isReady,
   verifyInvariants,
+  HUNGER_THRESHOLD_S,
+  isHungrySatiety,
   computeCapacity,
   currentSatiety,
   inventoryOf,

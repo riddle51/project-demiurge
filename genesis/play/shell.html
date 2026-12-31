@@ -51,17 +51,24 @@ summary{cursor:pointer}
  #pad button{padding:3px;font-size:14px}#actions{display:flex;flex-direction:column;align-items:stretch}
  #bag{clear:both}#stats b{font-size:16px}#things:empty{margin:0}
 }
+.pile{box-shadow:inset 0 0 0 2px #ebcb84;background:#6c6443}
+.pile:before{content:"储";position:absolute;bottom:0;left:2px;font:11px system-ui;color:#fff4bb}
+.corpse{color:#ffe8d9;background:#734542}
+#crowding{color:#ffc581}
+#things button,#bag button{font-size:13px;padding:5px 8px}
+#bag button{margin:2px}
+@media(max-width:810px){#actions button{font-size:13px;padding:5px}}
 </style>
 <main>
-<header><div><small>GENESIS / 01</small><h1>十字果林</h1></div>
-<select id="mode" aria-label="场景"><option>实时试玩</option><option>历史 · 连续行动</option><option>历史 · 单次行动</option></select></header>
+<header><div><small>GENESIS / 02</small><h1>十字果林</h1></div>
+<select id="mode" aria-label="场景"><option>十字果林 · 新规则</option><option>历史 · 连续行动</option><option>历史 · 单次行动</option><option>离线例景 · 拥挤</option><option>初版 · 旧规则</option></select></header>
 <nav><strong id="clock"></strong><button id="run" class="on"></button><button id="next"></button><button id="reset">新局</button></nav>
 <div id="layout">
 <section>
 <div class="row" id="roles"></div>
 <div id="board"></div>
 <div class="note" id="legend"></div>
-<div id="things" class="row"></div>
+<div id="crowding"></div><div id="things" class="row"></div>
 <div id="inspect"></div>
 </section>
 <aside>

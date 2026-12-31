@@ -51,17 +51,24 @@ summary{cursor:pointer}
  #pad button{padding:3px;font-size:14px}#actions{display:flex;flex-direction:column;align-items:stretch}
  #bag{clear:both}#stats b{font-size:16px}#things:empty{margin:0}
 }
+.pile{box-shadow:inset 0 0 0 2px #ebcb84;background:#6c6443}
+.pile:before{content:"储";position:absolute;bottom:0;left:2px;font:11px system-ui;color:#fff4bb}
+.corpse{color:#ffe8d9;background:#734542}
+#crowding{color:#ffc581}
+#things button,#bag button{font-size:13px;padding:5px 8px}
+#bag button{margin:2px}
+@media(max-width:810px){#actions button{font-size:13px;padding:5px}}
 </style>
 <main>
-<header><div><small>GENESIS / 01</small><h1>十字果林</h1></div>
-<select id="mode" aria-label="场景"><option>实时试玩</option><option>历史 · 连续行动</option><option>历史 · 单次行动</option></select></header>
+<header><div><small>GENESIS / 02</small><h1>十字果林</h1></div>
+<select id="mode" aria-label="场景"><option>十字果林 · 新规则</option><option>历史 · 连续行动</option><option>历史 · 单次行动</option><option>离线例景 · 拥挤</option><option>初版 · 旧规则</option></select></header>
 <nav><strong id="clock"></strong><button id="run" class="on"></button><button id="next"></button><button id="reset">新局</button></nav>
 <div id="layout">
 <section>
 <div class="row" id="roles"></div>
 <div id="board"></div>
 <div class="note" id="legend"></div>
-<div id="things" class="row"></div>
+<div id="crowding"></div><div id="things" class="row"></div>
 <div id="inspect"></div>
 </section>
 <aside>
@@ -236,6 +243,7 @@ function require(name){if(!Object.hasOwn(modules,name))throw Error(name);return 
 // - Inspired by SWARM_STEP (bounded deterministic tick execution and preemption), TOONTALK_LOGO (world-object carriers),
 //   and PZ_PARALLEL (simultaneous start-of-tick observation and atomic step settlement).
 // - Compared against SWM_HANDOFF (deferred semantic crafting contract).
+// - Original opt-in hungerProjection mode hides private satiety S from observe() and emits hungry: true only when alive && S < HUNGER_THRESHOLD_S (adapted from HUNGER.md/INTAKE.md/PROJECTION.md; preserves legacy observe/checkpoint payloads when disabled).
 // - Original project promotion; zero external dependencies, zero edits to frozen experiments, zero model API calls.
 "use strict";
 
@@ -303,9 +311,21 @@ function deepClone(obj) {
   return obj === undefined ? undefined : JSON.parse(JSON.stringify(obj));
 }
 
+const HUNGER_THRESHOLD_S = 50;
+
+function isHungrySatiety(S) {
+  return typeof S === "number" && Number.isFinite(S) && S < HUNGER_THRESHOLD_S;
+}
+
+function normalizeHungerProjectionConfig(raw) {
+  if (raw === undefined || raw === false) return false;
+  if (raw === true) return true;
+  throw new Error("hungerProjection must be a boolean");
+}
+
 function computeCapacity(L, S) {
   if (L <= 0 || S <= 10) return 0;
-  const loss = clamp((50 - S) / 40, 0, 1);
+  const loss = clamp((HUNGER_THRESHOLD_S - S) / 40, 0, 1);
   return L * (1 - loss);
 }
 
@@ -765,6 +785,45 @@ function isReady(state, bodyId) {
   return state.tick >= body.busyUntil && body.job === null;
 }
 
+function validItemText(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+const ADD_ITEM_FIELDS = new Set(["kind", "id", "type", "qty", "holder", "x", "z"]);
+
+// v2/v3 distinguish malformed item input from a valid but occupied destination.
+function validateItemInput(state, spec, initial) {
+  if (!isPlainObject(spec) || !validItemText(spec.type) ||
+      ((!initial || Object.hasOwn(spec, "id")) && !validItemText(spec.id)) ||
+      (Object.hasOwn(spec, "qty") && !isIntIn(spec.qty, 1, 64))) {
+    throw new Error("Invalid item fields");
+  }
+  if (!initial && Object.keys(spec).some(key => !ADD_ITEM_FIELDS.has(key))) {
+    throw new Error("Invalid add_item field");
+  }
+  // The food ledger has no exogenous berry credits.
+  if (!initial && spec.type === "berry") throw new Error("Invalid add_item berry supply");
+  if (Object.hasOwn(spec, "holder")) {
+    if (Object.hasOwn(spec, "x") || Object.hasOwn(spec, "z") ||
+        !validItemText(spec.holder) || !state.bodies.get(spec.holder)?.alive) {
+      throw new Error("Invalid item holder");
+    }
+  } else if (!Number.isSafeInteger(spec.x) || !Number.isSafeInteger(spec.z) ||
+             !passable(state, spec.x, spec.z)) {
+    throw new Error("Invalid item position");
+  }
+}
+
+// Each occupied candidate consumes a distinct sequence number. At most
+// occupied.size + 1 probes are needed even for a contiguous reserved prefix.
+function allocateItemId(cursor, prefix, occupied) {
+  for (let i = 0; i <= occupied.size; i++) {
+    const id = prefix + "-" + String(cursor.nextWorldItemSeq++).padStart(4, "0");
+    if (!occupied.has(id)) return id;
+  }
+  throw new Error("Invalid item sequence");
+}
+
 function createWorld(config) {
   const map = config.map.map((row) => String(row));
   const height = map.length;
@@ -783,6 +842,7 @@ function createWorld(config) {
   });
   const initialConflictOffset = config.initialConflictOffset ?? 0;
   const manufacturing = normalizeManufacturingConfig(config.manufacturing);
+  const hungerProjection = normalizeHungerProjectionConfig(config.hungerProjection);
 
   const bushes = new Map();
   let initialBushBerries = 0;
@@ -855,9 +915,19 @@ function createWorld(config) {
   const items = new Map();
   const initialItemsByType = new Map();
   const initialNonBerryUnits = new Map();
-  let nextWorldItemSeq = 1;
+  const cursor = { nextWorldItemSeq: 1 };
+  const initial = { config, map, width, height, bodies, bushes };
+  const reserved = usesCorpses(initial) ? new Set() : null;
+  if (reserved) {
+    if (config.items !== undefined && !Array.isArray(config.items)) throw new Error("Invalid initial items");
+    for (const it of config.items || []) {
+      validateItemInput(initial, it, true);
+      if (it.id) reserved.add(it.id);
+    }
+  }
   for (const it of config.items || []) {
-    const worldId = it.id || `witem-${String(nextWorldItemSeq++).padStart(4, "0")}`;
+    const worldId = it.id || (reserved ? allocateItemId(cursor, "witem", reserved)
+      : `witem-${String(cursor.nextWorldItemSeq++).padStart(4, "0")}`);
     if (items.has(worldId)) throw new Error(`Duplicate item id: ${worldId}`);
     const loc = it.holder
       ? { kind: "body", id: it.holder }
@@ -930,13 +1000,14 @@ function createWorld(config) {
     berryNutrition,
     initialConflictOffset,
     manufacturing,
+    ...(hungerProjection ? { hungerProjection: true } : {}),
     bodies,
     bushes,
     items,
     recipes: manufacturing.enabled ? new Map() : undefined,
     craftOutcomes: manufacturing.enabled ? [] : undefined,
     refs,
-    nextWorldItemSeq,
+    nextWorldItemSeq: cursor.nextWorldItemSeq,
     conflictCounts: new Map(),
     ledger,
     events: [],
@@ -967,6 +1038,192 @@ function bushAt(state, x, z) {
   return null;
 }
 
+// Original project experiment. Scope, provenance and unresolved cases: reports/genesis-cell-capacity.md.
+function groundLimits(state) {
+  const study = state.config.cellCapacityStudy;
+  if (study === undefined) return null;
+  if (!state.manufacturing.enabled || !["slots-v1", "slots-v2", "slots-v3"].includes(study?.version) || !Array.isArray(study.piles)) {
+    throw new Error("Invalid cell capacity study");
+  }
+  const piles = new Set();
+  for (const { x, z } of study.piles) {
+    const key = x + "," + z;
+    if (!Number.isInteger(x) || !Number.isInteger(z) || !passable(state, x, z) || piles.has(key)) {
+      throw new Error("Invalid storage pile");
+    }
+    piles.add(key);
+  }
+  return piles;
+}
+
+function usesCorpses(state) {
+  const version = state.config.cellCapacityStudy?.version;
+  return version === "slots-v2" || version === "slots-v3";
+}
+
+function corpseAt(state, x, z) {
+  if (usesCorpses(state)) {
+    for (const b of state.bodies.values()) if (!b.alive && b.x === x && b.z === z) return b;
+  }
+  return null;
+}
+
+function freeGroundSlot(state, piles, x, z) {
+  return passable(state, x, z) && !corpseAt(state, x, z) &&
+    groundItemsAt(state, x, z).length < (piles.has(x + "," + z) ? 4 : 1);
+}
+
+function placeOrRefuse(state, loc, item, actor) {
+  if (!usesCorpses(state)) {
+    checkIncoming(state, loc);
+    return true;
+  }
+  const { x, z } = loc;
+  if (Number.isInteger(x) && Number.isInteger(z) && freeGroundSlot(state, groundLimits(state), x, z)) return true;
+  recordEvent(state, "placement_refused", actor, { item, at: [x, z], reason: "no_ground_slot" });
+  return false;
+}
+
+// One index per death phase. Only ordinary, stationary floor IDs can transmit
+// pressure. Piles can receive items but cannot be emptied to open a path.
+function crowdingIndex(state, piles) {
+  const floor = new Map();
+  for (const item of state.items.values()) {
+    if (item.loc.kind !== "ground") continue;
+    const key = posKey(item.loc.x, item.loc.z);
+    if (!floor.has(key)) floor.set(key, []);
+    floor.get(key).push(item);
+  }
+  const blocked = new Set([...state.bushes.values()].map(b => posKey(b.x, b.z)));
+  const living = new Set();
+  for (const b of state.bodies.values()) (b.alive ? living : blocked).add(posKey(b.x, b.z));
+  return { floor, blocked, living, piles, moved: new Set() };
+}
+
+const MAX_PUSH_STEPS = 4;
+function pushToVacancy(state, index, actor, item) {
+  const { floor, blocked, living, piles, moved } = index;
+  const { x, z } = item.loc;
+  const seen = new Set([posKey(x, z)]);
+  let layer = [{ x, z, item, prev: null }];
+  let end = null;
+  for (let depth = 1; depth <= MAX_PUSH_STEPS && layer.length && !end; depth++) {
+    const next = [];
+    for (const prev of layer) {
+      for (const [dx, dz] of Object.values(DIRS)) {
+        const nx = prev.x + dx, nz = prev.z + dz;
+        const key = posKey(nx, nz);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const terrain = terrainAt(state, nx, nz);
+        if (!terrain || terrain === "w" || blocked.has(key)) continue;
+        const stock = floor.get(key) ?? [];
+        if (!stock.length || (piles.has(key) && stock.length < 4)) {
+          // At equal depth, prefer a completely empty cell over a spare pile slot.
+          if (!end || (!stock.length && end.partial)) end = { x: nx, z: nz, prev, partial: !!stock.length };
+        } else if (!piles.has(key) && !living.has(key) && !moved.has(stock[0].id)) {
+          next.push({ x: nx, z: nz, item: stock[0], prev });
+        }
+      }
+    }
+    layer = next;
+  }
+  if (!end) {
+    recordEvent(state, "crowding_blocked", actor, { item: item.id, at: [x, z], reason: "no_local_path" });
+    return;
+  }
+  // Fill the vacancy first. Every event is one legal edge, with no transient overflow.
+  for (let dest = end; dest.prev; dest = dest.prev) {
+    const src = dest.prev;
+    const from = floor.get(posKey(src.x, src.z));
+    const key = posKey(dest.x, dest.z);
+    if (!floor.has(key)) floor.set(key, []);
+    from.splice(from.indexOf(src.item), 1);
+    floor.get(key).push(src.item);
+    src.item.loc = { kind: "ground", x: dest.x, z: dest.z };
+    moved.add(src.item.id);
+    recordEvent(state, "displaced", actor, { item: src.item.id, from: [src.x, src.z], to: [dest.x, dest.z] });
+  }
+}
+
+// All deaths are already marked. No displacement may enter another death cell.
+function settleCorpses(state, deaths) {
+  if (!deaths.length) return;
+  const piles = groundLimits(state);
+  const index = state.config.cellCapacityStudy.version === "slots-v3" ? crowdingIndex(state, piles) : null;
+  for (const body of deaths) {
+    const { x, z, id } = body;
+    const held = inventoryOf(state, id);
+    for (const item of held) item.loc = { kind: "corpse", id };
+    recordEvent(state, "starved", id, { at: [x, z], dropped: [], contained: held.map(i => i.id) });
+    if (index) {
+      const sources = index.floor.get(posKey(x, z)) ?? [];
+      for (const item of sources.slice()) pushToVacancy(state, index, id, item);
+      continue;
+    }
+    for (const item of groundItemsAt(state, x, z)) {
+      const step = Object.values(DIRS).find(([dx, dz]) => freeGroundSlot(state, piles, x + dx, z + dz));
+      if (!step) {
+        // The pre-existing ground slot remains occupied and can only be emptied.
+        recordEvent(state, "crowding_blocked", id, { item: item.id, at: [x, z], reason: "no_adjacent_slot" });
+        continue;
+      }
+      const [nx, nz] = [x + step[0], z + step[1]];
+      item.loc = { kind: "ground", x: nx, z: nz };
+      recordEvent(state, "displaced", id, { item: item.id, from: [x, z], to: [nx, nz] });
+    }
+  }
+}
+
+function checkPlacement(state, piles, loc, occupied, death = false) {
+  const { x, z } = loc;
+  if (!Number.isInteger(x) || !Number.isInteger(z) || !passable(state, x, z)) {
+    throw new Error("Invalid ground placement");
+  }
+  const limit = piles.has(x + "," + z) ? 4 : 1;
+  if (occupied >= limit) {
+    throw new Error(death ? "Cell study unresolved: death overflow" : "Ground cell full");
+  }
+}
+
+function checkIncoming(state, loc, death = false) {
+  const piles = groundLimits(state);
+  if (piles) checkPlacement(state, piles, loc, groundItemsAt(state, loc.x, loc.z).length, death);
+}
+
+function checkInventorySlot(state, id, item) {
+  const body = state.bodies.get(id);
+  if (body?.alive && inventoryOf(state, id).length < body.capacity) return true;
+  if (!usesCorpses(state)) throw new Error("No inventory slot");
+  recordEvent(state, "placement_refused", id, { item, reason: "no_inventory_slot" });
+  return false;
+}
+
+function verifySlots(state) {
+  const piles = groundLimits(state);
+  if (!piles) return;
+  const counts = new Map();
+  if (usesCorpses(state)) {
+    if (!isIntIn(state.nextWorldItemSeq, 1, Number.MAX_SAFE_INTEGER - state.items.size - 1)) {
+      throw new Error("Invalid item sequence");
+    }
+    for (const [id, it] of state.items) {
+      if (!validItemText(id) || it.id !== id || !validItemText(it.type)) throw new Error("Invalid item identity");
+    }
+  }
+  for (const body of state.bodies.values()) {
+    if (body.capacity !== 4) throw new Error("Cell study requires four inventory slots");
+  }
+  for (const { loc, type, tool, qty } of state.items.values()) {
+    if ((tool || type === "berry") && qty !== 1) throw new Error("Non-stackable item quantity");
+    if (loc.kind !== "ground") continue;
+    const key = loc.x + "," + loc.z;
+    const count = counts.get(key) ?? 0;
+    checkPlacement(state, piles, loc, count);
+    counts.set(key, count + 1);
+  }
+}
+
 function groundItemsAt(state, x, z) {
   const out = [];
   for (const it of state.items.values()) {
@@ -993,7 +1250,7 @@ function passable(state, x, z) {
 function canStep(state, body, dx, dz) {
   const nx = body.x + dx;
   const nz = body.z + dz;
-  return passable(state, nx, nz) && !bodyAt(state, nx, nz);
+  return passable(state, nx, nz) && !bodyAt(state, nx, nz) && !corpseAt(state, nx, nz);
 }
 
 function observe(state, bodyId) {
@@ -1027,7 +1284,17 @@ function observe(state, bodyId) {
   }
 
   const visibleItems = [];
-  const itemsInView = [...state.items.values()]
+  const visibleStock = [];
+  if (usesCorpses(state) && me.alive && me.grants.pickup === true) {
+    for (const it of state.items.values()) {
+      if (it.loc.kind !== "corpse") continue;
+      const owner = state.bodies.get(it.loc.id);
+      if (manhattan([me.x, me.z], [owner.x, owner.z]) <= Math.min(1, state.contact, r)) {
+        visibleStock.push({ ...it, loc: { kind: "ground", x: owner.x, z: owner.z }, contained: true });
+      }
+    }
+  }
+  const itemsInView = [...state.items.values(), ...visibleStock]
     .filter((it) => it.loc.kind === "ground" && manhattan([me.x, me.z], [it.loc.x, it.loc.z]) <= r)
     .sort((a, b) => a.loc.z - b.loc.z || a.loc.x - b.loc.x || a.type.localeCompare(b.type));
   for (const it of itemsInView) {
@@ -1046,16 +1313,18 @@ function observe(state, bodyId) {
         view.maxUses = it.tool.maxUses;
       }
     }
+    if (usesCorpses(state) && it.contained) view.contained = true;
     visibleItems.push(view);
   }
 
   const visibleBodies = [];
   const othersInView = [...state.bodies.values()]
-    .filter((o) => o.id !== me.id && o.alive && manhattan([me.x, me.z], [o.x, o.z]) <= r)
+    .filter((o) => o.id !== me.id && (o.alive || usesCorpses(state)) && manhattan([me.x, me.z], [o.x, o.z]) <= r)
     .sort((a, b) => a.z - b.z || a.x - b.x);
   for (const o of othersInView) {
     visibleBodies.push({
       ref: getOrAssignLocalRef(refTable, "body", o.id),
+      ...(!o.alive ? { corpse: true } : {}),
       dx: o.x - me.x,
       dz: o.z - me.z,
     });
@@ -1087,12 +1356,13 @@ function observe(state, bodyId) {
       }
     : null;
 
+  const hideSatiety = state.hungerProjection === true;
   const selfObj = {
     x: me.x,
     z: me.z,
     E: me.E,
     C: me.C,
-    S: me.S,
+    ...(hideSatiety ? (me.alive && isHungrySatiety(me.S) ? { hungry: true } : {}) : { S: me.S }),
     alive: me.alive,
     load: inv.length,
     capacity: me.capacity,
@@ -1154,6 +1424,9 @@ function applyIntervention(state, iv) {
     if (it.loc.kind !== "body" && it.loc.kind !== "ground") {
       throw new Error(`Cannot transfer non-free item: ${iv.itemId}`);
     }
+    if (state.config.cellCapacityStudy && !(it.loc.kind === "body" && it.loc.id === dest.id)) {
+      if (!checkInventorySlot(state, dest.id, it.id)) return;
+    }
     it.loc = { kind: "body", id: dest.id };
     recordEvent(state, "exogenous_transfer", dest.id, { item: it.id });
     return;
@@ -1162,17 +1435,21 @@ function applyIntervention(state, iv) {
     const it = state.items.get(iv.itemId);
     if (!it || it.loc.kind !== "body") throw new Error(`Invalid drop_item: ${iv.itemId}`);
     const holder = state.bodies.get(it.loc.id);
+    if (!placeOrRefuse(state, holder, it.id, holder.id)) return;
     it.loc = { kind: "ground", x: holder.x, z: holder.z };
     recordEvent(state, "exogenous_drop", holder.id, { item: it.id });
     return;
   }
   if (iv.kind === "add_item") {
+    if (usesCorpses(state)) validateItemInput(state, iv, false);
     if (state.items.has(iv.id)) throw new Error(`Duplicate item in add_item: ${iv.id}`);
     const qty = iv.qty ?? 1;
     if (!isIntIn(qty, 1, 64)) throw new Error(`Invalid add_item qty: ${qty}`);
     const loc = iv.holder
       ? { kind: "body", id: iv.holder }
       : { kind: "ground", x: iv.x, z: iv.z };
+    if (loc.kind === "ground" && !placeOrRefuse(state, loc, iv.id, null)) return;
+    if (loc.kind === "body" && state.config.cellCapacityStudy && !checkInventorySlot(state, loc.id, iv.id)) return;
     state.items.set(iv.id, {
       id: iv.id,
       type: iv.type,
@@ -1327,6 +1604,16 @@ function stepTick(state, policies = {}, options = {}) {
   }
   activeStepping.add(state);
   try {
+    if (state.config.cellCapacityStudy !== undefined) {
+      // Stage mutations until all placements settle. Existing history is append-only.
+      const { events, journal, config, berryNutrition, ...live } = state;
+      const draft = { ...structuredClone(live), config, berryNutrition,
+        events: [], journal: [] };
+      stepTickImpl(draft, policies, options);
+      for (const event of draft.events) events.push(event);
+      journal.push(...draft.journal);
+      return Object.assign(state, draft, { events, journal });
+    }
     return stepTickImpl(state, policies, options);
   } finally {
     activeStepping.delete(state);
@@ -1334,6 +1621,13 @@ function stepTick(state, policies = {}, options = {}) {
 }
 
 function stepTickImpl(state, policies = {}, options = {}) {
+  // Check raw inputs before JSON cloning can erase invalid optional fields.
+  if (usesCorpses(state) && options.interventions != null) {
+    if (!Array.isArray(options.interventions)) throw new Error("Invalid interventions");
+    for (const iv of options.interventions) {
+      if (iv?.kind === "add_item") validateItemInput(state, iv, false);
+    }
+  }
   if (options.compilerReplies != null && !Array.isArray(options.compilerReplies)) {
     throw new Error("Expected compilerReplies array");
   }
@@ -1394,6 +1688,9 @@ function stepTickImpl(state, policies = {}, options = {}) {
 
   // Phase 3: Settle against S_T
   const startOccupied = new Set(aliveBodies.map((b) => posKey(b.x, b.z)));
+  if (usesCorpses(state)) {
+    for (const b of state.bodies.values()) if (!b.alive) startOccupied.add(posKey(b.x, b.z));
+  }
   const startPos = new Map(aliveBodies.map((b) => [b.id, { x: b.x, z: b.z }]));
   const eatenThisTick = new Map();
 
@@ -1670,7 +1967,7 @@ function stepTickImpl(state, policies = {}, options = {}) {
       continue;
     }
 
-    if (!body.grants[intent.op]) {
+    if (!body.grants[intent.op] || (usesCorpses(state) && intent.op === "pickup" && body.grants.pickup !== true)) {
       body.lastResult = { ok: false, op: intent.op, reason: "unauthorized" };
       recordEvent(state, "refused", id, { op: intent.op, reason: "unauthorized" });
       continue;
@@ -1751,12 +2048,14 @@ function stepTickImpl(state, policies = {}, options = {}) {
         recordEvent(state, "refused", id, { op: "pickup", reason: "no_target" });
         continue;
       }
-      if (item.loc.kind !== "ground") {
+      const contained = item.loc.kind === "corpse" && usesCorpses(state);
+      const target = contained ? state.bodies.get(item.loc.id) : item.loc;
+      if (!contained && item.loc.kind !== "ground") {
         body.lastResult = { ok: false, op: "pickup", reason: "unavailable" };
         recordEvent(state, "refused", id, { op: "pickup", reason: "unavailable" });
         continue;
       }
-      if (manhattan([startX, startZ], [item.loc.x, item.loc.z]) > state.contact) {
+      if (manhattan([startX, startZ], [target.x, target.z]) > (contained ? Math.min(1, state.contact, body.visibility) : state.contact)) {
         body.lastResult = { ok: false, op: "pickup", reason: "inaccessible" };
         recordEvent(state, "refused", id, { op: "pickup", reason: "inaccessible" });
         continue;
@@ -1808,7 +2107,9 @@ function stepTickImpl(state, policies = {}, options = {}) {
         continue;
       }
       bush.berries -= 1;
-      const worldItemId = `wberry-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+      const worldItemId = usesCorpses(state) ? allocateItemId(state, "wberry", state.items)
+        : `wberry-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+      if (state.config.cellCapacityStudy && state.items.has(worldItemId)) throw new Error("Duplicate harvest ID");
       const berry = mfg
         ? { id: worldItemId, type: "berry", qty: 1, loc: { kind: "body", id: body.id }, tool: null, craftedFrom: null }
         : { id: worldItemId, type: "berry", loc: { kind: "body", id: body.id } };
@@ -1848,7 +2149,7 @@ function stepTickImpl(state, policies = {}, options = {}) {
     const ordered = orderContenders(state, `item:${worldItemId}`, contenders);
     for (const entry of ordered) {
       const { body, item } = entry;
-      if (item.loc.kind !== "ground") {
+      if (item.loc.kind !== "ground" && item.loc.kind !== "corpse") {
         state.stats.pickupConflicts += 1;
         body.lastResult = { ok: false, op: "pickup", reason: "unavailable" };
         recordEvent(state, "refused", body.id, { op: "pickup", item: item.id, reason: "unavailable" });
@@ -1939,8 +2240,10 @@ function stepTickImpl(state, policies = {}, options = {}) {
         body.job = null;
         body.busyUntil = state.tick;
       }
+      if (usesCorpses(state)) continue;
       const dropped = [];
       for (const it of inventoryOf(state, body.id)) {
+        checkIncoming(state, body, true);
         it.loc = { kind: "ground", x: body.x, z: body.z };
         dropped.push(it.id);
       }
@@ -1954,6 +2257,8 @@ function stepTickImpl(state, policies = {}, options = {}) {
       body.E = Math.min(body.C, Math.max(0, rawE));
     }
   }
+
+  if (usesCorpses(state)) settleCorpses(state, aliveBodies.filter(b => !b.alive));
 
   // Phase 4b: Settle due cooldowns and deferred craft jobs atomically (no implicit substitution!)
   if (mfg) {
@@ -2043,7 +2348,9 @@ function stepTickImpl(state, policies = {}, options = {}) {
 
         // Atomic single commit: consume exact pinned parts, register/reuse recipe, mint tool instance.
         const canonicalRule = compat.rule;
-        const outputItemId = `wtool-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+        const outputItemId = usesCorpses(state) ? allocateItemId(state, "wtool", state.items)
+          : `wtool-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+        if (state.config.cellCapacityStudy && state.items.has(outputItemId)) throw new Error("Duplicate tool ID");
         for (const { it, part } of selected) {
           if (it.qty === part.qty) {
             it.loc = { kind: "crafted_into", id: outputItemId, tick: state.tick };
@@ -2212,6 +2519,7 @@ function validateCraftJob(job, manufacturingEnabled, tick) {
 }
 
 function verifyInvariants(state) {
+  verifySlots(state);
   const mfg = Boolean(state.manufacturing?.enabled);
 
   // 1. Occupancy, bounds, life-boundary, and job integrity
@@ -2237,6 +2545,11 @@ function verifyInvariants(state) {
     }
 
     if (!b.alive) {
+      if (usesCorpses(state)) {
+        const key = posKey(b.x, b.z);
+        if (!passable(state, b.x, b.z) || occupied.has(key)) throw new Error("Invalid corpse occupancy");
+        occupied.add(key);
+      }
       if (b.E !== 0 || b.C !== 0) throw new Error(`Dead body ${b.id} has non-zero E/C`);
       continue;
     }
@@ -2319,7 +2632,11 @@ function verifyInvariants(state) {
     const partialUnits = new Map();
     for (const it of state.items.values()) {
       if (!isIntIn(it.qty, 1, 64)) throw new Error(`Invalid qty for item ${it.id}`);
-      if (it.loc.kind === "body") {
+      if (it.loc.kind === "corpse" && usesCorpses(state)) {
+        const owner = state.bodies.get(it.loc.id);
+        if (!owner || owner.alive) throw new Error("Invalid corpse owner");
+        load.set(owner.id, (load.get(owner.id) || 0) + 1);
+      } else if (it.loc.kind === "body") {
         const holder = state.bodies.get(it.loc.id);
         if (!holder || !holder.alive) throw new Error(`Item ${it.id} held by dead/missing ${it.loc.id}`);
         load.set(holder.id, (load.get(holder.id) || 0) + 1);
@@ -2343,7 +2660,7 @@ function verifyInvariants(state) {
 
       if (it.tool) {
         if (it.type !== "harvest_hook") throw new Error(`Unexpected tool type ${it.type}`);
-        if (it.loc.kind !== "body" && it.loc.kind !== "ground") {
+        if (it.loc.kind !== "body" && it.loc.kind !== "ground" && it.loc.kind !== "corpse") {
           throw new Error(`Invalid tool loc for ${it.id}`);
         }
         const rec = state.recipes.get(it.tool.signature);
@@ -2431,6 +2748,9 @@ function fingerprint(state, { labelInvariant = false } = {}) {
   const bodies = [...state.bodies.values()]
     .sort((a, b) => a.z - b.z || a.x - b.x || (labelInvariant ? 0 : a.id.localeCompare(b.id)))
     .map((b) => {
+      const stock = !b.alive && usesCorpses(state)
+        ? [...state.items.values()].filter(it => it.loc.kind === "corpse" && it.loc.id === b.id)
+        : inventoryOf(state, b.id);
       const row = {
         ...(labelInvariant ? {} : { id: b.id }),
         x: b.x,
@@ -2439,12 +2759,12 @@ function fingerprint(state, { labelInvariant = false } = {}) {
         E: Math.round(b.E * 1e6) / 1e6,
         C: Math.round(b.C * 1e6) / 1e6,
         S: Math.round(b.S * 1e6) / 1e6,
-        load: inventoryOf(state, b.id).length,
+        load: stock.length,
       };
       if (mfg) {
         row.busyUntil = b.busyUntil;
         row.jobKind = b.job ? b.job.kind : null;
-        row.held = inventoryOf(state, b.id)
+        row.held = stock
           .map((it) => ({
             type: it.type,
             qty: it.qty,
@@ -2474,6 +2794,8 @@ function fingerprint(state, { labelInvariant = false } = {}) {
   if (mfg) {
     payload.recipes = [...state.recipes.keys()].sort();
   }
+  const piles = groundLimits(state);
+  if (piles) payload.cellCapacityStudy = { version: state.config.cellCapacityStudy.version, piles: [...piles].sort() };
   return fnv1a32(JSON.stringify(payload));
 }
 
@@ -2556,6 +2878,7 @@ function saveCheckpoint(state) {
     berryNutrition: { e: state.berryNutrition.e, s: state.berryNutrition.s },
     initialConflictOffset: state.initialConflictOffset,
     manufacturing: deepClone(state.manufacturing),
+    ...(state.hungerProjection === true ? { hungerProjection: true } : {}),
     bodies: [...state.bodies.entries()].map(([k, v]) => [k, deepClone(v)]),
     bushes: [...state.bushes.entries()].map(([k, v]) => [k, deepClone(v)]),
     items: [...state.items.entries()].map(([k, v]) => [k, deepClone(v)]),
@@ -2588,6 +2911,11 @@ function loadCheckpoint(serialized) {
   }
   const manufacturing = normalizeManufacturingConfig(payload.manufacturing);
   const mfg = manufacturing.enabled;
+  const hungerProjection = normalizeHungerProjectionConfig(payload.hungerProjection);
+  const configHungerProjection = normalizeHungerProjectionConfig(payload.config?.hungerProjection);
+  if (hungerProjection !== configHungerProjection) {
+    throw new Error("Checkpoint hungerProjection mismatch");
+  }
 
   // Strictly re-validate every recipe even if digest matched.
   const recipes = mfg ? new Map() : undefined;
@@ -2618,6 +2946,7 @@ function loadCheckpoint(serialized) {
 
   const bushes = new Map(payload.bushes.map(([id, b]) => [id, deepClone(b)]));
   const items = new Map(payload.items.map(([id, it]) => [id, deepClone(it)]));
+  if (usesCorpses(payload) && items.size !== payload.items.length) throw new Error("Duplicate checkpoint item");
   const refs = new Map(
     payload.refs.map(([bodyId, tbl]) => [
       bodyId,
@@ -2680,6 +3009,7 @@ function loadCheckpoint(serialized) {
     berryNutrition: Object.freeze({ e: payload.berryNutrition.e, s: payload.berryNutrition.s }),
     initialConflictOffset: payload.initialConflictOffset,
     manufacturing,
+    ...(hungerProjection ? { hungerProjection: true } : {}),
     bodies,
     bushes,
     items,
@@ -2706,6 +3036,8 @@ module.exports = {
   stepTick,
   isReady,
   verifyInvariants,
+  HUNGER_THRESHOLD_S,
+  isHungrySatiety,
   computeCapacity,
   currentSatiety,
   inventoryOf,
@@ -2736,7 +3068,36 @@ module.exports = {
   // Original player adapter. See README.md for frozen inputs and boundaries.
 "use strict";
 const W = require("../creature-world.cjs");
-const config = require("./cross.json");
+const cross = require("./cross.json");
+
+// P is an ordinary passable terrain label visible via observe(). The same
+// coordinates configure the world's pile list, with no client placement logic.
+function scenario(mode) {
+  const config=structuredClone(cross);
+  if (mode==="legacy") return config;
+  if (!["cross","crowd"].includes(mode)) throw Error("Unknown scenario");
+  config.hungerProjection=true;
+  const piles=mode==="cross" ? [{x:3,z:2},{x:2,z:3},{x:6,z:3}] : [{x:5,z:2}];
+  config.cellCapacityStudy={version:"slots-v3",piles};
+  for (const {x,z} of piles) {
+    const row=config.map[z];
+    config.map[z]=row.slice(0,x)+"P"+row.slice(x+1);
+  }
+  if (mode==="crowd") {
+    // One tick to starvation for B. Surround the occupied floor with items.
+    Object.assign(config.bodies[1],{x:3,z:2,S:11});
+    config.items=[
+      ...[[3,2],[3,1],[3,3],[2,2],[4,2]].map(([x,z],i)=>({id:"wood-"+i,type:"stick",x,z})),
+      {id:"store",type:"fiber",qty:2,x:5,z:2},
+      {id:"food",type:"berry",x:5,z:2},
+      {id:"reed",type:"fiber",qty:3,holder:"B"},
+      {id:"branch",type:"stick",holder:"B"},
+      {id:"fruit",type:"berry",holder:"B"},
+      {id:"stone",type:"stone",holder:"B"}
+    ];
+  }
+  return config;
+}
 
 function category(item) {
   if (item.tool || item.methods?.length || item.type === "harvest_hook") return "工具";
@@ -2755,14 +3116,14 @@ function choices(obs) {
       actions[dir] = { op: "move", dir };
   }
   for (const it of obs.items) {
-    if (distance(it) <= config.contact)
+    if (distance(it) <= cross.contact)
       actions["pick/"+it.ref] = { op:"pickup", itemRef:it.ref };
   }
   for (const bush of obs.bushes) {
-    if (distance(bush) <= config.contact)
+    if (distance(bush) <= cross.contact)
       actions["take/"+bush.ref] = { op:"harvest", bushRef:bush.ref };
     for (const it of obs.inventory) {
-      if (it.methods?.includes("reap") && (distance(bush) <= config.contact ||
+      if (it.methods?.includes("reap") && (distance(bush) <= cross.contact ||
         (distance(bush) === it.reach && (!bush.dx || !bush.dz))))
         actions["reap/"+bush.ref+"/"+it.ref] = { op:"invoke", carrier:it.ref, method:"reap", args:[bush.ref] };
     }
@@ -2799,24 +3160,38 @@ function patrol(id) {
   };
 }
 
-function create() {
+function create(mode="cross") {
+  const config=scenario(mode);
   const s = W.createWorld(config);
-  const bots = Object.fromEntries([...s.bodies.keys()].map(id => [id,patrol(id)]));
+  const bots = Object.fromEntries([...s.bodies.keys()].map(id => [id,mode==="crowd"?()=>wait:patrol(id)]));
   const controls = [];
   function view(id) {
     const body = s.bodies.get(id);
     // Observation assigns refs. Allocate them only in a disposable table while viewing.
-    const obs = body?.alive ? W.observe({...s,refs:structuredClone(s.refs)},id) : null;
+    let obs = body?.alive ? W.observe({...s,refs:structuredClone(s.refs)},id) : null;
     if (id) {
       if (!obs) return {tick:s.tick,obs:null,actions:{}};
-      // Presentation only. Capacity begins declining below S=50 in this world.
-      const {S,...self}=obs.self;
-      return {tick:s.tick, map:s.map, obs:{...obs,self}, hungry:S<50, actions:choices(obs)};
+      // Legacy mode still receives S from the original observer. Only that
+      // compatibility view uses the world's helper to filter it for the player.
+      if (!config.hungerProjection) {
+        const {S,...self}=obs.self;
+        obs={...obs,self};
+        if (W.isHungrySatiety(S)) self.hungry=true;
+      }
+      return {tick:s.tick, map:s.map.map(row=>".".repeat(row.length)), obs,
+        hungry:obs.self.hungry===true, actions:choices(obs)};
     }
+    const stock=[...s.items.values()];
     return { tick:s.tick, map:s.map, obs, actions:{},
       bodies:[...s.bodies.values()].map(b => ({id:b.id,x:b.x,z:b.z,alive:b.alive,E:b.E,S:b.S,C:b.C,
-        busyUntil:b.busyUntil,inventory:W.inventoryOf(s,b.id)})), bushes:[...s.bushes.values()],
-      items:[...s.items.values()].filter(i=>i.loc.kind==="ground").map(i=>({...i,...i.loc})),
+        capacity:b.capacity,busyUntil:b.busyUntil,inventory:W.inventoryOf(s,b.id),
+        ...(config.cellCapacityStudy && !b.alive ? {corpse:true}: {})})),
+      bushes:[...s.bushes.values()],
+      items:stock.filter(i=>i.loc.kind==="ground" || i.loc.kind==="corpse").map(i=>{
+        if(i.loc.kind==="ground") return {...i,...i.loc};
+        const {x,z}=s.bodies.get(i.loc.id);
+        return {...i,x,z,contained:true};
+      }),
       events:s.events.slice(-30) };
   }
   function step(id=null,key="wait") {
@@ -2843,7 +3218,9 @@ module.exports = {create,category};
 const traces=[{"version":1,"source":"coordinator-redacted-status","frozenCommit":"40edf67f0f4cdefae9da2e179cd4a474f1bc12f8","frozenTree":"a38192f9e486f1a5d9fd9a93a5e09aa30b841c61","actorOrder":["A","B","C"],"timeline":[{"from":0,"to":1,"phase":"model","slots":[1,2,3],"roundIndex":0},{"from":1,"to":2,"phase":"model","slots":[4,5,6],"roundIndex":1},{"from":2,"to":3,"phase":"model","slots":[7,8,9],"roundIndex":2},{"from":3,"to":4,"phase":"model","slots":[10,11,12],"roundIndex":3},{"from":4,"to":5,"phase":"model","slots":[13,14,15],"roundIndex":4},{"from":5,"to":6,"phase":"model","slots":[16,17,18],"roundIndex":5},{"from":6,"to":13,"phase":"passive","slots":[],"roundIndex":null}],"status":{"origin":"model","locked":true,"complete":true,"slots":[{"slot":1,"actor":"A","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":908,"H":0,"O":286,"R":256,"T":1194,"CNY":"0.0004104","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":2,"actor":"B","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":908,"H":0,"O":273,"R":243,"T":1181,"CNY":"0.0004","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":3,"actor":"C","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":949,"H":0,"O":206,"R":176,"T":1155,"CNY":"0.0003546","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":4,"actor":"A","tick":1,"previous":1,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1402,"H":0,"O":286,"R":256,"T":1688,"CNY":"0.0005092","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":5,"actor":"B","tick":1,"previous":2,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1377,"H":0,"O":98,"R":68,"T":1475,"CNY":"0.0003538","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":6,"actor":"C","tick":1,"previous":3,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1459,"H":0,"O":91,"R":61,"T":1550,"CNY":"0.0003646","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":7,"actor":"A","tick":2,"previous":4,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1912,"H":1152,"O":80,"R":50,"T":1992,"CNY":"0.00026208","gates":true,"envelope":true,"legal":true,"action":"eat"},{"slot":8,"actor":"B","tick":2,"previous":5,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1872,"H":1152,"O":80,"R":50,"T":1952,"CNY":"0.00025408","gates":true,"envelope":true,"legal":true,"action":"eat"},{"slot":9,"actor":"C","tick":2,"previous":6,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1970,"H":896,"O":161,"R":145,"T":2131,"CNY":"0.00037944","gates":true,"envelope":true,"legal":true,"action":"wait"},{"slot":10,"actor":"A","tick":3,"previous":7,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2391,"H":1728,"O":91,"R":75,"T":2482,"CNY":"0.00027452","gates":true,"envelope":true,"legal":true,"action":"wait"},{"slot":11,"actor":"B","tick":3,"previous":8,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2336,"H":1728,"O":284,"R":256,"T":2620,"CNY":"0.00041792","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":12,"actor":"C","tick":3,"previous":9,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2474,"H":1792,"O":182,"R":166,"T":2656,"CNY":"0.00035368","gates":true,"envelope":true,"legal":true,"action":"wait"},{"slot":13,"actor":"A","tick":4,"previous":10,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2834,"H":2304,"O":119,"R":89,"T":2953,"CNY":"0.00029336","gates":true,"envelope":true,"legal":true,"action":"eat"},{"slot":14,"actor":"B","tick":4,"previous":11,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2738,"H":2304,"O":284,"R":256,"T":3022,"CNY":"0.00040616","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":15,"actor":"C","tick":4,"previous":12,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":2927,"H":1792,"O":108,"R":80,"T":3035,"CNY":"0.00038508","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":16,"actor":"A","tick":5,"previous":13,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":3240,"H":2304,"O":69,"R":53,"T":3309,"CNY":"0.00033456","gates":true,"envelope":true,"legal":true,"action":"wait"},{"slot":17,"actor":"B","tick":5,"previous":14,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":3042,"H":2304,"O":107,"R":79,"T":3149,"CNY":"0.00032536","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":18,"actor":"C","tick":5,"previous":15,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":3400,"H":2688,"O":61,"R":33,"T":3461,"CNY":"0.00029872","gates":true,"envelope":true,"legal":true,"action":"move"}],"legal":18,"recorded_attempts":18,"reserved":18,"legal_per_reserved":1,"prior_CNY":{"known":"0.29774460","historical":"3.6582912","flight":"1.8291456","stage1_slot11":"0.0080384","behavior_slot1":"0.0080384"},"observed_CNY":"0.00637756","known_CNY":"0.30412216","unresolved_slot_caps_CNY":"0","world":{"start":{"tick":0,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":40,"S":80},{"id":"B","x":4,"z":2,"alive":true,"E":40,"S":80},{"id":"C","x":3,"z":3,"alive":true,"E":40,"S":80}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":1},{"id":"plant1","x":2,"z":3,"berries":1},{"id":"plant2","x":4,"z":3,"berries":1}]},"rounds":[{"settlements":[{"actor":"A","action":"take","target":"plant0","ok":true,"event":"harvested","item":"wberry-0001","sourceBush":"plant0"},{"actor":"B","action":"take","target":"plant0","ok":false,"reason":"depleted"},{"actor":"C","action":"take","target":"plant0","ok":false,"reason":"depleted"}],"world":{"tick":1,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":39,"S":67.27171322029716},{"id":"B","x":4,"z":2,"alive":true,"E":39,"S":67.27171322029716},{"id":"C","x":3,"z":3,"alive":true,"E":39,"S":67.27171322029716}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":1},{"id":"plant2","x":4,"z":3,"berries":1}]}},{"settlements":[{"actor":"A","action":"take","target":"plant1","ok":true,"event":"harvested","item":"wberry-0002","sourceBush":"plant1"},{"actor":"B","action":"take","target":"plant2","ok":true,"event":"harvested","item":"wberry-0003","sourceBush":"plant2"},{"actor":"C","action":"take","target":"plant1","ok":false,"reason":"depleted"}],"world":{"tick":2,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":38,"S":56.568542494923804},{"id":"B","x":4,"z":2,"alive":true,"E":38,"S":56.568542494923804},{"id":"C","x":3,"z":3,"alive":true,"E":38,"S":56.568542494923804}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}},{"settlements":[{"actor":"A","action":"eat","target":"wberry-0001","ok":true,"event":"ate","item":"wberry-0001"},{"actor":"B","action":"eat","target":"wberry-0003","ok":true,"event":"ate","item":"wberry-0003"},{"actor":"C","action":"wait","target":null,"ok":true}],"world":{"tick":3,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":57,"S":92.56828460010884},{"id":"B","x":4,"z":2,"alive":true,"E":57,"S":92.56828460010884},{"id":"C","x":3,"z":3,"alive":true,"E":38,"S":47.56828460010884}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}},{"settlements":[{"actor":"A","action":"wait","target":null,"ok":true},{"actor":"B","action":"move","target":"east","ok":true},{"actor":"C","action":"wait","target":null,"ok":true}],"world":{"tick":4,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":57,"S":77.84033868641714},{"id":"B","x":5,"z":2,"alive":true,"E":55,"S":77.84033868641714},{"id":"C","x":3,"z":3,"alive":true,"E":38,"S":40}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}},{"settlements":[{"actor":"A","action":"eat","target":"wberry-0002","ok":true,"event":"ate","item":"wberry-0002"},{"actor":"B","action":"move","target":"north","ok":true},{"actor":"C","action":"move","target":"south","ok":true}],"world":{"tick":5,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":76,"S":100},{"id":"B","x":5,"z":1,"alive":true,"E":53,"S":65.45566176354322},{"id":"C","x":3,"z":4,"alive":true,"E":36,"S":33.63585661014858}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}},{"settlements":[{"actor":"A","action":"wait","target":null,"ok":true},{"actor":"B","action":"move","target":"west","ok":true},{"actor":"C","action":"move","target":"south","ok":true}],"world":{"tick":6,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":76,"S":84.08964152537145},{"id":"B","x":4,"z":1,"alive":true,"E":51,"S":55.04143133502312},{"id":"C","x":3,"z":5,"alive":true,"E":34,"S":28.284271247461902}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]}}],"end":{"tick":13,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":37.5,"S":25},{"id":"B","x":4,"z":1,"alive":true,"E":15.909788602214514,"S":16.363915440885805},{"id":"C","x":3,"z":5,"alive":false,"E":0,"S":10}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":0}]},"actors":[{"id":"A","collisions":[],"meals":[{"item":"wberry-0001","acquired":0,"ate":2},{"item":"wberry-0002","acquired":1,"ate":4}],"alive":true,"next":null,"recoveryLag":null},{"id":"B","collisions":[0],"meals":[{"item":"wberry-0003","acquired":1,"ate":2}],"alive":true,"next":{"actor":"B","action":"take","target":"plant2","ok":true,"event":"harvested","item":"wberry-0003","sourceBush":"plant2"},"recoveryLag":2},{"id":"C","collisions":[0,1],"meals":[],"alive":false,"next":{"actor":"C","action":"take","target":"plant1","ok":false,"reason":"depleted"},"recoveryLag":null}],"summary":{"settled":18,"successful":15,"eligible":2,"recovered":1,"censored":[],"eaters":2,"survivors":2}}}},{"version":1,"source":"coordinator-redacted-status","frozenCommit":"c7c36a8365a571a697e9a375a1d2ac975e873b8e","frozenTree":"c660cdd21c6bfebf42bc86d791cc597e50e1386f","actorOrder":["A","B","C"],"timeline":[{"from":0,"to":1,"phase":"model","slots":[1,2,3],"roundIndex":0},{"from":1,"to":2,"phase":"model","slots":[4,5,6],"roundIndex":1},{"from":2,"to":13,"phase":"passive","slots":[],"roundIndex":null}],"status":{"origin":"model","locked":true,"complete":true,"slots":[{"slot":1,"actor":"A","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":931,"H":0,"O":286,"R":256,"T":1217,"CNY":"0.000415","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":2,"actor":"B","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":931,"H":0,"O":286,"R":256,"T":1217,"CNY":"0.000415","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":3,"actor":"C","tick":0,"previous":null,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":972,"H":0,"O":286,"R":256,"T":1258,"CNY":"0.0004232","gates":true,"envelope":true,"legal":true,"action":"take"},{"slot":4,"actor":"A","tick":1,"previous":1,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1425,"H":896,"O":98,"R":68,"T":1523,"CNY":"0.00022004","gates":true,"envelope":true,"legal":true,"action":"eat"},{"slot":5,"actor":"B","tick":1,"previous":2,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1400,"H":896,"O":284,"R":256,"T":1684,"CNY":"0.00036384","gates":true,"envelope":true,"legal":true,"action":"move"},{"slot":6,"actor":"C","tick":1,"previous":3,"reserved":true,"attempt":true,"response":true,"http":200,"finish":"tool_calls","model":"qwen3.7-flash","P":1482,"H":0,"O":101,"R":71,"T":1583,"CNY":"0.0003772","gates":true,"envelope":true,"legal":true,"action":"take"}],"legal":6,"recorded_attempts":6,"reserved":6,"legal_per_reserved":1,"prior_CNY":{"known":"0.29553032","historical":"3.6582912","flight":"1.8291456","stage1_slot11":"0.0080384","behavior_slot1":"0.0080384"},"observed_CNY":"0.00221428","known_CNY":"0.29774460","unresolved_slot_caps_CNY":"0","world":{"start":{"tick":0,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":40},{"id":"B","x":4,"z":2,"alive":true,"E":40},{"id":"C","x":3,"z":3,"alive":true,"E":40}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":1},{"id":"plant1","x":2,"z":3,"berries":1},{"id":"plant2","x":4,"z":3,"berries":1}]},"rounds":[{"settlements":[{"actor":"A","action":"take","target":"plant0","ok":true,"event":"harvested","item":"wberry-0001","sourceBush":"plant0"},{"actor":"B","action":"take","target":"plant0","ok":false,"reason":"depleted"},{"actor":"C","action":"take","target":"plant0","ok":false,"reason":"depleted"}],"world":{"tick":1,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":39},{"id":"B","x":4,"z":2,"alive":true,"E":39},{"id":"C","x":3,"z":3,"alive":true,"E":39}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":1},{"id":"plant2","x":4,"z":3,"berries":1}]}},{"settlements":[{"actor":"A","action":"eat","target":"wberry-0001","ok":true,"event":"ate","item":"wberry-0001"},{"actor":"B","action":"move","target":"east","ok":true},{"actor":"C","action":"take","target":"plant1","ok":true,"event":"harvested","item":"wberry-0002","sourceBush":"plant1"}],"world":{"tick":2,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":58},{"id":"B","x":5,"z":2,"alive":true,"E":37},{"id":"C","x":3,"z":3,"alive":true,"E":38}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":1}]}}],"scores":[{"alive":true,"goal":true,"depleted":false},{"alive":false,"goal":false,"depleted":true},{"alive":false,"goal":false,"depleted":true}],"joint":false,"end":{"tick":13,"bodies":[{"id":"A","x":2,"z":2,"alive":true,"E":12.16272234383503},{"id":"B","x":5,"z":2,"alive":false,"E":0},{"id":"C","x":3,"z":3,"alive":false,"E":0}],"bushes":[{"id":"plant0","x":3,"z":2,"berries":0},{"id":"plant1","x":2,"z":3,"berries":0},{"id":"plant2","x":4,"z":3,"berries":1}]},"harvesters":1,"matched":1,"conversion":1}}}];
 const {create,category}=require("./session.cjs");
 const $=id=>document.getElementById(id);
-let game=create(), player="A", timer=null, focus=null, feedback="", index=0, trace=null, frames=[];
+let mode="cross";
+const sessions=new Map([[mode,create(mode)]]);
+let game=sessions.get(mode), player="A", timer=null, focus=null, feedback="", index=0, trace=null, frames=[];
 const names={fiber:"纤维",stick:"木枝",berry:"果",harvest_hook:"采果钩"};
 const directions={north:"北",west:"西",wait:"等",east:"东",south:"南"};
 const title=it=>names[it.type] || it.type;
@@ -2877,7 +3254,8 @@ function delta(x){
   const n=Number(x.toFixed(1));
   return (n>0?"+":"")+n;
 }
-function receipt(before,after){
+function receipt(old,now){
+  const before=old.self,after=now?.self;
   if (!after) return "已死亡";
   const r=after.lastResult;
   if (!r || after.busy) return "";
@@ -2885,7 +3263,12 @@ function receipt(before,after){
   const reasons={blocked:"受阻",depleted:"无果",conflict:"争用",no_energy:"精力不足",
     inaccessible:"无法触及",full:"已满",capacity:"负重已满",unavailable:"不可用"};
   if (!r.ok) return (verbs[r.op]||r.op)+"失败 · "+(reasons[r.reason]||r.reason);
-  if (r.op==="eat") return "精力 "+delta(after.E-before.E);
+  if (r.op==="eat") return "精力 "+delta(after.E-before.E)+
+    (after.C!==before.C?"　上限 "+delta(after.C-before.C):"");
+  if (r.op==="pickup") {
+    const item=now.inventory.find(i=>i.ref===r.itemRef);
+    if (item) return title(item)+" +"+item.qty;
+  }
   if (r.op==="harvest" || r.op==="reap") return "果 +1";
   if (r.type) return title(r)+" +1";
   return "";
@@ -2897,7 +3280,7 @@ function advance(key="wait"){
     const old=game.view(player).obs;
     game.step(player,key);
     const now=game.view(player);
-    feedback=player?receipt(old.self,now.obs?.self):"";
+    feedback=player?receipt(old,now.obs):"";
     if (player && !now.obs) {
       feedback=player+" 已死亡";
       player=null;
@@ -2917,11 +3300,20 @@ $("reset").onclick=()=>{
   stop();
   render();
   if (game.view(null).tick && !confirm("开始新局？当前试玩记录将清空。")) return;
-  game=create();
+  game=create(mode);
+  sessions.set(mode,game);
   take("A");
 };
 $("mode").onchange=()=>{
-  trace=traces[$("mode").selectedIndex-1] || null;
+  const selected=$("mode").selectedIndex;
+  trace=traces[selected-1] || null;
+  if (!trace) {
+    mode=({0:"cross",3:"crowd",4:"legacy"})[selected];
+    if (!sessions.has(mode)) sessions.set(mode,create(mode));
+    game=sessions.get(mode);
+    take(game.view("A").obs?"A":null);
+    return;
+  }
   if (trace) {
     const w=trace.status.world;
     frames=[w.start,...w.rounds.map(r=>r.world),w.end];
@@ -2944,15 +3336,15 @@ function inspect(it){
 }
 function drawBoard(v){
   const o=v.obs;
-  const visible=new Set(o?.tiles.map(t=>[t.dx+o.self.x,t.dz+o.self.z].join()));
+  const visible=new Map(o?.tiles.map(t=>[[t.dx+o.self.x,t.dz+o.self.z].join(),t.terrain]));
   const abs=it=>({...it,x:o.self.x+it.dx,z:o.self.z+it.dz});
-  const bodies=o?[{...o.self,id:player},...o.others.map(abs)]:v.bodies.filter(b=>b.alive);
+  const bodies=o?[{...o.self,id:player},...o.others.map(abs)]:v.bodies.filter(b=>b.alive||b.corpse);
   const bushes=o?o.bushes.map(abs):v.bushes;
   const items=o?o.items.map(abs):v.items;
   const entities=[
-    ...bodies.map(b=>[b,b.id||"人","pawn"+(b.id===player?"":" peer"),"个体 "+(b.id||b.ref)]),
+    ...bodies.map(b=>b.corpse?[b,"尸","pawn corpse","尸体 "+(b.id||b.ref)]:[b,b.id||"人","pawn"+(b.id===player?"":" peer"),"个体 "+(b.id||b.ref)]),
     ...bushes.map(b=>[b,b.berries,"plant"+(b.berries?"":" empty"),"果丛 "+(b.id||b.ref)+" ×"+b.berries]),
-    ...items.map(i=>[i,({fiber:"丝",stick:"枝",berry:"果",harvest_hook:"钩"})[i.type]||"?","",itemLabel(i)])
+    ...items.map(i=>[i,({fiber:"丝",stick:"枝",berry:"果",harvest_hook:"钩"})[i.type]||"?","",(i.contained?"尸内 ":"地面 ")+itemLabel(i)])
   ];
   const board=$("board");
   board.style.gridTemplateColumns="repeat("+v.map[0].length+",1fr)";
@@ -2963,6 +3355,11 @@ function drawBoard(v){
     b.className="cell"+((x+z)%2?" alt":"")+(focus===pos?" chosen":"");
     b.ariaLabel=pos+" "+(seen?list.map(a=>a[3]).join(" "):"不可见");
     if (!seen) return;
+    const pile=(o?visible.get(pos):row[x])==="P";
+    if (pile) {
+      b.classList.add("pile");
+      b.ariaLabel+=" 储存格";
+    }
     if (list.length) {
       const icon=document.createElement("span");
       icon.className=list[0][2];
@@ -2976,9 +3373,19 @@ function drawBoard(v){
     }
     if (focus===pos) {
       $("things").textContent="("+pos+")";
+      if (!trace && mode!=="legacy" && !list.some(([e])=>bushes.includes(e))) {
+        const floor=list.filter(([e])=>items.includes(e)&&!e.contained);
+        const corpse=list.find(([e])=>e.corpse);
+        // Labels for slots-v3. Only the world decides placement and access.
+        $("things").textContent+=pile?" 储存格 "+floor.length+"/4":" 地面 "+floor.length+"/1";
+        if (corpse) {
+          const adjacent=!o || Math.abs(corpse[0].dx)+Math.abs(corpse[0].dz)<=1;
+          $("things").textContent+=adjacent?" · 尸内 "+list.filter(([e])=>e.contained).length+"/4":" · 靠近调查";
+        }
+      }
       for (const [e,,,label] of list) {
         button("things",label,()=>inspect(e));
-        if (!trace && !player && bodies.includes(e)) {
+        if (!trace && !player && bodies.includes(e) && e.alive) {
           button("things","接管 "+e.id,()=>take(e.id),true);
           for (const i of e.inventory) button("things",e.id+" 持有 "+itemLabel(i),()=>inspect(i));
         }
@@ -3010,40 +3417,55 @@ function render(){
   }
   drawBoard(v);
   $("legend").textContent=trace?"仅记录个体和果丛，背包未知":"● 果数　枝 木枝　丝 纤维　钩 采果钩　+ 同格更多";
+  const demo=mode==="crowd";
+  if (!trace && mode!=="legacy") $("legend").textContent+="　储 储存格　尸 尸体";
+  $("crowding").textContent="";
+  if (!trace && !player) {
+    const latest=v.events.filter(e=>["displaced","crowding_blocked"].includes(e.kind));
+    if (latest.length) {
+      const tick=latest.at(-1).tick;
+      $("crowding").textContent="T"+tick+" · "+latest.filter(e=>e.tick===tick).map(e=>
+        e.kind==="displaced"?e.item+" 挤至 ("+e.to+")":e.item+" 原地保留").join("　");
+    }
+  }
   $("save").hidden=!!player;
   $("pad").hidden=!player;
   if (player) {
     const o=v.obs,s=o.self;
     const hunger = v.hungry ? "　饥饿" : "";
     $("status").textContent=player+" · 局部感知 ("+s.x+","+s.z+")"+hunger+(s.busy?"　忙碌 · 接管等待至 T"+s.busyUntil:"");
-    $("stats").innerHTML="<span>精力 / 上限<b>"+s.E.toFixed(1)+" / "+Number(s.C.toFixed(1))+"</b></span><span>负重<b>"+s.load+" / "+s.capacity+"</b></span>";
+    $("stats").innerHTML="<span>精力 / 上限<b>"+s.E.toFixed(1)+" / "+Number(s.C.toFixed(1))+"</b></span><span>背包<b>"+s.load+" / "+s.capacity+"</b></span>";
     for (const [key,d] of Object.entries(directions)) {
       const b=button("pad",d,v.actions[key]?()=>{stop();advance(key)}:null);
       if (key==="north"||key==="south") b.style.gridColumn="2 / 3";
       if (key==="west") b.style.gridColumn="1 / 2";
     }
+    const selected=it=>[it.dx+s.x,it.dz+s.z].join()===focus;
+    const selectedPickup=o.items.some(it=>selected(it) && v.actions["pick/"+it.ref]);
     for (const key of Object.keys(v.actions)) {
       if (directions[key]) continue;
       const [verb,ref,tool]=key.split("/");
       const target=[...o.bushes,...o.items,...o.inventory].find(t=>t.ref===ref);
-      const label=({pick:"拾"+(target?title(target):""),eat:"吃果",take:"采果",reap:"钩取",bind:"制造采果钩"})[verb];
+      if (verb==="pick" && selectedPickup && !selected(target)) continue;
+      const label=({pick:(target?.contained?"取尸内":"拾")+(target?title(target)+(target.qty>1?" ×"+target.qty:""):""),eat:"吃果",take:"采果",reap:"钩取",bind:"制造采果钩"})[verb];
       const where=target?.dx==null?"":" ("+(target.dx+s.x)+","+(target.dz+s.z)+")";
       button("actions",label+where+(tool?" "+tool:"")+(verb==="pick" && o.items.filter(i=>i.type===target.type && i.dx===target.dx && i.dz===target.dz).length>1?" "+ref:""),()=>{stop();advance(key)},true);
     }
     $("bag").textContent=o.inventory.length?"持有":"背包空";
     for (const it of o.inventory) button("bag",itemLabel(it),()=>inspect(it));
     $("hint").textContent=(v.tick===0?"先向"+({A:"北",B:"西",C:"东"})[player]+"走一步采果。":"")+"方向键移动，空格暂停或继续。继续时你等待，其他个体固定巡采。木枝 + 纤维可提案制钩（离线模拟审批）。";
+    if (demo) $("hint").textContent="离线例景 · 其他个体固定等待。按一步，点 (3,2) 调查。交还全局可查看挤移。";
     $("raw").textContent=JSON.stringify(o,null,2);
   } else {
-    $("status").textContent=trace?"历史观测 · 只读":"观察者全局 · 全员固定巡采";
+    $("status").textContent=trace?"历史观测 · 只读":demo?"离线例景 · 全员固定等待":"观察者全局 · 全员固定巡采";
     for (const b of v.bodies) {
       const line=document.createElement("p");
-      line.textContent=b.id+"　"+(b.alive?"精力 "+b.E.toFixed(1)+(b.S==null?"":"　饱腹 "+b.S.toFixed(1)):"死亡");
+      line.textContent=b.id+"　"+(b.alive?"精力 "+b.E.toFixed(1)+(b.C==null?"":" / "+Number(b.C.toFixed(1)))+(b.S==null?"":"　饱腹 "+b.S.toFixed(1)):"死亡");
       $("bag").append(line);
       for (const i of b.inventory||[]) button("bag",b.id+" 持有 "+itemLabel(i),()=>inspect(i));
     }
     $("hint").textContent=trace?"仅显示已记录的时点。切回实时试玩可继续原局。":"点棋子或上方按钮接管。接管后只显示该个体的感知。";
-    $("raw").textContent=JSON.stringify(trace?{frame:frames[index],interval:trace.timeline[index-1],settlements:trace.status.world.rounds[index-1]?.settlements}:{bodies:v.bodies,events:v.events},null,2);
+    $("raw").textContent=JSON.stringify(trace?{frame:frames[index],interval:trace.timeline[index-1],settlements:trace.status.world.rounds[index-1]?.settlements}:{bodies:v.bodies,items:v.items,events:v.events},null,2);
   }
 }
 document.addEventListener("keydown",e=>{

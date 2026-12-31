@@ -1,7 +1,36 @@
 // Original player adapter. See README.md for frozen inputs and boundaries.
 "use strict";
 const W = require("../creature-world.cjs");
-const config = require("./cross.json");
+const cross = require("./cross.json");
+
+// P is an ordinary passable terrain label visible via observe(). The same
+// coordinates configure the world's pile list, with no client placement logic.
+function scenario(mode) {
+  const config=structuredClone(cross);
+  if (mode==="legacy") return config;
+  if (!["cross","crowd"].includes(mode)) throw Error("Unknown scenario");
+  config.hungerProjection=true;
+  const piles=mode==="cross" ? [{x:3,z:2},{x:2,z:3},{x:6,z:3}] : [{x:5,z:2}];
+  config.cellCapacityStudy={version:"slots-v3",piles};
+  for (const {x,z} of piles) {
+    const row=config.map[z];
+    config.map[z]=row.slice(0,x)+"P"+row.slice(x+1);
+  }
+  if (mode==="crowd") {
+    // One tick to starvation for B. Surround the occupied floor with items.
+    Object.assign(config.bodies[1],{x:3,z:2,S:11});
+    config.items=[
+      ...[[3,2],[3,1],[3,3],[2,2],[4,2]].map(([x,z],i)=>({id:"wood-"+i,type:"stick",x,z})),
+      {id:"store",type:"fiber",qty:2,x:5,z:2},
+      {id:"food",type:"berry",x:5,z:2},
+      {id:"reed",type:"fiber",qty:3,holder:"B"},
+      {id:"branch",type:"stick",holder:"B"},
+      {id:"fruit",type:"berry",holder:"B"},
+      {id:"stone",type:"stone",holder:"B"}
+    ];
+  }
+  return config;
+}
 
 function category(item) {
   if (item.tool || item.methods?.length || item.type === "harvest_hook") return "工具";
@@ -20,14 +49,14 @@ function choices(obs) {
       actions[dir] = { op: "move", dir };
   }
   for (const it of obs.items) {
-    if (distance(it) <= config.contact)
+    if (distance(it) <= cross.contact)
       actions["pick/"+it.ref] = { op:"pickup", itemRef:it.ref };
   }
   for (const bush of obs.bushes) {
-    if (distance(bush) <= config.contact)
+    if (distance(bush) <= cross.contact)
       actions["take/"+bush.ref] = { op:"harvest", bushRef:bush.ref };
     for (const it of obs.inventory) {
-      if (it.methods?.includes("reap") && (distance(bush) <= config.contact ||
+      if (it.methods?.includes("reap") && (distance(bush) <= cross.contact ||
         (distance(bush) === it.reach && (!bush.dx || !bush.dz))))
         actions["reap/"+bush.ref+"/"+it.ref] = { op:"invoke", carrier:it.ref, method:"reap", args:[bush.ref] };
     }
@@ -64,24 +93,38 @@ function patrol(id) {
   };
 }
 
-function create() {
+function create(mode="cross") {
+  const config=scenario(mode);
   const s = W.createWorld(config);
-  const bots = Object.fromEntries([...s.bodies.keys()].map(id => [id,patrol(id)]));
+  const bots = Object.fromEntries([...s.bodies.keys()].map(id => [id,mode==="crowd"?()=>wait:patrol(id)]));
   const controls = [];
   function view(id) {
     const body = s.bodies.get(id);
     // Observation assigns refs. Allocate them only in a disposable table while viewing.
-    const obs = body?.alive ? W.observe({...s,refs:structuredClone(s.refs)},id) : null;
+    let obs = body?.alive ? W.observe({...s,refs:structuredClone(s.refs)},id) : null;
     if (id) {
       if (!obs) return {tick:s.tick,obs:null,actions:{}};
-      // Presentation only. Capacity begins declining below S=50 in this world.
-      const {S,...self}=obs.self;
-      return {tick:s.tick, map:s.map, obs:{...obs,self}, hungry:S<50, actions:choices(obs)};
+      // Legacy mode still receives S from the original observer. Only that
+      // compatibility view uses the world's helper to filter it for the player.
+      if (!config.hungerProjection) {
+        const {S,...self}=obs.self;
+        obs={...obs,self};
+        if (W.isHungrySatiety(S)) self.hungry=true;
+      }
+      return {tick:s.tick, map:s.map.map(row=>".".repeat(row.length)), obs,
+        hungry:obs.self.hungry===true, actions:choices(obs)};
     }
+    const stock=[...s.items.values()];
     return { tick:s.tick, map:s.map, obs, actions:{},
       bodies:[...s.bodies.values()].map(b => ({id:b.id,x:b.x,z:b.z,alive:b.alive,E:b.E,S:b.S,C:b.C,
-        busyUntil:b.busyUntil,inventory:W.inventoryOf(s,b.id)})), bushes:[...s.bushes.values()],
-      items:[...s.items.values()].filter(i=>i.loc.kind==="ground").map(i=>({...i,...i.loc})),
+        capacity:b.capacity,busyUntil:b.busyUntil,inventory:W.inventoryOf(s,b.id),
+        ...(config.cellCapacityStudy && !b.alive ? {corpse:true}: {})})),
+      bushes:[...s.bushes.values()],
+      items:stock.filter(i=>i.loc.kind==="ground" || i.loc.kind==="corpse").map(i=>{
+        if(i.loc.kind==="ground") return {...i,...i.loc};
+        const {x,z}=s.bodies.get(i.loc.id);
+        return {...i,x,z,contained:true};
+      }),
       events:s.events.slice(-30) };
   }
   function step(id=null,key="wait") {

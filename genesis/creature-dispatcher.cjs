@@ -718,15 +718,7 @@ function deliverCompilerReply(db, receipt, { verifyMockService = false, onBefore
 }
 
 function projectLocalReadOnly(state, spawns, bodyId) {
-  const orig = state.refs.get(bodyId);
-  const clonedTable = {
-    seq: { ...orig.seq },
-    toLocal: new Map(orig.toLocal),
-    toWorld: new Map([...orig.toWorld.entries()].map(([k, v]) => [k, { ...v }])),
-  };
-  const clonedRefs = new Map(state.refs);
-  clonedRefs.set(bodyId, clonedTable);
-  return logos.projectView(world.observe({ ...state, refs: clonedRefs }, bodyId), spawns.get(bodyId));
+  return logos.projectLocalView({ state, spawns }, bodyId);
 }
 
 // World settlement is complete. Only project pending VM outcomes here. A failed
@@ -1076,6 +1068,15 @@ function inspectStore(db) {
   return { head, runtime };
 }
 
+function inspectCreatureView(db, actorId) {
+  const { head, runtime } = readHeadInTx(db);
+  requireCondition(runtime.state.bodies.has(actorId), `Unknown actor: ${actorId}`);
+  return world.deepFreeze({
+    view: projectLocalReadOnly(runtime.state, runtime.spawns, actorId),
+    sensed: deepClone(head.sensedEdges[actorId]),
+  });
+}
+
 function listMockAcceptances(db) {
   return db
     .prepare("SELECT seq, idempotency_key, kind, binding, request, receipt FROM mock_service ORDER BY seq ASC")
@@ -1106,6 +1107,7 @@ module.exports = {
   tick,
   recover,
   inspectStore,
+  inspectCreatureView,
   listMockAcceptances,
   validateWakeKey,
   validateCompilerKey,
