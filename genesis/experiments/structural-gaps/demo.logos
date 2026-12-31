@@ -1,0 +1,12 @@
+v = self.sense()
+m = v.materials
+made = v.workshop.make("Admit an item only when its mark is red.", "Bend the sheet. Fasten y on the right edge before fastening x on the left.", m[0], m[1], m[2])
+if not made.ok:
+    return made
+bag = made.tool
+wrong = bag.put(v.items[1])
+stored = bag.put(v.items[0])
+if not stored.ok:
+    return stored
+retrieved = bag.take(v.items[0])
+return [wrong, stored, retrieved]
