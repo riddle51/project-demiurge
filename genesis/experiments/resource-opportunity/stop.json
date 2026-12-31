@@ -1,0 +1,20 @@
+{
+  "source": "coordinator-redacted-status",
+  "frozen_local_commit": "5f14c407e585c225c1d7c57ad237a52eb92e6554",
+  "manifest_sha256": "41b93027004f939beca0077e14418a93ccc4d57d0cb99c2494feff9483321437",
+  "arm_order": ["V", "H"],
+  "locked": true,
+  "complete": false,
+  "reserved": 1,
+  "reservation": {"slot": 1, "arm": "V", "actor": "A", "tick": 0},
+  "unreserved": 35,
+  "recorded_attempts": 0,
+  "transmission": "unknown",
+  "http_verified": false,
+  "usage_verified": false,
+  "legal": 0,
+  "worlds": {},
+  "observed_CNY": "0",
+  "known_CNY": "0.30412216",
+  "unresolved_slot_caps_CNY": "0.0080384"
+}
