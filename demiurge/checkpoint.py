@@ -6,11 +6,13 @@ from pathlib import Path
 from random import Random
 from tempfile import NamedTemporaryFile
 
-from .actions import STEPS, MAX_STEPS, WORLD_VERSIONS
+from .actions import MAX_QTY, STEPS, MAX_STEPS, WORLD_VERSIONS
 from .providers import FixtureDemiurgeProvider, ScriptedResidentProvider
 from .rules import make_inputs, recipe_version, signature_for, validate_proposal, RejectedRule
 from .runtime import AgentRuntimeState, Simulation
-from .world import ItemInstance, Job, ResidentState, Resource, WorldState, canonical, state_hash, strict_json
+from .world import (
+    ItemInstance, Job, MATERIALS, ResidentState, Resource, WorldState, canonical, state_hash, strict_json,
+)
 
 VERSION = 1
 
@@ -78,7 +80,27 @@ def read_rule(raw, signature, version):
     return rule
 
 
-def decode_world(content, initial):
+def read_job(raw, version, deferred_craft):
+    if deferred_craft and raw.get("kind") == "craft":
+        payload = raw.get("payload")
+        require(isinstance(payload, dict) and set(payload) == {"signature", "candidate", "parts"},
+                "invalid craft job payload")
+        candidate = read_rule(payload["candidate"], payload["signature"], version)
+        raw_parts = payload["parts"]
+        require(isinstance(raw_parts, list) and bool(raw_parts), "invalid craft parts")
+        parts = []
+        for entry in raw_parts:
+            require(isinstance(entry, list) and len(entry) == 3, "invalid craft parts")
+            item_id, material, qty = entry
+            require(isinstance(item_id, str) and material in MATERIALS and type(qty) is int and 1 <= qty <= MAX_QTY,
+                    "invalid craft parts")
+            parts.append((item_id, material, qty))
+        return Job(raw["resident"], raw["kind"], raw["due"],
+                   {"signature": payload["signature"], "candidate": candidate, "parts": tuple(parts)})
+    return Job(**raw)
+
+
+def decode_world(content, initial, *, deferred_craft=False):
     state = content["state"]["world"]
     require(canonical(initial.terrain) == canonical(state["terrain"]), "terrain differs from scenario")
     require(type(state["tick"]) is int and state["tick"] >= 0, "invalid tick")
@@ -103,8 +125,8 @@ def decode_world(content, initial):
         position = row["position"]
         items[key] = ItemInstance(**{**row, "position": tuple(position) if position is not None else None,
                                      "capabilities": tuple(row["capabilities"])})
-    jobs = {key: Job(**row) for key, row in state["jobs"].items()}
     version = recipe_version(content["version"])
+    jobs = {key: read_job(row, version, deferred_craft) for key, row in state["jobs"].items()}
     rules = {key: read_rule(row, key, version) for key, row in ordered(state["rules"], content["rule_order"])}
     require(all(key in rules and rules[key] == val for key, val in initial.rules.items()), "fixed rule changed")
     world = WorldState(state["tick"], initial.seed, rng, initial.terrain, residents, resources,
@@ -135,7 +157,7 @@ def load_checkpoint(path, *, resident_provider=None, demiurge_provider=None, jou
                     and all(isinstance(part, list) for part in (agent.messages, agent.deferred, agent.inbox))
                     and run.fits_epoch(agent, agent.messages), "invalid resident runtime")
             agents[key] = agent
-        world = decode_world(content, run.kernel.world)
+        world = decode_world(content, run.kernel.world, deferred_craft=run.kernel.deferred_craft)
         run.kernel.restore_checkpoint_world(world)
         run.agents = agents
         return run

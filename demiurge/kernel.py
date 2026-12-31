@@ -7,7 +7,8 @@ from random import Random
 from .actions import MAX_QTY, RESOURCE_TARGET_VERSION, valid_action
 from .providers import FixtureDemiurgeProvider, ProviderFailure
 from .rules import (
-    CAPABILITIES, SCHEMA_VERSION, RejectedRule, make_inputs, recipe_version, signature_for, validate_proposal,
+    CAPABILITIES, SCHEMA_VERSION, RejectedRule, RuleDefinition, make_inputs, recipe_version, signature_for,
+    validate_proposal,
 )
 from .scenario import validate, whole
 from .semantic import EntityType, Kind, ORDINAL_LIMIT, ReferenceCodec
@@ -39,6 +40,7 @@ class Kernel:
             )
         self.world = WorldState(0, seed, rng, terrain, residents, resources)
         self.refs = ReferenceCodec(self.world) if self.version > 1 else None
+        self.deferred_craft = bool(self.refs and config.get("deferred_craft_settlement", False))
         rule_mode = config.get("rule_mode", "open")
         if rule_mode not in ("fixed", "open"):
             raise ValueError("invalid scenario rule_mode")
@@ -59,6 +61,7 @@ class Kernel:
         self.events = []
         self.messages = []
         self.sleep_wakes = []
+        self.craft_outcomes = []
         for resident in sorted(residents):
             if config["initial_food_per_resident"]:
                 self.new_material("food", config["initial_food_per_resident"], resident)
@@ -201,6 +204,7 @@ class Kernel:
         self.events.clear()
         self.messages.clear()
         self.sleep_wakes.clear()
+        self.craft_outcomes.clear()
         for resident_id in sorted(self.world.jobs):
             job = self.world.jobs[resident_id]
             if job.due <= tick:
@@ -227,9 +231,11 @@ class Kernel:
                 job = self.world.jobs.pop(resident.id, None)
                 if job is not None and job.kind == "craft":
                     rule = self.job_rule(job)
-                    released = [self.new_item(material, material, quantity, quantity,
-                                              position=resident.position).id
-                                for material, quantity in rule.inputs]
+                    released = [] if self.deferred_craft else [
+                        self.new_item(material, material, quantity, quantity,
+                                      position=resident.position).id
+                        for material, quantity in rule.inputs
+                    ]
                     self.event("craft_interrupted", resident=resident.id, rule_id=rule.id,
                                reason="starvation", inputs=make_inputs(rule.inputs),
                                released=released, position=resident.position)
@@ -561,8 +567,26 @@ class Kernel:
         if len(matches) != 1:
             return self.denied("recipe_required" if matches else "recipe_unavailable")
         rule = matches[0]
-        self.event("rule_reused", resident=resident.id, signature=rule.signature, rule=rule.public(), source=rule.source)
+        if not self.deferred_craft:
+            self.event("rule_reused", resident=resident.id, signature=rule.signature, rule=rule.public(),
+                       source=rule.source)
         return self.start_craft(resident, selected, rule)
+
+    def compatible_rule(self, rule):
+        registry = self.world.rules
+        current = registry.get(rule.signature)
+        if current:
+            if (rule.inputs, rule.steps, rule.output, rule.duration) != (
+                current.inputs, current.steps, current.output, current.duration
+            ):
+                raise RejectedRule("rule_conflict")
+            return current
+        entity_type = self.entity_types().get(rule.output.type)
+        if entity_type is not None and entity_type != self.type_for_rule(rule):
+            raise RejectedRule("type_conflict")
+        if any(existing.id == rule.id for existing in registry.values()):
+            raise RejectedRule("rule_conflict")
+        return rule
 
     def do_invent(self, resident, action, seen):
         try:
@@ -586,56 +610,109 @@ class Kernel:
         self.event("adjudication_requested", **audit, request=request)
         try:
             proposal = self.adjudicate(resident.id, request, deepcopy(CAPABILITIES), relevant)
-            rule = validate_proposal(proposal, inputs, steps, None, self.rule_source, self.recipe_version)
+            rule = validate_proposal(proposal, inputs, steps, None, self.rule_source, self.recipe_version,
+                                     allow_clarify=self.deferred_craft)
             selected, current_inputs = self.craft_inputs(resident, action, seen)
             if inputs != current_inputs:
                 raise RejectedRule("recipe_mismatch")
             if not resident.alive or resident.id in self.world.jobs or resident.next_ready_tick > self.world.tick:
                 raise RejectedRule("not_ready")
             current = registry.get(rule.signature)
-            if current:
-                if (rule.inputs, rule.steps, rule.output, rule.duration) != (
-                    current.inputs, current.steps, current.output, current.duration
-                ):
-                    raise RejectedRule("rule_conflict")
-                rule = current
-            else:
-                entity_type = self.entity_types().get(rule.output.type)
-                if entity_type is not None and entity_type != self.type_for_rule(rule):
-                    raise RejectedRule("type_conflict")
-                if any(existing.id == rule.id for existing in registry.values()):
-                    raise RejectedRule("rule_conflict")
+            rule = self.compatible_rule(rule)
         except (ProviderFailure, RejectedRule) as exc:
             reason = exc.code if isinstance(exc, ProviderFailure) else exc.reason
             self.event("adjudication_rejected", **audit, reason=reason)
             return self.denied(reason)
-        registry[rule.signature] = rule
-        self.event("rule_reused" if current else "rule_registered", resident=resident.id,
-                   signature=rule.signature, rule=rule.public(), source=rule.source)
+        if not self.deferred_craft:
+            registry[rule.signature] = rule
+            self.event("rule_reused" if current else "rule_registered", resident=resident.id,
+                       signature=rule.signature, rule=rule.public(), source=rule.source)
         return self.start_craft(resident, selected, rule)
 
     def start_craft(self, resident, selected, rule):
-        for item, qty in selected:
-            self.consume(item, qty)
+        if not self.deferred_craft:
+            for item, qty in selected:
+                self.consume(item, qty)
         due = self.world.tick + rule.duration
         payload = {"signature": rule.signature}
-        if self.refs:
+        if self.deferred_craft:
+            payload.update(candidate=rule, parts=tuple((item.id, item.type, qty) for item, qty in selected))
+        elif self.refs:
             payload.update(recipe_id=rule.id, recipe_version=rule.version)
         self.world.jobs[resident.id] = Job(resident.id, "craft", due, payload)
         self.event("craft_started", resident=resident.id, signature=rule.signature,
                    rule_id=rule.id, due=due, inputs=make_inputs(rule.inputs))
+        if self.deferred_craft:
+            return {"ok": True, "due": due}
         return {"ok": True, "due": due, "rule": rule.public()}
 
     def job_rule(self, job):
-        rule = self.world.rules[job.payload["signature"]]
-        if self.refs and job.payload != {
-            "signature": rule.signature, "recipe_id": rule.id, "recipe_version": rule.version,
-        }:
-            raise ValueError("craft job recipe pin differs from registry")
+        if not self.deferred_craft:
+            rule = self.world.rules[job.payload["signature"]]
+            if self.refs and job.payload != {
+                "signature": rule.signature, "recipe_id": rule.id, "recipe_version": rule.version,
+            }:
+                raise ValueError("craft job recipe pin differs from registry")
+            return rule
+        if not isinstance(job.payload, dict) or set(job.payload) != {"signature", "candidate", "parts"}:
+            raise ValueError("invalid craft pin")
+        rule = job.payload["candidate"]
+        parts = job.payload["parts"]
+        if not isinstance(rule, RuleDefinition):
+            raise ValueError("invalid craft pin")
+        if not isinstance(parts, tuple) or not parts:
+            raise ValueError("invalid craft selection")
+        totals = Counter()
+        seen = set()
+        for entry in parts:
+            if not isinstance(entry, tuple) or len(entry) != 3:
+                raise ValueError("invalid craft selection")
+            key, material, qty = entry
+            if (not isinstance(key, str) or not key.startswith("i") or not key[1:].isascii()
+                    or not key[1:].isdigit() or key in seen or material not in MATERIALS or not whole(qty, 1)):
+                raise ValueError("invalid craft selection")
+            seen.add(key)
+            totals[material] += qty
+        if (sum(totals.values()) > MAX_QTY
+                or rule.signature != job.payload["signature"]
+                or rule.version != self.recipe_version
+                or rule.signature != signature_for(rule.inputs, rule.steps, self.recipe_version, rule.output.type)
+                or rule.output.material_units > sum(qty for _, qty in rule.inputs)
+                or tuple(sorted(totals.items())) != rule.inputs):
+            raise ValueError("invalid craft pin")
         return rule
 
     def finish_craft(self, resident, job):
         rule = self.job_rule(job)
+        if self.deferred_craft:
+            try:
+                rule = self.compatible_rule(rule)
+                if not resident.alive or self.world.next_item >= ORDINAL_LIMIT:
+                    raise RejectedRule("unavailable")
+                selected = []
+                for key, material, qty in job.payload["parts"]:
+                    item = self.world.items.get(key)
+                    if not item or item.holder != resident.id:
+                        raise RejectedRule("inaccessible")
+                    if item.type != material or item.qty < qty:
+                        raise RejectedRule("invalid_material_inputs")
+                    selected.append((item, qty))
+            except RejectedRule as exc:
+                self.event("craft_interrupted", resident=resident.id, rule_id=rule.id,
+                           reason=exc.reason, inputs=make_inputs(rule.inputs), released=[])
+                if resident.alive:
+                    self.craft_outcomes.append((resident.id, {
+                        "status": "interrupted", "tick": self.world.tick,
+                        "reason": exc.reason, "rule_id": rule.id,
+                    }))
+                return
+            # Atomic commit: no callbacks or other actions between checks and mutations.
+            for item, qty in selected:
+                self.consume(item, qty)
+            reused = rule.signature in self.world.rules
+            self.world.rules[rule.signature] = rule
+            self.event("rule_reused" if reused else "rule_registered", resident=resident.id,
+                       signature=rule.signature, rule=rule.public(), source=rule.source)
         output = rule.output
         capabilities = tuple(cap.as_item_capability() for cap in output.capabilities)
         item = self.new_item(output.type, output.label, 1, output.material_units, holder=resident.id,
@@ -649,6 +726,12 @@ class Kernel:
                    ledger={"inputs": make_inputs(rule.inputs), "input_units": input_units,
                            "output_type": output.type, "output_units": output.material_units,
                            "loss_units": input_units - output.material_units})
+        if self.deferred_craft and resident.alive:
+            self.craft_outcomes.append((resident.id, {
+                "status": "completed", "tick": self.world.tick,
+                "rule": rule.public(), "item": self.visible_item(item),
+                "held": item.holder == resident.id,
+            }))
 
     def do_sleep(self, resident, action, seen):
         due = self.world.tick + self.config["durations"]["sleep"]
@@ -717,7 +800,7 @@ class Kernel:
                 raise ValueError(f"invalid rule: {rule.id}")
         for job in world.jobs.values():
             if job.kind == "craft":
-                if job.payload.get("signature") not in world.rules:
+                if not self.deferred_craft and job.payload.get("signature") not in world.rules:
                     raise ValueError("craft job references a missing rule")
                 self.job_rule(job)
         if self.refs:

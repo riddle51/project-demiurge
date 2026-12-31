@@ -228,6 +228,16 @@ class Simulation:
             raise ValueError("simulation is not at a completed tick boundary")
         self.at_tick_boundary = False
         kernel.begin_tick()
+        for resident, outcome in kernel.craft_outcomes:
+            if not kernel.world.residents[resident].alive:
+                continue
+            agent = self.agents[resident]
+            entry = {"kind": "feedback", "data": {"action": "craft_settlement", "result": deepcopy(outcome)}}
+            if agent.paused:
+                kernel.event("craft_outcome_undelivered", resident=resident, reason="resident_paused",
+                             outcome=outcome)
+            else:
+                agent.deferred.append(entry)
         for resident, forced in kernel.sleep_wakes:
             if kernel.world.residents[resident].alive:
                 self.compact(resident, forced)

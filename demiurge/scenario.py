@@ -16,6 +16,9 @@ def require(condition, problem):
 def validate(config):
     version = config.get("world_model_version", 1)
     require(type(version) is int and version in WORLD_VERSIONS, "world model version")
+    deferred = config.get("deferred_craft_settlement", False)
+    require(type(deferred) is bool, "deferred_craft_settlement")
+    require(not deferred or version > 1, "deferred_craft_settlement requires SWM v2+")
     layout = config["map"]
     terrain = config["terrain"]
     require(isinstance(config["name"], str) and bool(config["name"].strip()), "name")

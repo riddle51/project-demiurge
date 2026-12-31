@@ -87,22 +87,26 @@ def integer_in(value, minimum, maximum):
     return type(value) is int and minimum <= value <= maximum
 
 
-def proposal_shape(proposal, version=SCHEMA_VERSION):
+def proposal_shape(proposal, version=SCHEMA_VERSION, *, allow_clarify=False):
     if not isinstance(proposal, dict) or type(proposal.get("schema_version")) is not int:
         return False
     if proposal["schema_version"] != version:
         return False
     if proposal.get("decision") == "reject":
         return proposal.keys() == {"schema_version", "decision"}
+    if allow_clarify and proposal.get("decision") == "clarify":
+        return proposal.keys() == {"schema_version", "decision"}
     return (proposal.get("decision") == "accept"
             and proposal.keys() == {"schema_version", "decision", "inputs", "steps", "duration", "output"})
 
 
-def validate_proposal(proposal, inputs, steps, signature, source, version=SCHEMA_VERSION):
-    if not proposal_shape(proposal, version):
+def validate_proposal(proposal, inputs, steps, signature, source, version=SCHEMA_VERSION, *, allow_clarify=False):
+    if not proposal_shape(proposal, version, allow_clarify=allow_clarify):
         raise RejectedRule("invalid_schema")
     if proposal["decision"] == "reject":
         raise RejectedRule("provider_rejected")
+    if proposal["decision"] == "clarify":
+        raise RejectedRule("clarify")
 
     proposed_inputs = proposal["inputs"]
     if (not isinstance(proposed_inputs, list) or not 1 <= len(proposed_inputs) <= len(MATERIALS)
