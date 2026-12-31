@@ -1,5 +1,7 @@
 # Short program pilot • offline freeze • 2026-12-31
 
+**Closed after slot 1. Never launch or resume.** See [final stop](STOP.md). The following is the pre-launch record.
+
 The [six-slot transfer matrix](../multicreature-transfer/STOP.md) is permanently closed.
 Its only response was billed, exceeded 2048 completion tokens and produced no
 behavioral score. This separate experiment has **no model results**.
