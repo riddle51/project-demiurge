@@ -1,6 +1,8 @@
 # Three-Creature transfer pilot • 2026-12-31
 
-Offline preparation only. No API probes or paid requests. Original project
+**Closed permanently after slot 1. Do not run or resume.** See [audit and stop record](STOP.md) and [offline successor proposal](CANDIDATE.md).
+
+The following describes the original offline preparation. Original project
 design on 9eff8c16b1aca2648c0797d38346db5962b24d5e. Compared against its
 behavior validation report (9/9 protocol, 6/9 objectives, four complete pairs
 across three tasks, 4/4 cue vs 1/4 baseline). Zero user-function entries were
@@ -71,9 +73,7 @@ position, E, S, survival, mode and receipt traces matched across permutations.
 Each tick runs repair invariants. These are hand-written reachability witnesses.
 The CLI smoke harness uses synthetic replies and temporary ledgers exclusively.
 
-Only the authorized operator after audit may run `python3 -B run.py live-once`
-once on the designated account with the existing Flash transport configured.
-Check verify and status first. The exclusive home directory
+The frozen live command is retired. The exclusive home directory
 `~/.genesis-multicreature-20261231` spans checkouts on that account only.
 Never delete, relocate, switch accounts or restart to bypass a lock. A crash
 can strand untouched slots. Inspect status offline and count unresolved
