@@ -1,10 +1,13 @@
-# Two decisions per Creature • offline preparation
+# Two decisions per Creature • completed pilot
+
+**Closed permanently. Do not send, resume or restart.** Read the
+[final results](RESULTS.md) and [redacted replay](replay.json).
 
 The [short-program stop](../multicreature-short-program/STOP.md) ends the
 program simplification series. This original design isolates a smaller
 question. Can three separately prompted actors submit single native actions,
 receive their own actual settlement and use the resulting inventory on the
-next decision? The one-shot entry below remains unexecuted.
+next decision? The protocol below is archived.
 
 ## Preregistered experiment
 
@@ -55,8 +58,8 @@ this fixture. Second-round bytes depend on real replies and settlement.
 
 ## Decision and budget
 
-Recommend one audited six-call pilot. Use the first three calls as the first
-round of that same pilot, never a separate probe. Qwen3.7-Flash temperature 0,
+One audited six-call pilot included the first three calls as its first
+round. Qwen3.7-Flash temperature 0,
 seed 42, thinking enabled with 256, completion limit 2,048 including reasoning,
 P ≤ 32,000, body ≤ 24,000 bytes. Under inherited rates each call plans for
 ¥0.0080384, three for ¥0.0241152 and six for ¥0.0482304. Including known
@@ -101,7 +104,7 @@ simulation and creature-logos-integration-audit projection and receipts
 unchanged for local references and simultaneous settlement. This is a
 four-tool experimental interface, with no claim to reproduce historical S2
 or its full action vocabulary. Same-repository code under existing project
-terms only. No external code, live network calls or formal world changes.
+terms only. No external code or formal world changes.
 
 ## Frozen runner and offline report
 
@@ -111,22 +114,11 @@ Base commit `23044aec8d2ab8baf5213f566e25f2920d9614df`.
 Use the same workspace parent throughout. Never migrate to a fresh ledger.
 Both older program studies remain permanently closed.
 
-    env -i PATH="$PATH" python3 -B smoke.py
-    python3 -B run.py verify
-    python3 -B run.py status
-    python3 -B run.py preflight
+    node check-replay.cjs
 
-The local preflight checks proxy configuration and bypass, key name only,
-owner and parent permissions, exclusive write and fsync in a disposable
-sibling directory and absence of the permanent lock. It makes no network
-connection. Here proxy and write checks passed, key name absent, unlocked.
-Zero reservations, zero live observations. Credentials, connectivity,
-provider compatibility, actual tokenization and invoicing remain unverified.
-Only for a separately authorized operator after successful checks, the
-single execution command is `python3 -B run.py live-once`. Never repeat.
-Inspect status after any interruption. Keep the workspace sibling directory
-`private-genesis-one-action-20261231` private and permanent, including on
-partial failure. Directory creation is the lock. Files are exclusive 0600
+The initial offline preparation preceded a separate operator preflight and
+the completed run. Keep the operator ledger private and permanent.
+Directory creation is the lock. Files are exclusive 0600
 under 0700 directories. Bodies and reservations are synced before transport.
 An interrupted attempt may have reached the provider. A missing bill holds
 the slot allowance separately. An allowance cannot enforce provider charges.
