@@ -67,14 +67,14 @@ def ordered(rows, keys):
 
 def read_rule(raw, signature, version):
     inputs = tuple(tuple(pair) for pair in raw["inputs"])
-    steps = raw["steps"]
+    steps = tuple(raw["steps"])
     require(1 <= len(steps) <= MAX_STEPS and all(step in STEPS for step in steps), "unknown rule steps")
     require(signature == signature_for(inputs, steps, version, raw["output"]["type"]), "rule signature mismatch")
     output = raw["output"].copy()
     output["capabilities"] = [{"kind": cap["kind"], cap["parameter"]: cap["value"]}
                               for cap in output["capabilities"]]
     proposal = {"schema_version": raw["version"], "decision": "accept", "inputs": make_inputs(inputs),
-                "steps": steps, "duration": raw["duration"], "output": output}
+                "steps": list(steps), "duration": raw["duration"], "output": output}
     rule = validate_proposal(proposal, inputs, steps, signature, raw["source"], version)
     require(canonical(asdict(rule)) == canonical(raw), "rule definition differs from validated DSL")
     return rule

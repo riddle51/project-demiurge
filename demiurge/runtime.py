@@ -152,8 +152,18 @@ class Simulation:
                      after_bytes=self.budget_used(agent), epoch_after=agent.epoch)
 
     def pause(self, resident, reason):
-        self.agents[resident].paused = True
+        agent = self.agents[resident]
+        was_paused = agent.paused
+        agent.paused = True
         self.kernel.event("runtime_paused", resident=resident, reason=reason)
+        if not was_paused:
+            for message in agent.deferred:
+                if not isinstance(message, dict) or message.get("kind") != "feedback":
+                    continue
+                data = message.get("data")
+                if isinstance(data, dict) and data.get("action") == "craft_settlement":
+                    self.kernel.event("craft_outcome_undelivered", resident=resident, reason=reason,
+                                      outcome=deepcopy(data.get("result")))
 
     def plan(self, resident, view):
         kernel = self.kernel
