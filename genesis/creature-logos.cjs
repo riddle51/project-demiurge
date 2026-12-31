@@ -291,7 +291,9 @@ function createCreatureRuntime(config, { maxTicksPerWake = 20, fuel = 512 } = {}
   };
 }
 
-function stepRuntime(runtime, actorPrograms, { compile = null, interventions = null } = {}) {
+function stepRuntime(runtime, actorPrograms, {
+  compile = null, interventions = null, submitCompiler, compilerReplies,
+} = {}) {
   const { state, spawns, procs, programSpecs, wakes, actions, returns, maxTicksPerWake, fuel } = runtime;
   const mfg = Boolean(state.manufacturing?.enabled);
   const policies = {};
@@ -306,8 +308,10 @@ function stepRuntime(runtime, actorPrograms, { compile = null, interventions = n
       const view = projectView(simObs, spawns.get(body.id));
       let proc = procs.get(body.id);
       if (!proc || ["done", "return", "horizon", "fault"].includes(proc.status)) {
-        wakes.set(body.id, wakes.get(body.id) + 1);
         const rawSpec = actorPrograms(body.id, view, state.tick);
+        // A null program leaves this cognitive Wake outstanding for another tick.
+        if (rawSpec === null) return { op: "wait" };
+        wakes.set(body.id, wakes.get(body.id) + 1);
         const spec = { source: rawSpec.source, lang: rawSpec.lang || "py" };
         const { compiled } = compileSource(spec);
         proc = logosVm.start(compiled, { maxTicks: maxTicksPerWake, fuel });
@@ -326,7 +330,7 @@ function stepRuntime(runtime, actorPrograms, { compile = null, interventions = n
     };
   }
 
-  world.stepTick(state, policies, { compile, interventions });
+  world.stepTick(state, policies, { compile, interventions, submitCompiler, compilerReplies });
 
   for (const body of state.bodies.values()) {
     const proc = procs.get(body.id);

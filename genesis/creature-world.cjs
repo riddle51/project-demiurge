@@ -1041,6 +1041,62 @@ function validateDeclaredInputs(state, body, refTable, inputsList) {
   return { ok: true, parts, expectedInputs, totals };
 }
 
+// Overlap candidate (reports/genesis-unified-runtime.md). Only validated
+// declarations reach the compiler. The issue tick owns the one energy charge.
+function compilerDecision(raw, inputs, duration) {
+  const result = validateCompilerReply(raw, inputs, duration);
+  return result.ok ? { status: "accept", candidate: result.candidate }
+    : { status: "refused", reason: result.reason };
+}
+
+function failProposal(state, body, startedAt, reason) {
+  const dur = state.manufacturing.proposeDuration;
+  const due = Math.max(state.tick, startedAt + dur);
+  state.stats.craftsFailed += 1;
+  if (dur > 1 || body.job?.kind === "compiling") {
+    body.busyUntil = due;
+    body.job = { kind: "cooldown", op: "propose", startedAt, due, reason };
+  }
+  body.lastResult = { ok: false, op: "propose", reason, pending: dur > 1, due };
+  recordEvent(state, "craft_failed", body.id, { op: "propose", reason, due });
+}
+
+function applyProposal(state, body, startedAt, parts, decision) {
+  if (decision.status === "refused") return failProposal(state, body, startedAt, decision.reason);
+  const compat = compatibleRecipe(state, decision.candidate);
+  if (!compat.ok) return failProposal(state, body, startedAt, compat.reason);
+  const candidate = compat.rule;
+  const due = Math.max(state.tick, startedAt + candidate.duration);
+  body.busyUntil = due;
+  body.job = { kind: "craft", op: "propose", startedAt, due, candidate: deepClone(candidate), parts };
+  state.stats.craftsStarted += 1;
+  body.lastResult = { ok: true, op: "propose", status: "started", due };
+  recordEvent(state, "craft_started", body.id, {
+    op: "propose", due, recipeId: candidate.id, signature: candidate.signature,
+  });
+}
+
+// Deliver at the closing boundary after physiology, before the ordinary due
+// loops. A matching job is consumed even on refusal. Stale replies are inert.
+function admitCompilerReplies(state, options, journalEntry) {
+  for (const reply of options.compilerReplies ?? []) {
+    const body = state.bodies.get(reply?.id);
+    const job = body?.job;
+    if (!body?.alive || job?.kind !== "compiling" || job.startedAt !== reply.startedAt) {
+      if (options.replayMode) throw new Error("Unmatched recorded compiler reply");
+      continue;
+    }
+    const decision = options.replayMode
+      ? validateRecordedCompilerDecision(reply.decision, job.inputs)
+      : reply.error === true ? { status: "refused", reason: "compiler_error" }
+      : compilerDecision(reply.raw, job.inputs, state.manufacturing.craftDuration);
+    (journalEntry.compilerReplies ??= []).push({
+      id: body.id, startedAt: job.startedAt, decision: deepClone(decision),
+    });
+    applyProposal(state, body, job.startedAt, job.parts, decision);
+  }
+}
+
 function stepTick(state, policies = {}, options = {}) {
   if (activeStepping.has(state)) {
     throw new Error("Re-entrant stepTick is forbidden");
@@ -1054,6 +1110,9 @@ function stepTick(state, policies = {}, options = {}) {
 }
 
 function stepTickImpl(state, policies = {}, options = {}) {
+  if (options.compilerReplies != null && !Array.isArray(options.compilerReplies)) {
+    throw new Error("Expected compilerReplies array");
+  }
   const mfg = Boolean(state.manufacturing?.enabled);
   const compilerDecisions = mfg ? {} : null;
   if (mfg) state.craftOutcomes.length = 0;
@@ -1139,17 +1198,7 @@ function stepTickImpl(state, policies = {}, options = {}) {
       const carrier = intent.carrier;
 
       if (method === "propose" && carrier === "self:workshop") {
-        const dur = state.manufacturing.proposeDuration;
-        const failPropose = (reason) => {
-          state.stats.craftsFailed += 1;
-          const due = state.tick + dur;
-          if (dur > 1) {
-            body.busyUntil = due;
-            body.job = { kind: "cooldown", op: "propose", startedAt: state.tick, due, reason };
-          }
-          body.lastResult = { ok: false, op: "propose", reason, pending: dur > 1, due };
-          recordEvent(state, "craft_failed", id, { op: "propose", reason, due });
-        };
+        const failPropose = reason => failProposal(state, body, state.tick, reason);
 
         if (body.grants.make !== true) {
           failPropose("unauthorized");
@@ -1184,67 +1233,47 @@ function stepTickImpl(state, policies = {}, options = {}) {
           continue;
         }
         let decision;
+        let pending = false;
         if (options.replayMode === true) {
-          const rawDecision = options.replayDecisions && Object.hasOwn(options.replayDecisions, id)
-            ? options.replayDecisions[id]
-            : null;
-          if (!rawDecision) {
-            throw new Error(`Replay missing recorded compiler decision for ${id} at tick ${state.tick}`);
+          pending = options.replayPending?.includes(id);
+          if (pending && Object.hasOwn(options.replayDecisions ?? {}, id)) {
+            throw new Error("Conflicting compiler issue records");
           }
-          decision = validateRecordedCompilerDecision(rawDecision, decl.expectedInputs);
-        } else if (typeof options.compile !== "function") {
-          decision = { status: "refused", reason: "no_compiler" };
-        } else {
+          if (!pending) {
+            const raw = Object.hasOwn(options.replayDecisions ?? {}, id) ? options.replayDecisions[id] : null;
+            if (!raw) throw new Error(`Replay missing recorded compiler decision for ${id} at tick ${state.tick}`);
+            decision = validateRecordedCompilerDecision(raw, decl.expectedInputs);
+          }
+        } else if (typeof options.submitCompiler === "function" || typeof options.compile === "function") {
           const request = deepFreeze({
-            inputs: decl.expectedInputs.map((e) => ({ type: e.type, qty: e.qty })),
-            process: processText,
-            goal: goalText,
+            inputs: deepClone(decl.expectedInputs), process: processText, goal: goalText,
           });
-          let rawReply;
-          let threw = false;
+          let raw;
           try {
-            rawReply = options.compile(request);
+            if (typeof options.submitCompiler === "function") {
+              raw = options.submitCompiler(request, Object.freeze({ id, startedAt: state.tick }));
+              pending = raw === undefined;
+            } else {
+              raw = options.compile(request);
+            }
           } catch {
-            threw = true;
-          }
-          if (threw) {
             decision = { status: "refused", reason: "compiler_error" };
-          } else {
-            const validated = validateCompilerReply(rawReply, decl.expectedInputs, state.manufacturing.craftDuration);
-            decision = validated.ok
-              ? { status: "accept", candidate: deepClone(validated.candidate) }
-              : { status: "refused", reason: validated.reason };
           }
+          if (!pending && !decision) {
+            decision = compilerDecision(raw, decl.expectedInputs, state.manufacturing.craftDuration);
+          }
+        } else {
+          decision = { status: "refused", reason: "no_compiler" };
+        }
+        if (pending) {
+          (journalEntry.compilerPending ??= []).push(id);
+          body.busyUntil = null; // Unknown duration. A non-null job still blocks readiness.
+          body.job = { kind: "compiling", startedAt: state.tick, parts: decl.parts, inputs: decl.expectedInputs };
+          body.lastResult = { ok: true, op: "propose", status: "compiling" };
+          continue;
         }
         compilerDecisions[id] = deepClone(decision);
-        if (decision.status === "refused") {
-          failPropose(decision.reason);
-          continue;
-        }
-        const compat = compatibleRecipe(state, decision.candidate);
-        if (!compat.ok) {
-          failPropose(compat.reason);
-          continue;
-        }
-        const candidate = compat.rule;
-        const due = state.tick + candidate.duration;
-        body.busyUntil = due;
-        body.job = {
-          kind: "craft",
-          op: "propose",
-          startedAt: state.tick,
-          due,
-          candidate: deepClone(candidate),
-          parts: decl.parts,
-        };
-        state.stats.craftsStarted += 1;
-        body.lastResult = { ok: true, op: "propose", status: "started", due };
-        recordEvent(state, "craft_started", id, {
-          op: "propose",
-          due,
-          recipeId: candidate.id,
-          signature: candidate.signature,
-        });
+        applyProposal(state, body, state.tick, decl.parts, decision);
         continue;
       }
 
@@ -1700,6 +1729,7 @@ function stepTickImpl(state, policies = {}, options = {}) {
 
   // Phase 4b: Settle due cooldowns and deferred craft jobs atomically (no implicit substitution!)
   if (mfg) {
+    admitCompilerReplies(state, options, journalEntry);
     for (const body of aliveBodies) {
       if (!body.alive || !body.job || body.job.kind !== "cooldown" || body.job.due > state.tick) continue;
       const job = body.job;
@@ -1900,19 +1930,28 @@ function validateCraftJob(job, manufacturingEnabled, tick) {
     if (typeof job.reason !== "string" || !job.reason) throw new Error("Invalid cooldown job reason");
     return;
   }
-  if (job.kind === "craft") {
-    const allowed = new Set(["kind", "op", "startedAt", "due", "candidate", "parts"]);
-    if (Object.keys(job).some((k) => !allowed.has(k)) || Object.keys(job).length !== 6) {
-      throw new Error("Invalid craft job keys");
-    }
-    if (!["propose", "craft"].includes(job.op)) throw new Error("Invalid craft job op");
-    if (!isIntIn(job.startedAt, 0, tick) || !isIntIn(job.due, job.startedAt + 1, 1000000)) {
-      throw new Error("Invalid craft job ticks");
-    }
-    const vr = validateRecipeDefinition(job.candidate);
-    if (!vr.ok) throw new Error(`Invalid craft job candidate: ${vr.reason}`);
-    if (!Object.hasOwn(job.candidate, "signature") || job.candidate.signature !== vr.candidate.signature) {
-      throw new Error("Craft job candidate signature mismatch");
+  if (job.kind === "craft" || job.kind === "compiling") {
+    let inputs;
+    if (job.kind === "compiling") {
+      if (Object.keys(job).length !== 4 || !isIntIn(job.startedAt, 0, tick - 1) ||
+          !Array.isArray(job.inputs) || !job.inputs.some(i => i.type === "stick") ||
+          !job.inputs.some(i => i.type === "fiber")) throw new Error("Invalid compiling job");
+      inputs = job.inputs;
+    } else {
+      const allowed = new Set(["kind", "op", "startedAt", "due", "candidate", "parts"]);
+      if (Object.keys(job).some((k) => !allowed.has(k)) || Object.keys(job).length !== 6) {
+        throw new Error("Invalid craft job keys");
+      }
+      if (!["propose", "craft"].includes(job.op)) throw new Error("Invalid craft job op");
+      if (!isIntIn(job.startedAt, 0, tick) || !isIntIn(job.due, job.startedAt + 1, 1000000)) {
+        throw new Error("Invalid craft job ticks");
+      }
+      const vr = validateRecipeDefinition(job.candidate);
+      if (!vr.ok) throw new Error(`Invalid craft job candidate: ${vr.reason}`);
+      if (!Object.hasOwn(job.candidate, "signature") || job.candidate.signature !== vr.candidate.signature) {
+        throw new Error("Craft job candidate signature mismatch");
+      }
+      inputs = vr.candidate.inputs;
     }
     if (!Array.isArray(job.parts) || job.parts.length === 0) {
       throw new Error("Invalid craft job parts");
@@ -1936,7 +1975,7 @@ function validateCraftJob(job, manufacturingEnabled, tick) {
     const sortedTotals = [...totals.entries()]
       .map(([type, qty]) => ({ type, qty }))
       .sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
-    if (!sameInputs(sortedTotals, vr.candidate.inputs)) {
+    if (!sameInputs(sortedTotals, inputs)) {
       throw new Error("Craft job parts do not match candidate inputs");
     }
     return;
@@ -1964,7 +2003,9 @@ function verifyInvariants(state) {
     if (mfg && b.job !== null) {
       if (!b.alive) throw new Error(`Dead body ${b.id} holds active job`);
       validateCraftJob(b.job, mfg, state.tick);
-      if (b.busyUntil < b.job.due) throw new Error(`Body ${b.id} busyUntil < job.due`);
+      if (b.job.kind === "compiling" ? b.busyUntil !== null : b.busyUntil < b.job.due) {
+        throw new Error(`Body ${b.id} invalid busyUntil for job`);
+      }
     }
 
     if (!b.alive) {
@@ -2223,11 +2264,20 @@ function replay(config, journal, _options = {}) {
       }
       policies[id] = () => intent;
     }
+    if (entry.compilerPending !== undefined && !Array.isArray(entry.compilerPending)) {
+      throw new Error("Invalid recorded pending list");
+    }
     stepTick(w, policies, {
       replayMode: true,
       replayDecisions: entry.compilerDecisions || null,
+      replayPending: entry.compilerPending,
+      compilerReplies: entry.compilerReplies,
       interventions: entry.interventions || null,
     });
+    if (entry.compilerPending !== undefined &&
+        canonicalJson(w.journal.at(-1).compilerPending ?? []) !== canonicalJson(entry.compilerPending)) {
+      throw new Error("Unmatched recorded pending proposal");
+    }
   }
   return w;
 }
@@ -2367,6 +2417,15 @@ function loadCheckpoint(serialized) {
   if (!Array.isArray(payload.journal)) throw new Error("Invalid checkpoint journal");
   for (const entry of payload.journal) {
     if (!isPlainObject(entry)) throw new Error("Invalid checkpoint journal entry");
+    if (entry.compilerPending !== undefined && (!mfg || !Array.isArray(entry.compilerPending) ||
+        entry.compilerPending.some(id => !bodies.has(id)))) throw new Error("Invalid pending compiler journal");
+    if (entry.compilerReplies !== undefined) {
+      if (!mfg || !Array.isArray(entry.compilerReplies)) throw new Error("Invalid compiler replies");
+      for (const reply of entry.compilerReplies) {
+        if (!bodies.has(reply.id) || !isIntIn(reply.startedAt, 0, entry.tick)) throw new Error("Invalid compiler ticket");
+        validateRecordedCompilerDecision(reply.decision);
+      }
+    }
     if (Object.hasOwn(entry, "compilerDecisions") && entry.compilerDecisions !== undefined) {
       if (!mfg) throw new Error("compilerDecisions present in non-manufacturing checkpoint");
       if (!isPlainObject(entry.compilerDecisions)) {
