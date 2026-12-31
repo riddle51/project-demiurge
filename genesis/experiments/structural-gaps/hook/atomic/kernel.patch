@@ -1,0 +1,107 @@
+--- kernel.py
++++ kernel.py
+@@ -230 +230 @@
+-                    released = [self.new_item(material, material, quantity, quantity,
++                    released = [] if self.refs else [self.new_item(material, material, quantity, quantity,
+@@ -564 +563,0 @@
+-        self.event("rule_reused", resident=resident.id, signature=rule.signature, rule=rule.public(), source=rule.source)
+@@ -588,0 +588,3 @@
++            if (proposal == {"schema_version": self.recipe_version, "decision": "clarify"}
++                    and type(proposal["schema_version"]) is int):
++                raise RejectedRule("clarify")
+@@ -595,13 +597 @@
+-            current = registry.get(rule.signature)
+-            if current:
+-                if (rule.inputs, rule.steps, rule.output, rule.duration) != (
+-                    current.inputs, current.steps, current.output, current.duration
+-                ):
+-                    raise RejectedRule("rule_conflict")
+-                rule = current
+-            else:
+-                entity_type = self.entity_types().get(rule.output.type)
+-                if entity_type is not None and entity_type != self.type_for_rule(rule):
+-                    raise RejectedRule("type_conflict")
+-                if any(existing.id == rule.id for existing in registry.values()):
+-                    raise RejectedRule("rule_conflict")
++            rule = self.compatible_rule(rule)
+@@ -612,3 +601,0 @@
+-        registry[rule.signature] = rule
+-        self.event("rule_reused" if current else "rule_registered", resident=resident.id,
+-                   signature=rule.signature, rule=rule.public(), source=rule.source)
+@@ -616,0 +604,17 @@
++    def compatible_rule(self, rule):
++        registry = self.world.rules
++        current = registry.get(rule.signature)
++        if current:
++            if (rule.inputs, rule.steps, rule.output, rule.duration) != (
++                current.inputs, current.steps, current.output, current.duration
++            ):
++                raise RejectedRule("rule_conflict")
++            rule = current
++        else:
++            entity_type = self.entity_types().get(rule.output.type)
++            if entity_type is not None and entity_type != self.type_for_rule(rule):
++                raise RejectedRule("type_conflict")
++            if any(existing.id == rule.id for existing in registry.values()):
++                raise RejectedRule("rule_conflict")
++        return rule
++
+@@ -618,2 +622,3 @@
+-        for item, qty in selected:
+-            self.consume(item, qty)
++        if not self.refs:
++            for item, qty in selected:
++                self.consume(item, qty)
+@@ -623 +628 @@
+-            payload.update(recipe_id=rule.id, recipe_version=rule.version)
++            payload.update(candidate=rule, parts=tuple((item.id, item.type, qty) for item, qty in selected))
+@@ -626,0 +632,2 @@
++        if self.refs:
++            return {"ok": True, "due": due}
+@@ -630,5 +637,13 @@
+-        rule = self.world.rules[job.payload["signature"]]
+-        if self.refs and job.payload != {
+-            "signature": rule.signature, "recipe_id": rule.id, "recipe_version": rule.version,
+-        }:
+-            raise ValueError("craft job recipe pin differs from registry")
++        if not self.refs:
++            return self.world.rules[job.payload["signature"]]
++        rule = job.payload["candidate"]
++        totals = Counter()
++        seen = set()
++        for key, material, qty in job.payload["parts"]:
++            if key in seen or not whole(qty, 1):
++                raise ValueError("invalid craft selection")
++            seen.add(key)
++            totals[material] += qty
++        if (rule.signature != job.payload["signature"] or rule.version != self.recipe_version
++                or tuple(sorted(totals.items())) != rule.inputs):
++            raise ValueError("invalid craft pin")
+@@ -638,0 +654,24 @@
++        if self.refs:
++            try:
++                rule = self.compatible_rule(rule)
++                if not resident.alive or self.world.next_item >= ORDINAL_LIMIT:
++                    raise RejectedRule("unavailable")
++                selected = []
++                for key, material, qty in job.payload["parts"]:
++                    item = self.world.items.get(key)
++                    if not item or item.holder != resident.id:
++                        raise RejectedRule("inaccessible")
++                    if item.type != material or item.qty < qty:
++                        raise RejectedRule("invalid_material_inputs")
++                    selected.append((item, qty))
++            except RejectedRule as exc:
++                self.event("craft_interrupted", resident=resident.id, rule_id=rule.id,
++                           reason=exc.reason, inputs=make_inputs(rule.inputs), released=[])
++                return
++            # No callback or other action between final checks and commit.
++            for item, qty in selected:
++                self.consume(item, qty)
++            reused = rule.signature in self.world.rules
++            self.world.rules[rule.signature] = rule
++            self.event("rule_reused" if reused else "rule_registered", resident=resident.id,
++                       signature=rule.signature, rule=rule.public(), source=rule.source)
+@@ -720 +759 @@
+-                if job.payload.get("signature") not in world.rules:
++                if not self.refs and job.payload.get("signature") not in world.rules:
