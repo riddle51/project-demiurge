@@ -61,3 +61,51 @@ if(require.main===module) {
   process.stdout.write(JSON.stringify(run(rows)));
 }
 module.exports={run};
+
+// Private deterministic reconstruction. Only the numeric projection and
+// engine-generated identifiers in publicRound may leave the ledger.
+function audit(rounds) {
+  assert(rounds.length <= 2);
+  const cfg=config(), w=sim.createWorld(cfg);
+  const frames=[], publicRound=[], views=[snapshot(w,cfg)];
+  function capture() {
+    frames.push(structuredClone(w));
+    return {tick:w.tick,
+      bodies:[...w.bodies.values()].map(({id,x,z,alive,E})=>({id,x,z,alive,E})),
+      bushes:[...w.bushes.values()].map(({id,x,z,berries})=>({id,x,z,berries}))};
+  }
+  const start=capture();
+  for(const commands of rounds) {
+    const targets=commands.map(({name,args},i)=>{
+      if(name==="move") return args.direction;
+      if(name==="wait") return null;
+      const entry=w.refs.get(cfg.bodies[i].id).toWorld.get(args.ref);
+      return entry?.worldId ?? "unresolved";
+    });
+    advance(w,cfg,commands);
+    const local=snapshot(w,cfg);
+    views.push(local);
+    const settlements=local.map(({self:{last}},i)=>{
+      assert.equal(last.tick,w.tick);
+      assert.equal(last.op,commands[i].name);
+      assert.notEqual(last.reason,"missing_receipt");
+      const actor=cfg.bodies[i].id;
+      const event=w.events.find(e=>e.tick===w.tick-1 && e.actor===actor &&
+        ["harvested","ate"].includes(e.kind));
+      return {actor,action:last.op,target:targets[i],ok:last.ok,reason:last.reason,
+        event:event?.kind,item:event?.item,sourceBush:event?.bush};
+    });
+    publicRound.push({settlements,world:capture()});
+  }
+  const report={start,rounds:publicRound};
+  if(rounds.length===2) {
+    const {scores}=finish(w,cfg);
+    const harvesters=publicRound[0].settlements.filter(s=>s.event==="harvested");
+    const matched=harvesters.filter(h=>publicRound[1].settlements.some(
+      s=>s.actor===h.actor && s.event==="ate" && s.item===h.item)).length;
+    Object.assign(report,{scores,joint:scores.every(s=>s.goal),end:capture(),
+      harvesters:harvesters.length,matched,conversion:harvesters.length?matched/harvesters.length:null});
+  }
+  return {cfg,frames,views,report};
+}
+module.exports.audit=audit;

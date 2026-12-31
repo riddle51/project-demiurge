@@ -1,0 +1,173 @@
+{
+  "endpoint": "https://maas.qianwenaiapi.com/compatible-mode/v1/chat/completions",
+  "files": {
+    "logos-language-stage1-prep/MANIFEST.json": "65c8ad7be4c8ff6ed856c834577eb50be4aad656a22ff6b2a97b4e6b58da72e5",
+    "logos-behavior-validation/MANIFEST.json": "8407b6565bbcb6a99275a12b1b5252e267b246168bd7f40af9d3636ac2315391",
+    "multicreature-transfer/MANIFEST.json": "1eedf5c68effe035b0bdabaecd44958a2c104d270d6eb540bdeab9d0a2963f41",
+    "multicreature-short-program/MANIFEST.json": "e3129940b59b076154b73f6011892816e864254c7bce019bfc4f77b065be1564",
+    "multicreature-one-action/run.py": "6663751776366618b4fd0a6d7b8ea25bcd207db99b6d35897d4b4e00223f5eed",
+    "multicreature-one-action/offline.py": "bfa848abd4430ead44ecd670c90e93643799d10db7d792bf5037e10affd8bc50",
+    "multicreature-one-action/audit.cjs": "6e2e934f3e6c9dbf2ec4d5f8f214171bde80eaa7b4f5b0a12ff2dc00d2d5c77e",
+    "multicreature-one-action/world.cjs": "25bcfb635f1951060a1c8d330c43408edd4c977e1d7489b9dd11cee76b12dc3f",
+    "flash.py": "3bc0c6396b89bc89bba318bf5bf7ce10cefe1cfe1e0d207e4cd3c56c1ed06995",
+    "creature-bootstrap-repair/sim.cjs": "5b8f5c8f349b8209bc87f3947f5614166754b53a26999fc4fabd931a6914adff",
+    "creature-logos-integration-audit/adapter.cjs": "afcf6ae631f2517c6b8fa65ed42f339c1534b256b4845d52b115d39e9ac1226c",
+    "logos-creature-boundary/vm.cjs": "4f4d9a523cf97af0643c6e0bc0ddd191fceeae496c2e278794785da7d6b5e434",
+    "logos-creature-boundary/world.cjs": "633772ea023e38d7ca7fec875d8e56d8266f8ee5a88c4809e718625844309e9f",
+    "logos-creature-boundary/parse_js.cjs": "aa2b5cc03471ff849ef56277e70f81f4046b5aa5e400a15f9630eb7b3c481b61",
+    "logos-creature-boundary/parse_py.cjs": "3ba3f281d8a3633439c98fdbcded538c28897a95dc673d2d8316c95fa7ab8032"
+  },
+  "template": {
+    "model": "qwen3.7-flash",
+    "stream": false,
+    "temperature": 0,
+    "seed": 42,
+    "max_completion_tokens": 2048,
+    "enable_thinking": true,
+    "preserve_thinking": false,
+    "thinking_budget": 256,
+    "tool_choice": "auto",
+    "parallel_tool_calls": false,
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "move",
+          "description": "Step north, south, east or west.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "north",
+                  "south",
+                  "east",
+                  "west"
+                ]
+              }
+            },
+            "required": [
+              "direction"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "take",
+          "description": "Acquire from a bush or ground item within Manhattan distance 1.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ref"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "eat",
+          "description": "Consume an edible item held by you.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ref"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "wait",
+          "description": "Stay idle for this tick.",
+          "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      }
+    ]
+  },
+  "task": "Three Creatures act simultaneously. Each needs to eat a berry within two ticks (0 and 1) and survive through tick 12. No regrowth. East +x, south +z. Only one actor can receive each berry. You have one action this tick. Return exactly one tool call without prose.",
+  "schedule": [
+    {
+      "slot": 1,
+      "actor": "A",
+      "tick": 0,
+      "previous": null,
+      "sha256": "b5cc6c654684ebfe06834eebdfc7a6cb3f90c4b2cfd96dc2381463c4a5ab7bdd",
+      "bytes": 2766
+    },
+    {
+      "slot": 2,
+      "actor": "B",
+      "tick": 0,
+      "previous": null,
+      "sha256": "b17a513f9c51c8f1d1a07b13e8769a5db27708508898387edc83ee1bdb8b4067",
+      "bytes": 2769
+    },
+    {
+      "slot": 3,
+      "actor": "C",
+      "tick": 0,
+      "previous": null,
+      "sha256": "05b8be9073ab2ba596aa799d52b6ff4d73aaa2904f95ea0a6b7b5f97a24cd25b",
+      "bytes": 2906
+    },
+    {
+      "slot": 4,
+      "actor": "A",
+      "tick": 1,
+      "previous": 1
+    },
+    {
+      "slot": 5,
+      "actor": "B",
+      "tick": 1,
+      "previous": 2
+    },
+    {
+      "slot": 6,
+      "actor": "C",
+      "tick": 1,
+      "previous": 3
+    }
+  ],
+  "prior_CNY": {
+    "known": "0.29553032",
+    "historical": "3.6582912",
+    "flight": "1.8291456",
+    "stage1_slot11": "0.0080384",
+    "behavior_slot1": "0.0080384"
+  },
+  "cap_CNY": "0.0482304",
+  "slot_CNY": "0.0080384",
+  "risk_CNY": "5.84727432",
+  "limit_CNY": "10",
+  "max_P": 32000,
+  "max_bytes": 24000,
+  "models": [
+    "qwen3.7-flash",
+    "qwen3.7-flash-2026-07-15"
+  ],
+  "horizon": 13
+}
