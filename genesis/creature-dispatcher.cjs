@@ -1,8 +1,8 @@
 // Opt-in durable mock dispatcher/scheduler backed by built-in node:sqlite, directly driving
 // promoted genesis/creature-world.cjs and genesis/creature-logos.cjs.
 // Provenance (per AGENTS.md; keys in REFERENCES.md):
-// - Directly consumes genesis/creature-world.cjs and genesis/creature-logos.cjs at
-//   a5b184f3ffd5c6b198d9b3709e1bb040d876b0c5 and unmodified
+// - Directly consumes genesis/creature-world.cjs, genesis/creature-logos.cjs,
+//   genesis/creature-native.cjs, and unmodified
 //   genesis/experiments/logos-creature-boundary/{vm,parse_py,parse_js}.cjs.
 // - Adapted from isolated internal studies at FETCH_HEAD fd3fcc3021fd5ffe8218ebec11cf1e8f2f5cff61:
 //   * multicreature-durable-wake (41aa73d): single SQLite head + separate mock_service table,
@@ -20,6 +20,31 @@
 // - Original project integration; built-in node:sqlite and node:crypto only, zero third-party
 //   packages, zero edits to frozen experiments, zero model/provider API calls, zero research
 //   citations in request payloads.
+// - Opt-in manual control (manualControl: true, format genesis.creature.dispatcher.manual.v1):
+//   integrated from 9e9e8f96fad532d1acc0a03cea31068e6a69554f / d6d9d8aa742b86304ec452f801dc30b282bf98d1.
+//   Persists only a per-actor request token and derives readiness from existing Wake/VM/job state;
+//   records source ("human" | "mock_model") and mockUnits (0 for human, 1 for mock_model) on holds.
+// - Opt-in ledger history storage (historyStorage: "ledger", format genesis.creature.dispatcher.v2):
+//   integrated from audited commit 880b3cf3337118553655bb33ad7715d4dff521e9 (based on bdbbccc).
+//   Stores completed immutable native turns once in SQLite native_history inside the settlement or
+//   compile-error transaction with SHA-256 per-actor and global chain digests verified against head,
+//   and stores mock_service native request_ref prefix references reconstructed and verified against
+//   the existing request digest and immutable per-hold requestDigest/requestMode anchors in head
+//   (active native slots are also verified against canonical payload lang/originTick and streaming
+//   prefix request digests at readStateInTx).
+// - Opt-in combined manual control + ledger history storage
+//   ({ manualControl: true, historyStorage: "ledger" }, format genesis.creature.dispatcher.manual.v2):
+//   original project integration uniting both orthogonal axes via shared capability predicates
+//   (hasManualControl, hasLedgerStorage) without duplicating scheduler or ledger logic. Human Wakes
+//   carry source="human", mockUnits=0, zero mock_service rows, zero native_history turns, and no
+//   ledger anchors; native mock Wakes carry source="mock_model", requestMode="ref", immutable
+//   requestDigest anchors, and full ledger/request_ref parity; compiler proposals carry inline
+//   requestDigest anchors verified against mock_service. Default v1, manual.v1, and v2 remain
+//   mutually fenced, readable, and unchanged with no silent migration.
+// - Trusted-host consistency scope: unkeyed SHA-256 digests enforce fail-closed internal
+//   consistency under a trusted single-owner host; they are NOT a cryptographic guarantee against
+//   a hostile writer with full SQLite write access who coherently rewrites and re-signs the whole
+//   database. Does not include world live-partitioning.
 // - Single-active-owner scope: SQLite BEGIN IMMEDIATE serializes individual DB transactions,
 //   NOT multi-step external dispatch across concurrent owners. Run recover() only after any
 //   prior owner process has exited or been killed; a concurrent recover() can quarantine a
@@ -33,6 +58,48 @@ const world = require("./creature-world.cjs");
 const logos = require("./creature-logos.cjs");
 
 const DISPATCHER_FORMAT = "genesis.creature.dispatcher.v1";
+// Original offline control experiment. Distinct formats fence older dispatcher writers.
+const CONTROL_FORMAT = "genesis.creature.dispatcher.manual.v1";
+const DISPATCHER_LEDGER_FORMAT = "genesis.creature.dispatcher.v2";
+const CONTROL_LEDGER_FORMAT = "genesis.creature.dispatcher.manual.v2";
+const SUPPORTED_FORMATS = new Set([
+  DISPATCHER_FORMAT,
+  CONTROL_FORMAT,
+  DISPATCHER_LEDGER_FORMAT,
+  CONTROL_LEDGER_FORMAT,
+]);
+
+function hasLedgerStorage(format) {
+  return format === DISPATCHER_LEDGER_FORMAT || format === CONTROL_LEDGER_FORMAT;
+}
+
+function hasManualControl(format) {
+  return format === CONTROL_FORMAT || format === CONTROL_LEDGER_FORMAT;
+}
+
+const MOCK_REQUEST_REF_FORMAT = "genesis.creature.mock_request_ref.v1";
+const NATIVE_TOOLS_VERSION = "genesis.native.run_tool.v1";
+const NATIVE_TOOLS_CANONICAL = world.canonicalJson([native.tool]);
+const NATIVE_TOOLS_DIGEST = world.sha256Hex(NATIVE_TOOLS_CANONICAL);
+const NATIVE_REQ_PREFIX = '{"messages":[';
+const NATIVE_REQ_SUFFIX = `],"tools":${NATIVE_TOOLS_CANONICAL}}`;
+const EMPTY_CHAIN_DIGEST = world.sha256Hex("genesis.native_history.empty.v1");
+const HISTORY_STORAGE_MODES = new Set(["inline", "ledger"]);
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+const V1_MOCK_SERVICE_COLS = Object.freeze(["seq", "idempotency_key", "kind", "binding", "request", "receipt"]);
+const V2_MOCK_SERVICE_COLS = Object.freeze(["seq", "idempotency_key", "kind", "binding", "request", "request_ref", "receipt"]);
+const V2_NATIVE_HISTORY_COLS = Object.freeze([
+  "seq",
+  "actor_id",
+  "actor_seq",
+  "epoch",
+  "idempotency_key",
+  "tool_call_id",
+  "turn_json",
+  "turn_digest",
+  "actor_chain_digest",
+  "global_chain_digest",
+]);
 const WAKE_STATUSES = new Set(["sent", "ready", "settled", "failed", "unknown", "dead"]);
 const COMPILER_STATUSES = new Set(["staged", "sent", "ready", "settled", "unknown", "dead"]);
 const WAKE_KEY_FIELDS = Object.freeze([
@@ -77,6 +144,130 @@ function hasExactKeys(obj, expectedKeys) {
 
 function isNonEmptyString(v) {
   return typeof v === "string" && v.length > 0;
+}
+
+function isSha256Hex(v) {
+  return typeof v === "string" && SHA256_HEX_RE.test(v);
+}
+
+function isValidUserMessage(msg) {
+  return hasExactKeys(msg, ["role", "content"]) && msg.role === "user" && typeof msg.content === "string";
+}
+
+function createNativePrefixHash() {
+  return crypto.createHash("sha256").update(NATIVE_REQ_PREFIX, "utf8");
+}
+
+function finalizeNativeRequestDigest(prefixHash, userMsg) {
+  return prefixHash
+    .copy()
+    .update(world.canonicalJson(userMsg), "utf8")
+    .update(NATIVE_REQ_SUFFIX, "utf8")
+    .digest("hex");
+}
+
+function parseNativeUserPayload(user, errMsg = "Invalid native user payload") {
+  requireCondition(isValidUserMessage(user), errMsg);
+  const payload = world.parseStrictJson(user.content, MAX_ENVELOPE_BYTES);
+  requireCondition(hasExactKeys(payload, ["lang", "sensed", "view"]), errMsg);
+  requireCondition(
+    (payload.lang === "py" || payload.lang === "js") &&
+      Array.isArray(payload.sensed) &&
+      isPlainObject(payload.view),
+    errMsg
+  );
+  requireCondition(world.canonicalJson(payload) === user.content, errMsg);
+  return payload;
+}
+
+function validateNativeAssistant(assistant, errMsg = "Invalid native assistant") {
+  requireCondition(
+    hasExactKeys(assistant, ["role", "content", "tool_calls"]) &&
+      assistant.role === "assistant" &&
+      assistant.content === null &&
+      Array.isArray(assistant.tool_calls) &&
+      assistant.tool_calls.length === 1,
+    errMsg
+  );
+  const call = assistant.tool_calls[0];
+  requireCondition(
+    hasExactKeys(call, ["id", "type", "function"]) &&
+      call.type === "function" &&
+      isNonEmptyString(call.id) &&
+      call.id.trim().length > 0 &&
+      [...call.id].length <= 256,
+    errMsg
+  );
+  const fn = call.function;
+  requireCondition(
+    hasExactKeys(fn, ["name", "arguments"]) &&
+      fn.name === "run" &&
+      typeof fn.arguments === "string",
+    errMsg
+  );
+  const args = world.parseStrictJson(fn.arguments, 64 * 1024);
+  requireCondition(hasExactKeys(args, ["code"]) && isNonEmptyString(args.code) && args.code.trim().length > 0, errMsg);
+  return { callId: call.id, code: args.code };
+}
+
+function createEmptyHistoryLedger(actorIds) {
+  return {
+    count: 0,
+    digest: EMPTY_CHAIN_DIGEST,
+    actors: Object.fromEntries(
+      actorIds.map((id) => [id, { count: 0, lastEpoch: 0, digest: EMPTY_CHAIN_DIGEST }])
+    ),
+  };
+}
+
+function computeActorChainDigest(prevDigest, actorId, actorSeq, key, toolCallId, turnDigest) {
+  return world.sha256Hex(
+    world.canonicalJson({
+      prev: prevDigest,
+      actorId,
+      actorSeq,
+      epoch: key.epoch,
+      idempotencyKey: key.idempotencyKey,
+      toolCallId,
+      turnDigest,
+    })
+  );
+}
+
+function computeGlobalChainDigest(prevDigest, seq, actorId, actorSeq, key, toolCallId, turnDigest) {
+  return world.sha256Hex(
+    world.canonicalJson({
+      prev: prevDigest,
+      seq,
+      actorId,
+      actorSeq,
+      epoch: key.epoch,
+      idempotencyKey: key.idempotencyKey,
+      toolCallId,
+      turnDigest,
+    })
+  );
+}
+
+function exactColumnNames(actual, expected) {
+  return actual.length === expected.length && expected.every((name, idx) => actual[idx] === name);
+}
+
+function verifySchemaForFormat(db, format) {
+  requireCondition(SUPPORTED_FORMATS.has(format), "Invalid dispatcher format");
+  const hasNativeHistory = Boolean(
+    db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'native_history'").get()
+  );
+  const mockCols = db.prepare("PRAGMA table_info(mock_service)").all().map((row) => row.name);
+  if (!hasLedgerStorage(format)) {
+    requireCondition(!hasNativeHistory, "Unexpected native_history table for inline dispatcher store");
+    requireCondition(exactColumnNames(mockCols, V1_MOCK_SERVICE_COLS), "Invalid v1 mock_service schema");
+    return;
+  }
+  requireCondition(hasNativeHistory, "Missing native_history table for ledger dispatcher store");
+  const ledgerCols = db.prepare("PRAGMA table_info(native_history)").all().map((row) => row.name);
+  requireCondition(exactColumnNames(ledgerCols, V2_NATIVE_HISTORY_COLS), "Invalid v2 native_history schema");
+  requireCondition(exactColumnNames(mockCols, V2_MOCK_SERVICE_COLS), "Invalid v2 mock_service schema");
 }
 
 function validateWakeKey(key) {
@@ -188,6 +379,33 @@ function encodeEnvelope(head) {
   });
 }
 
+function verifyNativeSlots(head, runtime, lastEpochForActor, isCallIdUsed) {
+  for (const [actor, slot] of Object.entries(head.wakes)) {
+    if (!slot?.native) continue;
+    const run = slot.native;
+    requireCondition(slot.key.epoch > lastEpochForActor(actor), "Native turn already closed");
+    if (slot.status !== "ready" && slot.status !== "settled") continue;
+    requireCondition(
+      isPlainObject(run.assistant) && Array.isArray(run.assistant.tool_calls) && run.assistant.tool_calls.length === 1,
+      "Native program mismatch"
+    );
+    const call = run.assistant.tool_calls[0];
+    const spec = slot.status === "ready" ? slot.receipt.program : runtime.programSpecs.get(actor);
+    requireCondition(
+      isNonEmptyString(call?.id) && !isCallIdUsed(actor, call.id) &&
+        Boolean(spec) && spec.lang === run.lang &&
+        spec.source === JSON.parse(call.function.arguments).code,
+      "Native program mismatch"
+    );
+    if (slot.status === "settled") {
+      requireCondition(
+        isVmActive(runtime, actor) && runtime.wakes.get(actor) === run.installation,
+        "Native VM mismatch"
+      );
+    }
+  }
+}
+
 // Older v1 heads have no native turns. Once present, check the actor-local chain
 // against the durable holds and the exact program waiting for or running in the VM.
 function verifyNativeBindings(head, runtime) {
@@ -198,7 +416,7 @@ function verifyNativeBindings(head, runtime) {
   for (const turn of head.nativeHistory) {
     const key = validateWakeKey(turn.key);
     const hold = head.holds[key.idempotencyKey];
-    requireCondition(hold && canonicalEqual(hold.key, key) &&
+    requireCondition(hold && hold.source !== "human" && canonicalEqual(hold.key, key) &&
       key.epoch > (lastEpoch.get(key.actorId) ?? 0) && key.epoch <= head.wakeEpochs[key.actorId],
       "Invalid native turn identity");
     lastEpoch.set(key.actorId, key.epoch);
@@ -210,25 +428,284 @@ function verifyNativeBindings(head, runtime) {
       tool.role === "tool" && tool.tool_call_id === id, "Invalid native message pairing");
     ids.add(identity);
   }
-  for (const [actor, slot] of Object.entries(head.wakes)) {
-    if (!slot?.native) continue;
-    const run = slot.native;
-    requireCondition(slot.key.epoch > (lastEpoch.get(actor) ?? 0), "Native turn already closed");
-    if (slot.status !== "ready" && slot.status !== "settled") continue;
-    const call = run.assistant.tool_calls[0];
-    const spec = slot.status === "ready" ? slot.receipt.program : runtime.programSpecs.get(actor);
-    requireCondition(!ids.has(JSON.stringify([actor, call.id])) && spec.lang === run.lang &&
-      spec.source === JSON.parse(call.function.arguments).code, "Native program mismatch");
-    if (slot.status === "settled") {
-      requireCondition(isVmActive(runtime, actor) && runtime.wakes.get(actor) === run.installation,
-        "Native VM mismatch");
+  verifyNativeSlots(head, runtime, (actor) => lastEpoch.get(actor) ?? 0, (actor, id) => ids.has(JSON.stringify([actor, id])));
+}
+
+function validateHistoryLedgerMeta(head, runtime) {
+  requireCondition(head.nativeHistory === undefined, "v2 ledger head must not embed nativeHistory");
+  const ledger = head.historyLedger;
+  requireCondition(hasExactKeys(ledger, ["actors", "count", "digest"]), "Invalid historyLedger metadata");
+  requireCondition(Number.isSafeInteger(ledger.count) && ledger.count >= 0, "Invalid historyLedger count");
+  requireCondition(isSha256Hex(ledger.digest), "Invalid historyLedger digest");
+  if (ledger.count === 0) {
+    requireCondition(ledger.digest === EMPTY_CHAIN_DIGEST, "Invalid empty historyLedger digest");
+  }
+  const actorIds = [...runtime.state.bodies.keys()].sort();
+  requireCondition(hasExactKeys(ledger.actors, actorIds), "Invalid historyLedger actors");
+  let totalCount = 0;
+  for (const actorId of actorIds) {
+    const meta = ledger.actors[actorId];
+    requireCondition(hasExactKeys(meta, ["count", "digest", "lastEpoch"]), `Invalid historyLedger actor ${actorId}`);
+    requireCondition(Number.isSafeInteger(meta.count) && meta.count >= 0, `Invalid historyLedger count ${actorId}`);
+    requireCondition(
+      Number.isSafeInteger(meta.lastEpoch) && meta.lastEpoch >= 0 && meta.lastEpoch <= head.wakeEpochs[actorId],
+      `Invalid historyLedger lastEpoch ${actorId}`
+    );
+    requireCondition(isSha256Hex(meta.digest), `Invalid historyLedger digest ${actorId}`);
+    if (meta.count === 0) {
+      requireCondition(
+        meta.lastEpoch === 0 && meta.digest === EMPTY_CHAIN_DIGEST,
+        `Invalid empty historyLedger actor ${actorId}`
+      );
+    } else {
+      requireCondition(meta.lastEpoch >= 1, `Invalid non-empty historyLedger lastEpoch ${actorId}`);
+    }
+    totalCount += meta.count;
+  }
+  requireCondition(totalCount === ledger.count, "historyLedger count mismatch");
+}
+
+function verifyActiveLedgerNativeSlotMeta(head, runtime, actorId, wakeSlot, wakeHold) {
+  if (wakeHold.requestMode === "inline") {
+    requireCondition(wakeSlot.native === undefined, `Inline wake slot must not carry native payload ${actorId}`);
+    return;
+  }
+  if (wakeSlot.status === "sent" || wakeSlot.status === "ready") {
+    requireCondition(isPlainObject(wakeSlot.native), `Native wake slot missing payload ${actorId}`);
+  } else if (wakeSlot.status === "failed") {
+    requireCondition(wakeSlot.native === undefined, `Failed native wake slot must clear payload ${actorId}`);
+  } else if (wakeSlot.status === "settled") {
+    requireCondition(
+      Boolean(wakeSlot.native) === isVmActive(runtime, actorId),
+      `Settled native wake slot payload mismatch ${actorId}`
+    );
+  }
+  if (wakeSlot.native === undefined) return;
+  const run = wakeSlot.native;
+  requireCondition(isPlainObject(run), `Invalid native slot payload ${actorId}`);
+  requireCondition(
+    wakeSlot.key.epoch > head.historyLedger.actors[actorId].lastEpoch,
+    "Native turn already closed"
+  );
+  const validShape =
+    wakeSlot.status === "sent"
+      ? hasExactKeys(run, ["lang", "user"])
+      : wakeSlot.status === "ready"
+        ? hasExactKeys(run, ["assistant", "lang", "user"])
+        : wakeSlot.status === "settled"
+          ? hasExactKeys(run, ["assistant", "installation", "lang", "startedTick", "user"])
+          : hasExactKeys(run, ["lang", "user"]) ||
+            hasExactKeys(run, ["assistant", "lang", "user"]) ||
+            hasExactKeys(run, ["assistant", "installation", "lang", "startedTick", "user"]);
+  requireCondition(validShape, `Invalid native slot shape ${actorId}`);
+  requireCondition(run.lang === "py" || run.lang === "js", `Invalid native slot lang ${actorId}`);
+  const userPayload = parseNativeUserPayload(run.user, "Invalid native slot user payload");
+  requireCondition(userPayload.lang === run.lang, "Native slot lang mismatch");
+  requireCondition(userPayload.view.tick === wakeSlot.originTick, "Native slot originTick mismatch");
+  if (Object.hasOwn(run, "assistant")) {
+    const { code } = validateNativeAssistant(run.assistant, "Native program mismatch");
+    if (wakeSlot.status === "ready") {
+      const rec = validateWakeReceipt(wakeSlot.receipt);
+      requireCondition(rec.program.lang === run.lang && rec.program.source === code, "Native program mismatch");
+    } else if (wakeSlot.status === "settled") {
+      requireCondition(wakeSlot.receipt === null, `Settled native wake must not retain receipt ${actorId}`);
+      requireCondition(
+        Number.isSafeInteger(run.installation) && run.installation >= 1,
+        `Invalid native slot installation ${actorId}`
+      );
+      requireCondition(
+        Number.isSafeInteger(run.startedTick) &&
+          run.startedTick >= wakeSlot.originTick &&
+          run.startedTick <= runtime.state.tick,
+        `Invalid native slot startedTick ${actorId}`
+      );
+      const spec = runtime.programSpecs.get(actorId);
+      requireCondition(Boolean(spec) && spec.lang === run.lang && spec.source === code, "Native program mismatch");
+      requireCondition(
+        isVmActive(runtime, actorId) && runtime.wakes.get(actorId) === run.installation,
+        "Native VM mismatch"
+      );
     }
   }
 }
 
+function loadAndVerifyLedger(db, head, runtime) {
+  const rows = db.prepare(
+    "SELECT seq, actor_id, actor_seq, epoch, idempotency_key, tool_call_id, turn_json, turn_digest, actor_chain_digest, global_chain_digest FROM native_history ORDER BY seq ASC"
+  ).all();
+  requireCondition(rows.length === head.historyLedger.count, "native_history row count mismatch");
+
+  const actorIds = [...runtime.state.bodies.keys()].sort();
+  const seenCount = new Map(actorIds.map((id) => [id, 0]));
+  const seenEpoch = new Map(actorIds.map((id) => [id, 0]));
+  const prevActorDigest = new Map(actorIds.map((id) => [id, EMPTY_CHAIN_DIGEST]));
+  const byActor = new Map(actorIds.map((id) => [id, []]));
+  const actorChainDigests = new Map(actorIds.map((id) => [id, [EMPTY_CHAIN_DIGEST]]));
+  const actorReqHash = new Map(actorIds.map((id) => [id, createNativePrefixHash()]));
+  const actorPrefixHashes = new Map(actorIds.map((id) => [id, [actorReqHash.get(id).copy()]]));
+  const callIds = new Set();
+  const byIdempotencyKey = new Map();
+  const turns = [];
+  let prevGlobalDigest = EMPTY_CHAIN_DIGEST;
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    requireCondition(row.seq === i + 1, "native_history sequence mismatch");
+    requireCondition(byActor.has(row.actor_id), "native_history unknown actor");
+    const expectedActorSeq = seenCount.get(row.actor_id) + 1;
+    requireCondition(row.actor_seq === expectedActorSeq, "native_history actor_seq mismatch");
+    requireCondition(typeof row.turn_json === "string", "native_history turn_json must be string");
+
+    const turn = world.parseStrictJson(row.turn_json, MAX_ENVELOPE_BYTES);
+    requireCondition(hasExactKeys(turn, ["key", "messages"]), "native_history invalid turn shape");
+    requireCondition(Array.isArray(turn.messages) && turn.messages.length === 3, "native_history invalid messages");
+    const [user, assistant, tool] = turn.messages;
+    const keyCanon = world.canonicalJson(turn.key);
+    const userCanon = world.canonicalJson(user);
+    const assistantCanon = world.canonicalJson(assistant);
+    const toolCanon = world.canonicalJson(tool);
+    const turnMessagesInner = `${userCanon},${assistantCanon},${toolCanon}`;
+    requireCondition(
+      `{"key":${keyCanon},"messages":[${turnMessagesInner}]}` === row.turn_json,
+      "native_history non-canonical turn_json"
+    );
+    const turnDigest = world.sha256Hex(row.turn_json);
+    requireCondition(row.turn_digest === turnDigest, "native_history turn_digest mismatch");
+
+    const key = validateWakeKey(turn.key);
+    requireCondition(
+      key.actorId === row.actor_id &&
+        key.epoch === row.epoch &&
+        key.idempotencyKey === row.idempotency_key &&
+        key.incarnationId === head.incarnationId &&
+        key.runGeneration === head.runGeneration,
+      "native_history turn identity mismatch"
+    );
+    const hold = head.holds[key.idempotencyKey];
+    requireCondition(
+      hold && hold.kind === "wake_intent" && hold.source !== "human" &&
+        hold.requestMode === "ref" && canonicalEqual(hold.key, key),
+      "native_history missing matching hold"
+    );
+    requireCondition(
+      key.epoch > seenEpoch.get(key.actorId) && key.epoch <= head.wakeEpochs[key.actorId],
+      "native_history turn epoch out of order"
+    );
+
+    requireCondition(isValidUserMessage(user), "native_history invalid user message");
+    const { callId: id } = validateNativeAssistant(assistant, "native_history invalid assistant message");
+    requireCondition(id === row.tool_call_id, "native_history tool_call_id mismatch");
+    requireCondition(
+      hasExactKeys(tool, ["role", "tool_call_id", "content"]) &&
+        tool.role === "tool" &&
+        tool.tool_call_id === id &&
+        typeof tool.content === "string",
+      "native_history invalid tool message"
+    );
+    const callIdentity = JSON.stringify([key.actorId, id]);
+    requireCondition(!callIds.has(callIdentity), "native_history duplicate tool_call_id");
+    callIds.add(callIdentity);
+
+    const runningHash = actorReqHash.get(row.actor_id);
+    const closedReqDigest = runningHash
+      .copy()
+      .update(userCanon, "utf8")
+      .update(NATIVE_REQ_SUFFIX, "utf8")
+      .digest("hex");
+    requireCondition(closedReqDigest === hold.requestDigest, "native_history request digest mismatch");
+
+    const expectedActorChain = computeActorChainDigest(
+      prevActorDigest.get(row.actor_id),
+      row.actor_id,
+      expectedActorSeq,
+      key,
+      id,
+      turnDigest
+    );
+    requireCondition(row.actor_chain_digest === expectedActorChain, "native_history actor_chain_digest mismatch");
+
+    const expectedGlobalChain = computeGlobalChainDigest(
+      prevGlobalDigest,
+      row.seq,
+      row.actor_id,
+      expectedActorSeq,
+      key,
+      id,
+      turnDigest
+    );
+    requireCondition(row.global_chain_digest === expectedGlobalChain, "native_history global_chain_digest mismatch");
+
+    runningHash.update(turnMessagesInner, "utf8").update(",", "utf8");
+    seenCount.set(row.actor_id, expectedActorSeq);
+    seenEpoch.set(row.actor_id, key.epoch);
+    prevActorDigest.set(row.actor_id, expectedActorChain);
+    prevGlobalDigest = expectedGlobalChain;
+    actorChainDigests.get(row.actor_id).push(expectedActorChain);
+    actorPrefixHashes.get(row.actor_id).push(runningHash.copy());
+    byActor.get(row.actor_id).push({
+      seq: row.seq,
+      actorSeq: expectedActorSeq,
+      turn,
+      turnDigest,
+      actorChainDigest: expectedActorChain,
+    });
+    byIdempotencyKey.set(key.idempotencyKey, {
+      seq: row.seq,
+      actorSeq: expectedActorSeq,
+      actorId: row.actor_id,
+      turn,
+    });
+    turns.push(turn);
+  }
+
+  requireCondition(prevGlobalDigest === head.historyLedger.digest, "native_history global digest mismatch");
+  for (const actorId of actorIds) {
+    const meta = head.historyLedger.actors[actorId];
+    requireCondition(
+      seenCount.get(actorId) === meta.count &&
+        seenEpoch.get(actorId) === meta.lastEpoch &&
+        prevActorDigest.get(actorId) === meta.digest,
+      `native_history actor ledger mismatch ${actorId}`
+    );
+  }
+
+  for (const [actor, slot] of Object.entries(head.wakes)) {
+    if (!slot) continue;
+    const hold = head.holds[slot.key.idempotencyKey];
+    if (hold.source === "human") {
+      requireCondition(
+        !slot.native && !byIdempotencyKey.has(slot.key.idempotencyKey),
+        "Human wake must not have ledger turn"
+      );
+    } else if (slot.native) {
+      requireCondition(slot.key.epoch > seenEpoch.get(actor), "Native turn already closed");
+      if (slot.status === "ready" || slot.status === "settled") {
+        requireCondition(
+          !callIds.has(JSON.stringify([actor, slot.native.assistant.tool_calls[0].id])),
+          "Native program mismatch"
+        );
+      }
+      const activeReqDigest = finalizeNativeRequestDigest(
+        actorPrefixHashes.get(actor)[seenCount.get(actor)],
+        slot.native.user
+      );
+      requireCondition(
+        activeReqDigest === hold.requestDigest && activeReqDigest === slot.requestDigest,
+        "Active native slot request digest mismatch"
+      );
+    } else if (hold.requestMode === "ref" && slot.status === "settled") {
+      requireCondition(
+        byIdempotencyKey.has(slot.key.idempotencyKey),
+        "Settled native wake missing ledger turn"
+      );
+    }
+  }
+  return { turns, byActor, actorChainDigests, actorPrefixHashes, byIdempotencyKey, callIds };
+}
+
 function verifyHeadInvariants(head, runtime) {
   requireCondition(isPlainObject(head), "Head payload must be an object");
-  requireCondition(head.format === DISPATCHER_FORMAT, "Invalid dispatcher head format");
+  requireCondition(SUPPORTED_FORMATS.has(head.format), "Invalid dispatcher head format");
   requireCondition(isNonEmptyString(head.incarnationId), "Invalid head incarnationId");
   requireCondition(Number.isSafeInteger(head.runGeneration) && head.runGeneration >= 1, "Invalid head runGeneration");
   requireCondition(isPlainObject(head.wakeEpochs), "Invalid wakeEpochs");
@@ -240,19 +717,59 @@ function verifyHeadInvariants(head, runtime) {
   requireCondition(isPlainObject(head.sensedEdges), "Invalid sensedEdges");
   requireCondition(Array.isArray(head.settledLog), "Invalid settledLog");
 
-  verifyNativeBindings(head, runtime);
+  const isLedger = hasLedgerStorage(head.format);
+  const isManual = hasManualControl(head.format);
+
+  if (!isLedger) {
+    requireCondition(head.historyLedger === undefined, "inline head must not contain historyLedger");
+    verifyNativeBindings(head, runtime);
+  } else {
+    validateHistoryLedgerMeta(head, runtime);
+  }
   const bodyIds = new Set(runtime.state.bodies.keys());
 
+  if (isManual) {
+    requireCondition(hasExactKeys(head.control, [...bodyIds]) &&
+      Object.values(head.control).every(value => value === null || isNonEmptyString(value)), "Invalid control");
+  } else requireCondition(head.control === undefined, "Unexpected control");
+
   for (const [token, hold] of Object.entries(head.holds)) {
-    requireCondition(hasExactKeys(hold, ["key", "kind", "mockUnits", "reservedAtTick"]), `Invalid hold ${token}`);
+    const fields = ["key", "kind", "mockUnits", "reservedAtTick"];
+    if (isManual && hold?.kind === "wake_intent") {
+      fields.push("source");
+      requireCondition(["human", "mock_model"].includes(hold.source), "Invalid Wake source");
+    }
+    const isHuman = isManual && hold?.kind === "wake_intent" && hold.source === "human";
+    if (isLedger && !isHuman) {
+      fields.push("requestDigest", "requestMode");
+    }
+    requireCondition(hasExactKeys(hold, fields), `Invalid hold ${token}`);
     const key = hold.kind === "wake_intent" ? validateWakeKey(hold.key) : validateCompilerKey(hold.key);
     requireCondition(key.kind === hold.kind, `Hold kind mismatch ${token}`);
     requireCondition(key.idempotencyKey === token, `Hold token mismatch ${token}`);
     requireCondition(key.incarnationId === head.incarnationId, `Hold incarnation mismatch ${token}`);
     requireCondition(key.runGeneration === head.runGeneration, `Hold generation mismatch ${token}`);
     requireCondition(bodyIds.has(key.actorId), `Hold unknown actor ${key.actorId}`);
-    requireCondition(hold.mockUnits === 1, `Hold mockUnits must be 1 for ${token}`);
+    requireCondition(hold.mockUnits === (isHuman ? 0 : 1), `Invalid mockUnits for ${token}`);
     requireCondition(Number.isSafeInteger(hold.reservedAtTick) && hold.reservedAtTick >= 0, `Invalid reservedAtTick ${token}`);
+    if (isLedger) {
+      if (hold.kind === "wake_intent") {
+        requireCondition(token === `${head.incarnationId}/${key.actorId}/wake/${key.epoch}`, `Hold wake token format mismatch ${token}`);
+        requireCondition(key.epoch <= head.wakeEpochs[key.actorId], `Hold wake epoch exceeds head ${token}`);
+        if (!isHuman) {
+          requireCondition(isSha256Hex(hold.requestDigest), `Invalid hold requestDigest ${token}`);
+          requireCondition(
+            isManual ? hold.requestMode === "ref" : (hold.requestMode === "ref" || hold.requestMode === "inline"),
+            `Invalid hold requestMode ${token}`
+          );
+        }
+      } else {
+        requireCondition(isSha256Hex(hold.requestDigest), `Invalid hold requestDigest ${token}`);
+        requireCondition(hold.requestMode === "inline", `Invalid compiler hold requestMode ${token}`);
+        requireCondition(token === `${head.incarnationId}/${key.actorId}/compiler/${key.epoch}`, `Hold compiler token format mismatch ${token}`);
+        requireCondition(key.epoch <= head.compilerEpochs[key.actorId], `Hold compiler epoch exceeds head ${token}`);
+      }
+    }
   }
 
   for (const [token, entry] of Object.entries(head.quarantine)) {
@@ -261,6 +778,9 @@ function verifyHeadInvariants(head, runtime) {
     requireCondition(key.idempotencyKey === token, `Quarantine token mismatch ${token}`);
     requireCondition(Object.hasOwn(head.holds, token) && canonicalEqual(head.holds[token].key, key),
       `Quarantine missing matching hold ${token}`);
+    if (isManual) {
+      requireCondition(head.holds[token].source !== "human", `Human wake must not be quarantined ${token}`);
+    }
   }
 
   for (const actorId of bodyIds) {
@@ -281,6 +801,27 @@ function verifyHeadInvariants(head, runtime) {
       requireCondition(Object.hasOwn(head.holds, key.idempotencyKey) &&
         canonicalEqual(head.holds[key.idempotencyKey].key, key),
         `Wake slot missing matching hold ${actorId}`);
+      const wakeHold = head.holds[key.idempotencyKey];
+      const human = isManual && wakeHold.source === "human";
+      if (isManual) {
+        requireCondition(human
+          ? !wakeSlot.native && wakeSlot.requestDigest === undefined && ["ready", "settled", "dead"].includes(wakeSlot.status)
+          : !["sent", "ready"].includes(wakeSlot.status) || Boolean(wakeSlot.native), "Invalid Wake origin");
+        if (human && (wakeSlot.status === "settled" || wakeSlot.status === "dead")) {
+          requireCondition(wakeSlot.receipt === null, `Human wake slot must not retain receipt ${actorId}`);
+        }
+      }
+      if (isLedger) {
+        if (human) {
+          requireCondition(
+            wakeSlot.native === undefined && wakeSlot.requestDigest === undefined,
+            `Human wake slot must not carry ledger fields ${actorId}`
+          );
+        } else {
+          requireCondition(wakeSlot.requestDigest === wakeHold.requestDigest, `Wake slot requestDigest mismatch ${actorId}`);
+          verifyActiveLedgerNativeSlotMeta(head, runtime, actorId, wakeSlot, wakeHold);
+        }
+      }
       if (wakeSlot.status === "ready") {
         requireCondition(wakeSlot.receipt !== null && canonicalEqual(wakeSlot.receipt.key, key),
           `Ready wake slot missing matching receipt ${actorId}`);
@@ -307,6 +848,14 @@ function verifyHeadInvariants(head, runtime) {
       requireCondition(Object.hasOwn(head.holds, key.idempotencyKey) &&
         canonicalEqual(head.holds[key.idempotencyKey].key, key),
         `Compiler slot missing matching hold ${actorId}`);
+      if (isLedger) {
+        const compHold = head.holds[key.idempotencyKey];
+        requireCondition(compHold.requestMode === "inline", `Compiler slot hold requestMode mismatch ${actorId}`);
+        requireCondition(
+          world.sha256Hex(world.canonicalJson(compSlot.request)) === compHold.requestDigest,
+          `Compiler slot requestDigest mismatch ${actorId}`
+        );
+      }
       if (compSlot.status === "ready") {
         requireCondition(compSlot.receipt !== null && canonicalEqual(compSlot.receipt.key, key),
           `Ready compiler slot missing matching receipt ${actorId}`);
@@ -331,10 +880,25 @@ function verifyHeadInvariants(head, runtime) {
   }
 }
 
-function readHeadInTx(db) {
+function withReadTx(db, fn) {
+  db.exec("BEGIN");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (err) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw err;
+  }
+}
+
+function readStateInTx(db) {
   const row = db.prepare("SELECT envelope FROM head WHERE id = 1").get();
   requireCondition(Boolean(row && typeof row.envelope === "string"), "Missing dispatcher head row");
-  return decodeEnvelope(row.envelope);
+  const { head, runtime } = decodeEnvelope(row.envelope);
+  verifySchemaForFormat(db, head.format);
+  const ledger = hasLedgerStorage(head.format) ? loadAndVerifyLedger(db, head, runtime) : null;
+  return { head, runtime, ledger };
 }
 
 function checkedEnvelope(head) {
@@ -346,7 +910,7 @@ function checkedEnvelope(head) {
 function decodeEnvelope(encoded) {
   const env = world.parseStrictJson(encoded, MAX_ENVELOPE_BYTES);
   requireCondition(hasExactKeys(env, ["payload", "digest"]), "Invalid dispatcher envelope");
-  requireCondition(env.payload?.format === DISPATCHER_FORMAT, "Invalid dispatcher format");
+  requireCondition(SUPPORTED_FORMATS.has(env.payload?.format), "Invalid dispatcher format");
   requireCondition(world.sha256Hex(world.canonicalJson(env.payload)) === env.digest,
     "Dispatcher head digest mismatch");
   const head = deepClone(env.payload);
@@ -358,12 +922,35 @@ function decodeEnvelope(encoded) {
 function changeHead(db, updater, { onBeforeCommit = null } = {}) {
   db.exec("BEGIN IMMEDIATE");
   try {
-    const { head, runtime } = readHeadInTx(db);
+    const { head, runtime, ledger } = readStateInTx(db);
+    const pendingTurns = [];
     const previous = head.runtimeCheckpoint;
-    const result = updater(head, runtime);
+    const result = updater(head, runtime, ledger, pendingTurns);
     // tick stages its checked size projection alongside the terminal turns.
     if (head.runtimeCheckpoint === previous) head.runtimeCheckpoint = logos.saveRuntimeCheckpoint(runtime);
-    db.prepare("UPDATE head SET envelope = ? WHERE id = 1").run(checkedEnvelope(head));
+    const encoded = checkedEnvelope(head);
+    if (pendingTurns.length > 0) {
+      requireCondition(hasLedgerStorage(head.format), "Pending ledger turns require ledger store");
+      const insertTurn = db.prepare(
+        "INSERT INTO native_history(seq, actor_id, actor_seq, epoch, idempotency_key, tool_call_id, turn_json, turn_digest, actor_chain_digest, global_chain_digest) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      );
+      for (const row of pendingTurns) {
+        world.parseStrictJson(row.turnJson, MAX_ENVELOPE_BYTES);
+        insertTurn.run(
+          row.seq,
+          row.actorId,
+          row.actorSeq,
+          row.epoch,
+          row.idempotencyKey,
+          row.toolCallId,
+          row.turnJson,
+          row.turnDigest,
+          row.actorChainDigest,
+          row.globalChainDigest
+        );
+      }
+    }
+    db.prepare("UPDATE head SET envelope = ? WHERE id = 1").run(encoded);
     if (typeof onBeforeCommit === "function") onBeforeCommit();
     db.exec("COMMIT");
     return result;
@@ -373,18 +960,32 @@ function changeHead(db, updater, { onBeforeCommit = null } = {}) {
   }
 }
 
-function recordMockAcceptance(db, key, request, receipt) {
+function recordMockAcceptance(db, key, request, receipt, requestRef = null) {
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.prepare(
-      "INSERT INTO mock_service(idempotency_key, kind, binding, request, receipt) VALUES (?, ?, ?, ?, ?)"
-    ).run(
-      key.idempotencyKey,
-      key.kind,
-      world.canonicalJson(key),
-      world.canonicalJson(request),
-      world.canonicalJson(receipt)
-    );
+    if (requestRef !== null) {
+      const refJson = world.canonicalJson(requestRef);
+      world.parseStrictJson(refJson, MAX_ENVELOPE_BYTES);
+      db.prepare(
+        "INSERT INTO mock_service(idempotency_key, kind, binding, request_ref, receipt) VALUES (?, ?, ?, ?, ?)"
+      ).run(
+        key.idempotencyKey,
+        key.kind,
+        world.canonicalJson(key),
+        refJson,
+        world.canonicalJson(receipt)
+      );
+    } else {
+      db.prepare(
+        "INSERT INTO mock_service(idempotency_key, kind, binding, request, receipt) VALUES (?, ?, ?, ?, ?)"
+      ).run(
+        key.idempotencyKey,
+        key.kind,
+        world.canonicalJson(key),
+        world.canonicalJson(request),
+        world.canonicalJson(receipt)
+      );
+    }
     db.exec("COMMIT");
   } catch (err) {
     try { db.exec("ROLLBACK"); } catch {}
@@ -392,14 +993,125 @@ function recordMockAcceptance(db, key, request, receipt) {
   }
 }
 
-function verifyAgainstMockService(db, key, normalizedReceipt, requestDigest = null) {
+function resolveMockRequestRef(
+  rawRef,
+  bindingKey,
+  head,
+  ledger,
+  errMsg = "mock mismatch",
+  { buildRequest = true } = {}
+) {
+  requireCondition(typeof rawRef === "string", errMsg);
+  const hold = head.holds[bindingKey.idempotencyKey];
+  requireCondition(
+    Boolean(hold && hold.kind === "wake_intent" && hold.source !== "human" &&
+      hold.requestMode === "ref" && canonicalEqual(hold.key, bindingKey)),
+    errMsg
+  );
+  const ref = world.parseStrictJson(rawRef, MAX_ENVELOPE_BYTES);
+  requireCondition(
+    hasExactKeys(ref, [
+      "actorId",
+      "format",
+      "prefixCount",
+      "prefixDigest",
+      "requestDigest",
+      "toolsDigest",
+      "toolsVersion",
+      "user",
+    ]),
+    errMsg
+  );
+  requireCondition(
+    ref.format === MOCK_REQUEST_REF_FORMAT &&
+      ref.actorId === bindingKey.actorId &&
+      ref.toolsVersion === NATIVE_TOOLS_VERSION &&
+      ref.toolsDigest === NATIVE_TOOLS_DIGEST &&
+      isSha256Hex(ref.prefixDigest) &&
+      isSha256Hex(ref.requestDigest) &&
+      ref.requestDigest === hold.requestDigest &&
+      isValidUserMessage(ref.user),
+    errMsg
+  );
+  const actorEntries = ledger.byActor.get(ref.actorId);
+  const actorDigests = ledger.actorChainDigests.get(ref.actorId);
+  const actorPrefixHashes = ledger.actorPrefixHashes.get(ref.actorId);
+  requireCondition(Boolean(actorEntries && actorDigests && actorPrefixHashes), errMsg);
+  requireCondition(
+    Number.isSafeInteger(ref.prefixCount) &&
+      ref.prefixCount >= 0 &&
+      ref.prefixCount <= actorEntries.length &&
+      ref.prefixDigest === actorDigests[ref.prefixCount],
+    errMsg
+  );
+  const closed = ledger.byIdempotencyKey.get(bindingKey.idempotencyKey);
+  if (closed) {
+    requireCondition(
+      ref.prefixCount === closed.actorSeq - 1 && canonicalEqual(ref.user, closed.turn.messages[0]),
+      errMsg
+    );
+  }
+  const activeSlot = head.wakes[bindingKey.actorId];
+  if (activeSlot?.key?.idempotencyKey === bindingKey.idempotencyKey) {
+    if (activeSlot.requestDigest) {
+      requireCondition(ref.requestDigest === activeSlot.requestDigest, errMsg);
+    }
+    if (activeSlot.native) {
+      requireCondition(canonicalEqual(ref.user, activeSlot.native.user), errMsg);
+    }
+  }
+  const actualDigest = finalizeNativeRequestDigest(actorPrefixHashes[ref.prefixCount], ref.user);
+  requireCondition(actualDigest === ref.requestDigest && actualDigest === hold.requestDigest, errMsg);
+  if (!buildRequest) return { request: null, requestDigest: actualDigest };
+  const fullRequest = {
+    tools: [deepClone(native.tool)],
+    messages: [
+      ...actorEntries.slice(0, ref.prefixCount).flatMap((entry) => deepClone(entry.turn.messages)),
+      deepClone(ref.user),
+    ],
+  };
+  return { request: fullRequest, requestDigest: actualDigest };
+}
+
+function verifyAgainstMockService(db, key, normalizedReceipt, requestDigest = null, head = null, ledger = null) {
+  if (!head || !hasLedgerStorage(head.format)) {
+    const row = db.prepare(
+      "SELECT idempotency_key, kind, binding, request, receipt FROM mock_service WHERE idempotency_key = ?"
+    ).get(key.idempotencyKey);
+    requireCondition(Boolean(row), "mock mismatch");
+    requireCondition(row.kind === key.kind, "mock mismatch");
+    requireCondition(row.binding === world.canonicalJson(key), "mock mismatch");
+    if (requestDigest !== null) requireCondition(world.sha256Hex(row.request) === requestDigest, "mock mismatch");
+    const stored = world.parseStrictJson(row.receipt, MAX_ENVELOPE_BYTES);
+    requireCondition(canonicalEqual(stored, normalizedReceipt), "mock mismatch");
+    return stored;
+  }
   const row = db.prepare(
-    "SELECT idempotency_key, kind, binding, request, receipt FROM mock_service WHERE idempotency_key = ?"
+    "SELECT idempotency_key, kind, binding, request, request_ref, receipt FROM mock_service WHERE idempotency_key = ?"
   ).get(key.idempotencyKey);
-  requireCondition(Boolean(row), "mock mismatch");
+  const hold = head.holds[key.idempotencyKey];
+  requireCondition(
+    Boolean(row && hold && hold.kind === key.kind && hold.source !== "human" && canonicalEqual(hold.key, key)),
+    "mock mismatch"
+  );
   requireCondition(row.kind === key.kind, "mock mismatch");
-  requireCondition(row.binding === world.canonicalJson(key), "mock mismatch");
-  if (requestDigest !== null) requireCondition(world.sha256Hex(row.request) === requestDigest, "mock mismatch");
+  requireCondition(row.binding === world.canonicalJson(hold.key), "mock mismatch");
+  requireCondition((row.request !== null) !== (row.request_ref !== null), "mock mismatch");
+  if (requestDigest !== null) {
+    requireCondition(
+      hold.requestMode === "ref" && row.request_ref !== null && row.request === null && row.kind === "wake_intent",
+      "mock mismatch"
+    );
+    const resolved = resolveMockRequestRef(row.request_ref, key, head, ledger, "mock mismatch", { buildRequest: false });
+    requireCondition(resolved.requestDigest === requestDigest && resolved.requestDigest === hold.requestDigest, "mock mismatch");
+  } else {
+    requireCondition(hold.requestMode === "inline" && row.request !== null && row.request_ref === null, "mock mismatch");
+    const storedReq = world.parseStrictJson(row.request, MAX_ENVELOPE_BYTES);
+    requireCondition(
+      row.request === world.canonicalJson(storedReq) && world.sha256Hex(row.request) === hold.requestDigest,
+      "mock mismatch"
+    );
+  }
   const stored = world.parseStrictJson(row.receipt, MAX_ENVELOPE_BYTES);
   requireCondition(canonicalEqual(stored, normalizedReceipt), "mock mismatch");
   return stored;
@@ -418,29 +1130,73 @@ function archiveQuarantine(head, slot, { superseded = false, reason = "unknown" 
   }
 }
 
-function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAKE, fuel = DEFAULT_FUEL } = {}) {
+function initStore(
+  dbPath,
+  config,
+  { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAKE, fuel = DEFAULT_FUEL, historyStorage = "inline", manualControl = false } = {}
+) {
+  requireCondition(HISTORY_STORAGE_MODES.has(historyStorage), "Invalid historyStorage mode");
+  requireCondition(typeof manualControl === "boolean", "Invalid manualControl option");
   const db = openStore(dbPath);
   try {
-    db.exec(`
-      CREATE TABLE head (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        envelope TEXT NOT NULL
-      );
-      CREATE TABLE mock_service (
-        seq INTEGER PRIMARY KEY AUTOINCREMENT,
-        idempotency_key TEXT NOT NULL UNIQUE,
-        kind TEXT NOT NULL,
-        binding TEXT NOT NULL,
-        request TEXT NOT NULL,
-        receipt TEXT NOT NULL
-      );
-    `);
+    if (historyStorage === "inline") {
+      db.exec(`
+        CREATE TABLE head (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          envelope TEXT NOT NULL
+        );
+        CREATE TABLE mock_service (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          idempotency_key TEXT NOT NULL UNIQUE,
+          kind TEXT NOT NULL,
+          binding TEXT NOT NULL,
+          request TEXT NOT NULL,
+          receipt TEXT NOT NULL
+        );
+      `);
+    } else {
+      db.exec(`
+        CREATE TABLE head (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          envelope TEXT NOT NULL
+        );
+        CREATE TABLE native_history (
+          seq INTEGER PRIMARY KEY,
+          actor_id TEXT NOT NULL,
+          actor_seq INTEGER NOT NULL,
+          epoch INTEGER NOT NULL,
+          idempotency_key TEXT NOT NULL UNIQUE,
+          tool_call_id TEXT NOT NULL,
+          turn_json TEXT NOT NULL,
+          turn_digest TEXT NOT NULL,
+          actor_chain_digest TEXT NOT NULL,
+          global_chain_digest TEXT NOT NULL,
+          UNIQUE(actor_id, actor_seq),
+          UNIQUE(actor_id, epoch),
+          UNIQUE(actor_id, tool_call_id)
+        );
+        CREATE TABLE mock_service (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          idempotency_key TEXT NOT NULL UNIQUE,
+          kind TEXT NOT NULL,
+          binding TEXT NOT NULL,
+          request TEXT,
+          request_ref TEXT,
+          receipt TEXT NOT NULL,
+          CHECK ((request IS NULL) != (request_ref IS NULL))
+        );
+      `);
+    }
     const runtime = logos.createCreatureRuntime(config, { maxTicksPerWake, fuel });
     const actorIds = [...runtime.state.bodies.keys()].sort();
     const incarnationId = crypto.randomUUID();
     const runGeneration = 1;
+    const format = historyStorage === "ledger"
+      ? (manualControl ? CONTROL_LEDGER_FORMAT : DISPATCHER_LEDGER_FORMAT)
+      : (manualControl ? CONTROL_FORMAT : DISPATCHER_FORMAT);
     const head = {
-      format: DISPATCHER_FORMAT,
+      format,
+      ...(manualControl ? { control: Object.fromEntries(actorIds.map((id) => [id, null])) } : {}),
       incarnationId,
       runGeneration,
       runtimeCheckpoint: logos.saveRuntimeCheckpoint(runtime),
@@ -452,6 +1208,7 @@ function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAK
       quarantine: {},
       sensedEdges: Object.fromEntries(actorIds.map((id) => [id, []])),
       settledLog: [],
+      ...(historyStorage === "ledger" ? { historyLedger: createEmptyHistoryLedger(actorIds) } : {}),
     };
     verifyHeadInvariants(head, runtime);
     db.exec("BEGIN IMMEDIATE");
@@ -468,6 +1225,98 @@ function initStore(dbPath, config, { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAK
   }
 }
 
+function allocateWake(head, runtime, actorId, source, ledgerAnchor = null) {
+  const epoch = head.wakeEpochs[actorId] + 1;
+  head.wakeEpochs[actorId] = epoch;
+  const key = {
+    incarnationId: head.incarnationId,
+    runGeneration: head.runGeneration,
+    actorId,
+    jobId: crypto.randomUUID(),
+    epoch,
+    kind: "wake_intent",
+    idempotencyKey: `${head.incarnationId}/${actorId}/wake/${epoch}`,
+  };
+  requireCondition(!Object.hasOwn(head.holds, key.idempotencyKey), "already reserved");
+  head.holds[key.idempotencyKey] = {
+    key: deepClone(key),
+    kind: "wake_intent",
+    ...(hasManualControl(head.format) ? { source } : {}),
+    mockUnits: source === "human" ? 0 : 1,
+    reservedAtTick: runtime.state.tick,
+    ...(ledgerAnchor !== null ? ledgerAnchor : {}),
+  };
+  return key;
+}
+
+// Intent to control is the only additional per-body state. Always derive
+// readiness from the same persisted Wake, VM and job that the scheduler sees.
+function controlState(head, runtime, actorId) {
+  requireCondition(hasManualControl(head.format), "manual control disabled");
+  const body = runtime.state.bodies.get(actorId);
+  requireCondition(body, "unknown actor");
+  const slot = head.wakes[actorId];
+  const token = head.control[actorId];
+  let waiting = null;
+  if (!body.alive) waiting = "dead";
+  else if (!world.isReady(runtime.state, actorId)) {
+    waiting = body.job?.kind === "compiling" ? "compiler_" + head.compilers[actorId].status
+      : body.job?.kind ?? "cooldown";
+  } else if (isVmActive(runtime, actorId)) waiting = "vm_active";
+  else if (slot && !["settled", "failed"].includes(slot.status)) {
+    waiting = slot.superseded ? "wake_superseded" : "wake_" + slot.status;
+  }
+  return { actorId, tick: runtime.state.tick, token, requested: token ? "human" : "soul", waiting,
+    ...(token && !waiting ? { view: projectLocalReadOnly(runtime.state, runtime.spawns, actorId) } : {}) };
+}
+
+function inspectControl(db, actorId) {
+  const { head, runtime } = inspectStore(db);
+  return controlState(head, runtime, actorId);
+}
+
+// Historical projection has no ticket or control token and never runs a Wake.
+function replayControl(db) {
+  const { head, runtime } = inspectStore(db);
+  requireCondition(hasManualControl(head.format), "manual control disabled");
+  return { source: "history_replay", state: world.replay(runtime.state.config, runtime.state.journal),
+    settlements: head.settledLog };
+}
+
+function requestControl(db, actorId, { onBeforeCommit = null } = {}) {
+  return changeHead(db, (head, runtime) => {
+    const state = controlState(head, runtime, actorId);
+    requireCondition(state.waiting !== "dead", "inactive actor");
+    head.control[actorId] ??= crypto.randomUUID();
+    return controlState(head, runtime, actorId);
+  }, { onBeforeCommit });
+}
+
+function releaseControl(db, actorId, token, { onBeforeCommit = null } = {}) {
+  return changeHead(db, (head, runtime) => {
+    const state = controlState(head, runtime, actorId);
+    requireCondition(token && token === state.token, "stale control");
+    head.control[actorId] = null;
+    return controlState(head, runtime, actorId);
+  }, { onBeforeCommit });
+}
+
+// A local program needs no transport, model message, budget or compiler privilege.
+// Admission and reservation are atomic. Installation still belongs to tick().
+function submitHumanRun(db, { actorId, token, tick }, program, { onBeforeCommit = null } = {}) {
+  return changeHead(db, (head, runtime) => {
+    const state = controlState(head, runtime, actorId);
+    requireCondition(token && token === state.token && tick === state.tick, "stale control");
+    requireCondition(!state.waiting, state.waiting);
+    const key = allocateWake(head, runtime, actorId, "human");
+    const receipt = validateWakeReceipt({ key, program });
+    requireCondition(Buffer.byteLength(JSON.stringify({ code: receipt.program.source })) <= 64 * 1024, "program too large");
+    logos.compileSource(receipt.program);
+    head.wakes[actorId] = { status: "ready", key, originTick: tick, receipt };
+    return key;
+  }, { onBeforeCommit });
+}
+
 function reserveWake(db, actorId, options = {}) {
   return reserve(db, actorId, options, null);
 }
@@ -475,12 +1324,16 @@ function reserveWake(db, actorId, options = {}) {
 function reserve(db, actorId, { replace = false, onBeforeCommit = null }, lang) {
   return changeHead(
     db,
-    (head, runtime) => {
+    (head, runtime, ledger) => {
       const body = runtime.state.bodies.get(actorId);
       requireCondition(Boolean(body && body.alive), "inactive actor");
       requireCondition(world.isReady(runtime.state, actorId), "actor busy");
       requireCondition(!isVmActive(runtime, actorId), "vm active");
 
+      if (hasManualControl(head.format)) {
+        requireCondition(lang, "native Wake required");
+        requireCondition(!head.control[actorId], "manual control requested");
+      }
       const prev = head.wakes[actorId];
       if (replace) {
         requireCondition(
@@ -501,41 +1354,58 @@ function reserve(db, actorId, { replace = false, onBeforeCommit = null }, lang) 
       const view = deepClone(projectLocalReadOnly(runtime.state, runtime.spawns, actorId));
       const sensed = head.sensedEdges[actorId].splice(0);
       let request = { actorId, tick: runtime.state.tick, view, sensed };
+      let requestRef = null;
       let user;
+      let requestDigest;
+      const isLedger = hasLedgerStorage(head.format);
       if (lang) {
-        head.nativeHistory ??= [];
         user = { role: "user", content: world.canonicalJson({ lang, view, sensed }) };
-        request = { tools: [native.tool], messages: [...nativeMessages(head, actorId), user] };
+        if (isLedger) {
+          const priorMessages = (ledger.byActor.get(actorId) ?? []).flatMap((entry) => deepClone(entry.turn.messages));
+          request = { tools: [native.tool], messages: [...priorMessages, user] };
+          requestDigest = finalizeNativeRequestDigest(
+            ledger.actorPrefixHashes.get(actorId)[head.historyLedger.actors[actorId].count],
+            user
+          );
+        } else {
+          head.nativeHistory ??= [];
+          request = { tools: [native.tool], messages: [...nativeMessages(head, actorId), user] };
+          requestDigest = world.sha256Hex(world.canonicalJson(request));
+        }
+      } else {
+        requestDigest = world.sha256Hex(world.canonicalJson(request));
+      }
+      if (lang && isLedger) {
+        const actorMeta = head.historyLedger.actors[actorId];
+        requestRef = {
+          format: MOCK_REQUEST_REF_FORMAT,
+          actorId,
+          prefixCount: actorMeta.count,
+          prefixDigest: actorMeta.digest,
+          toolsVersion: NATIVE_TOOLS_VERSION,
+          toolsDigest: NATIVE_TOOLS_DIGEST,
+          user: deepClone(user),
+          requestDigest,
+        };
       }
 
-      const epoch = head.wakeEpochs[actorId] + 1;
-      head.wakeEpochs[actorId] = epoch;
-      const key = {
-        incarnationId: head.incarnationId,
-        runGeneration: head.runGeneration,
+      const key = allocateWake(
+        head,
+        runtime,
         actorId,
-        jobId: crypto.randomUUID(),
-        epoch,
-        kind: "wake_intent",
-        idempotencyKey: `${head.incarnationId}/${actorId}/wake/${epoch}`,
-      };
-      requireCondition(!Object.hasOwn(head.holds, key.idempotencyKey), "already reserved");
-      head.holds[key.idempotencyKey] = {
-        key: deepClone(key),
-        kind: "wake_intent",
-        mockUnits: 1,
-        reservedAtTick: runtime.state.tick,
-      };
+        "mock_model",
+        isLedger ? { requestDigest, requestMode: lang ? "ref" : "inline" } : null
+      );
       head.wakes[actorId] = {
         status: "sent",
         key: deepClone(key),
         originTick: runtime.state.tick,
         ...(lang ? { native: { lang, user } } : {}),
-        requestDigest: world.sha256Hex(world.canonicalJson(request)),
+        requestDigest,
         superseded: false,
         receipt: null,
       };
-      return { key, request };
+      return { key, request, requestRef };
     },
     { onBeforeCommit }
   );
@@ -548,7 +1418,7 @@ function nativeMessages(head, actorId) {
 
 function dispatchNativeWake(db, actorId, responder, { lang = "py", replace, onBeforeCommit, afterReserve } = {}) {
   requireCondition(lang === "py" || lang === "js", "Invalid native frontend");
-  const { key, request } = reserve(db, actorId, { replace, onBeforeCommit }, lang);
+  const { key, request, requestRef } = reserve(db, actorId, { replace, onBeforeCommit }, lang);
   if (afterReserve) afterReserve(deepClone(key));
   let reply;
   try {
@@ -557,30 +1427,77 @@ function dispatchNativeWake(db, actorId, responder, { lang = "py", replace, onBe
     reply = { status: "external_unknown" };
   }
   const receipt = { key, reply };
-  recordMockAcceptance(db, key, request, receipt);
+  recordMockAcceptance(db, key, request, receipt, requestRef);
   return receipt;
 }
 
 // Called only inside the admission or terminal tick transaction. No recovery-time append.
-function closeNative(head, slot, result) {
+function closeNative(head, slot, result, pendingTurns = null) {
   const { user, assistant } = slot.native;
   const tool = {
     role: "tool",
     tool_call_id: assistant.tool_calls[0].id,
     content: JSON.stringify({ wake: slot.key.epoch, observedTick: slot.originTick, ...result }),
   };
-  head.nativeHistory.push({ key: slot.key, messages: [user, assistant, tool] });
+  if (hasLedgerStorage(head.format)) {
+    requireCondition(Array.isArray(pendingTurns), "Missing pending ledger turns buffer");
+    const key = deepClone(slot.key);
+    const turn = { key, messages: [deepClone(user), deepClone(assistant), tool] };
+    const turnJson = world.canonicalJson(turn);
+    const turnDigest = world.sha256Hex(turnJson);
+    const toolCallId = turn.messages[1].tool_calls[0].id;
+    const ledgerMeta = head.historyLedger;
+    const actorMeta = ledgerMeta.actors[key.actorId];
+    const seq = ledgerMeta.count + 1;
+    const actorSeq = actorMeta.count + 1;
+    const actorChainDigest = computeActorChainDigest(
+      actorMeta.digest,
+      key.actorId,
+      actorSeq,
+      key,
+      toolCallId,
+      turnDigest
+    );
+    const globalChainDigest = computeGlobalChainDigest(
+      ledgerMeta.digest,
+      seq,
+      key.actorId,
+      actorSeq,
+      key,
+      toolCallId,
+      turnDigest
+    );
+    actorMeta.count = actorSeq;
+    actorMeta.lastEpoch = key.epoch;
+    actorMeta.digest = actorChainDigest;
+    ledgerMeta.count = seq;
+    ledgerMeta.digest = globalChainDigest;
+    pendingTurns.push({
+      seq,
+      actorId: key.actorId,
+      actorSeq,
+      epoch: key.epoch,
+      idempotencyKey: key.idempotencyKey,
+      toolCallId,
+      turnJson,
+      turnDigest,
+      actorChainDigest,
+      globalChainDigest,
+    });
+  } else {
+    head.nativeHistory.push({ key: slot.key, messages: [user, assistant, tool] });
+  }
   delete slot.native;
 }
 
 function deliverNativeWakeReply(db, receipt, { onBeforeCommit = null } = {}) {
   requireCondition(hasExactKeys(receipt, ["key", "reply"]), "Invalid native receipt");
   const key = validateWakeKey(receipt.key);
-  return changeHead(db, (head, runtime) => {
+  return changeHead(db, (head, runtime, ledger, pendingTurns) => {
     const slot = head.wakes[key.actorId];
     requireCondition(runtime.state.bodies.get(key.actorId)?.alive && slot?.native &&
       slot.status === "sent" && canonicalEqual(slot.key, key), "inactive");
-    const { reply } = verifyAgainstMockService(db, key, receipt, slot.requestDigest);
+    const { reply } = verifyAgainstMockService(db, key, receipt, slot.requestDigest, head, ledger);
     const reject = reason => {
       slot.status = "failed";
       slot.failureReason = reason;
@@ -594,13 +1511,15 @@ function deliverNativeWakeReply(db, receipt, { onBeforeCommit = null } = {}) {
     }
     if (reply.status !== "call") return reject(reply.status);
     const id = reply.assistant.tool_calls[0].id;
-    if (head.nativeHistory.some(turn => turn.key.actorId === key.actorId &&
-        turn.messages[2].tool_call_id === id)) return reject("duplicate_call_id");
+    const duplicate = ledger
+      ? ledger.callIds.has(JSON.stringify([key.actorId, id]))
+      : head.nativeHistory.some(turn => turn.key.actorId === key.actorId && turn.messages[2].tool_call_id === id);
+    if (duplicate) return reject("duplicate_call_id");
 
     slot.native.assistant = deepClone(reply.assistant);
     const { program, error } = native.preflight(slot.native.assistant, slot.native.lang);
     if (error) {
-      closeNative(head, slot, { status: "compile_error", error });
+      closeNative(head, slot, { status: "compile_error", error }, pendingTurns);
       return reject("compile_error");
     }
     slot.receipt = { key, program };
@@ -628,7 +1547,7 @@ function deliverWakeReply(db, receipt, { verifyMockService = false, onBeforeComm
   const normalized = validateWakeReceipt(receipt);
   return changeHead(
     db,
-    (head, runtime) => {
+    (head, runtime, ledger) => {
       const { key } = normalized;
       const actorId = key.actorId;
       const body = runtime.state.bodies.get(actorId);
@@ -641,7 +1560,7 @@ function deliverWakeReply(db, receipt, { verifyMockService = false, onBeforeComm
           canonicalEqual(head.holds[key.idempotencyKey].key, key),
         "inactive"
       );
-      if (verifyMockService) verifyAgainstMockService(db, key, normalized);
+      if (verifyMockService) verifyAgainstMockService(db, key, normalized, null, head, ledger);
       try {
         logos.compileSource(normalized.program);
       } catch {
@@ -694,7 +1613,7 @@ function deliverCompilerReply(db, receipt, { verifyMockService = false, onBefore
   const normalized = validateCompilerReceipt(receipt);
   return changeHead(
     db,
-    (head, runtime) => {
+    (head, runtime, ledger) => {
       const { key } = normalized;
       const actorId = key.actorId;
       const body = runtime.state.bodies.get(actorId);
@@ -708,7 +1627,9 @@ function deliverCompilerReply(db, receipt, { verifyMockService = false, onBefore
           canonicalEqual(head.holds[key.idempotencyKey].key, key),
         "inactive"
       );
-      if (verifyMockService) verifyAgainstMockService(db, key, normalized);
+      if (verifyMockService || hasManualControl(head.format)) {
+        verifyAgainstMockService(db, key, normalized, null, head, ledger);
+      }
       slot.status = "ready";
       slot.receipt = deepClone(normalized);
       return deepClone(key);
@@ -725,7 +1646,12 @@ function projectLocalReadOnly(state, spawns, bodyId) {
 // size check may rebuild this projection, never re-run a policy or a world step.
 function projectOutcomes(head, runtime) {
   const projected = { ...head, wakes: { ...head.wakes } };
-  if (head.nativeHistory) projected.nativeHistory = head.nativeHistory.slice();
+  const pendingTurns = [];
+  if (hasLedgerStorage(head.format)) {
+    projected.historyLedger = deepClone(head.historyLedger);
+  } else if (head.nativeHistory) {
+    projected.nativeHistory = head.nativeHistory.slice();
+  }
   for (const [actorId, current] of Object.entries(head.wakes)) {
     if (current?.status !== "settled" || current.vmError) continue;
     const slot = { ...current };
@@ -735,14 +1661,14 @@ function projectOutcomes(head, runtime) {
       const run = slot.native;
       requireCondition(proc && runtime.wakes.get(actorId) === run.installation, "lost native installation");
       const result = native.terminal(proc, run.startedTick, runtime.state.tick);
-      if (result) closeNative(projected, slot, result);
+      if (result) closeNative(projected, slot, result, pendingTurns);
     }
     if (proc?.status === "fault" && proc.error) slot.vmError = proc.error;
   }
-  return projected;
+  return { projected, pendingTurns };
 }
 
-function finishTick(head, runtime, changed, priorReturns) {
+function finishTick(head, runtime, changed, priorReturns, pendingTurnsOut) {
   function fault(id) {
     logos.confineProcFault(runtime.procs.get(id), "runtime_checkpoint_capacity");
     if (priorReturns.has(id)) runtime.returns.set(id, priorReturns.get(id));
@@ -760,10 +1686,12 @@ function finishTick(head, runtime, changed, priorReturns) {
   for (;;) {
     const checkpoint = logos.saveRuntimeCheckpoint(runtime);
     if (Buffer.byteLength(checkpoint) <= logos.MAX_RUNTIME_BYTES) {
-      const projected = projectOutcomes(head, runtime);
+      const { projected, pendingTurns } = projectOutcomes(head, runtime);
+      const turnsFit = pendingTurns.every((row) => Buffer.byteLength(row.turnJson, "utf8") <= MAX_ENVELOPE_BYTES);
       projected.runtimeCheckpoint = checkpoint;
-      if (Buffer.byteLength(encodeEnvelope(projected)) <= MAX_ENVELOPE_BYTES) {
+      if (turnsFit && Buffer.byteLength(encodeEnvelope(projected)) <= MAX_ENVELOPE_BYTES) {
         Object.assign(head, projected);
+        pendingTurnsOut.push(...pendingTurns);
         return;
       }
     }
@@ -822,7 +1750,7 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
 
   return changeHead(
     db,
-    (head, runtime) => {
+    (head, runtime, _ledger, pendingTurns) => {
       const openingTick = runtime.state.tick;
       const beforeViews = new Map();
       const actionsBefore = new Map();
@@ -906,6 +1834,9 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
             kind: "compiler_proposal",
             mockUnits: 1,
             reservedAtTick: startedAt,
+            ...(hasLedgerStorage(head.format)
+              ? { requestDigest: world.sha256Hex(world.canonicalJson(request)), requestMode: "inline" }
+              : {}),
           };
           head.compilers[actorId] = {
             status: "staged",
@@ -985,6 +1916,9 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
             actor: body.id,
             tick: runtime.state.tick,
             wakeEpoch: head.wakeEpochs[body.id],
+            ...(hasManualControl(head.format) ? {
+              source: head.holds[head.wakes[body.id].key.idempotencyKey].source,
+            } : {}),
             result: deepClone(body.lastResult),
           });
         }
@@ -1022,7 +1956,7 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
         }
       }
 
-      finishTick(head, runtime, changed, priorReturns);
+      finishTick(head, runtime, changed, priorReturns, pendingTurns);
       return {
         tick: runtime.state.tick,
         consumedWakes: [...consumedWakeIds].sort(),
@@ -1064,35 +1998,122 @@ function recover(db, { onBeforeCommit = null } = {}) {
 }
 
 function inspectStore(db) {
-  const { head, runtime } = readHeadInTx(db);
-  return { head, runtime };
+  return withReadTx(db, () => {
+    const { head, runtime, ledger } = readStateInTx(db);
+    return {
+      head,
+      runtime,
+      nativeHistory: ledger ? deepClone(ledger.turns) : deepClone(head.nativeHistory ?? []),
+    };
+  });
 }
 
 function inspectCreatureView(db, actorId) {
-  const { head, runtime } = readHeadInTx(db);
-  requireCondition(runtime.state.bodies.has(actorId), `Unknown actor: ${actorId}`);
-  return world.deepFreeze({
-    view: projectLocalReadOnly(runtime.state, runtime.spawns, actorId),
-    sensed: deepClone(head.sensedEdges[actorId]),
+  return withReadTx(db, () => {
+    const { runtime, head } = readStateInTx(db);
+    requireCondition(runtime.state.bodies.has(actorId), `Unknown actor: ${actorId}`);
+    return world.deepFreeze({
+      view: projectLocalReadOnly(runtime.state, runtime.spawns, actorId),
+      sensed: deepClone(head.sensedEdges[actorId]),
+    });
+  });
+}
+
+function listNativeHistory(db, { actorId = null } = {}) {
+  return withReadTx(db, () => {
+    const { head, runtime, ledger } = readStateInTx(db);
+    if (actorId !== null) {
+      requireCondition(isNonEmptyString(actorId) && runtime.state.bodies.has(actorId), "Unknown actor");
+    }
+    const turns = ledger ? ledger.turns : (head.nativeHistory ?? []);
+    return actorId === null
+      ? deepClone(turns)
+      : deepClone(turns.filter((turn) => turn.key.actorId === actorId));
   });
 }
 
 function listMockAcceptances(db) {
-  return db
-    .prepare("SELECT seq, idempotency_key, kind, binding, request, receipt FROM mock_service ORDER BY seq ASC")
-    .all()
-    .map((row) => ({
-      seq: row.seq,
-      idempotencyKey: row.idempotency_key,
-      kind: row.kind,
-      binding: world.parseStrictJson(row.binding, MAX_ENVELOPE_BYTES),
-      request: world.parseStrictJson(row.request, MAX_ENVELOPE_BYTES),
-      receipt: world.parseStrictJson(row.receipt, MAX_ENVELOPE_BYTES),
-    }));
+  return withReadTx(db, () => {
+    const { head, ledger } = readStateInTx(db);
+    if (!hasLedgerStorage(head.format)) {
+      return db
+        .prepare("SELECT seq, idempotency_key, kind, binding, request, receipt FROM mock_service ORDER BY seq ASC")
+        .all()
+        .map((row) => ({
+          seq: row.seq,
+          idempotencyKey: row.idempotency_key,
+          kind: row.kind,
+          binding: world.parseStrictJson(row.binding, MAX_ENVELOPE_BYTES),
+          request: world.parseStrictJson(row.request, MAX_ENVELOPE_BYTES),
+          receipt: world.parseStrictJson(row.receipt, MAX_ENVELOPE_BYTES),
+        }));
+    }
+    return db
+      .prepare("SELECT seq, idempotency_key, kind, binding, request, request_ref, receipt FROM mock_service ORDER BY seq ASC")
+      .all()
+      .map((row) => {
+        const binding = world.parseStrictJson(row.binding, MAX_ENVELOPE_BYTES);
+        const bindingKey = row.kind === "wake_intent" ? validateWakeKey(binding) : validateCompilerKey(binding);
+        const hold = head.holds[row.idempotency_key];
+        requireCondition(
+          Boolean(hold) &&
+            hold.kind === row.kind &&
+            hold.source !== "human" &&
+            bindingKey.idempotencyKey === row.idempotency_key &&
+            bindingKey.kind === row.kind &&
+            bindingKey.incarnationId === head.incarnationId &&
+            bindingKey.runGeneration === head.runGeneration &&
+            ledger.byActor.has(bindingKey.actorId) &&
+            canonicalEqual(hold.key, bindingKey) &&
+            row.binding === world.canonicalJson(hold.key),
+          "Invalid mock_service binding"
+        );
+        requireCondition((row.request !== null) !== (row.request_ref !== null), "Invalid mock_service request storage");
+        let request;
+        if (hold.requestMode === "ref") {
+          requireCondition(
+            row.request_ref !== null && row.request === null && row.kind === "wake_intent",
+            "Invalid mock_service request_ref storage"
+          );
+          request = resolveMockRequestRef(row.request_ref, bindingKey, head, ledger, "Invalid mock_service request_ref").request;
+        } else {
+          requireCondition(
+            hold.requestMode === "inline" && row.request !== null && row.request_ref === null,
+            "Invalid mock_service inline request storage"
+          );
+          request = world.parseStrictJson(row.request, MAX_ENVELOPE_BYTES);
+          requireCondition(
+            row.request === world.canonicalJson(request) && world.sha256Hex(row.request) === hold.requestDigest,
+            "Invalid mock_service inline request digest"
+          );
+        }
+        const receipt = world.parseStrictJson(row.receipt, MAX_ENVELOPE_BYTES);
+        requireCondition(
+          isPlainObject(receipt) && Object.hasOwn(receipt, "key") && canonicalEqual(receipt.key, hold.key),
+          "Invalid mock_service receipt binding"
+        );
+        return {
+          seq: row.seq,
+          idempotencyKey: row.idempotency_key,
+          kind: row.kind,
+          binding,
+          request,
+          receipt,
+        };
+      });
+  });
 }
 
 module.exports = {
   DISPATCHER_FORMAT,
+  CONTROL_FORMAT,
+  DISPATCHER_LEDGER_FORMAT,
+  CONTROL_LEDGER_FORMAT,
+  replayControl,
+  inspectControl,
+  requestControl,
+  releaseControl,
+  submitHumanRun,
   openStore,
   initStore,
   isVmActive,
@@ -1108,6 +2129,7 @@ module.exports = {
   recover,
   inspectStore,
   inspectCreatureView,
+  listNativeHistory,
   listMockAcceptances,
   validateWakeKey,
   validateCompilerKey,
