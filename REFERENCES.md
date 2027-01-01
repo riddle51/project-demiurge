@@ -20,3 +20,8 @@
 | SWI_POST | Project Demiurge, [Post-SWM SWI study](https://github.com/riddle51/project-demiurge/blob/4ca4181553bec359f72d11923603240cd4c5412a/reports/research/2026-12-04-semantic-world-interface-post-swm/README.md). |
 | MLIR_FULL | LLVM, [MLIR Dialect Conversion](https://mlir.llvm.org/docs/DialectConversion/) and [LLVM 19.1.7 conversion driver](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/mlir/lib/Transforms/Utils/DialectConversion.cpp#L2214). |
 | SMCALFLOW_REV | Semantic Machines et al., [Task-Oriented Dialogue as Dataflow Synthesis](https://aclanthology.org/2020.tacl-1.36/), TACL 2020. |
+| ATT_DELTA | Project Demiurge, [deterministic-attention](https://github.com/riddle51/project-demiurge/blob/94a204f0c0ae80b0e89423ea711c8b01870f461a/reports/research/2026-12-03-deterministic-attention/decision.md). |
+| ATT_DYNAMIC | Project Demiurge, [dynamic-attention](https://github.com/riddle51/project-demiurge/blob/e9461913803cceb3a31cdb644e6b67d5c3225d0d/reports/research/2026-12-03-dynamic-attention/decision.md). |
+| ATT_FOVEA | Project Demiurge, [foveated-perception](https://github.com/riddle51/project-demiurge/blob/630c78f6cdde84a76e82513ca79eaed9e935dd25/reports/research/2026-12-03-foveated-perception/decision.md). |
+| CACHE_STAGE0 | Project Demiurge, [context-cache-pareto-frontier](https://github.com/riddle51/project-demiurge/blob/cda5497272a7abf3c0bad1c9d455c4e79e44e17c/reports/research/2026-12-08-context-cache-pareto-frontier/REPORT.md). |
+| SWM_V2_LOCAL | Project Demiurge, [Semantic World Model v2](docs/semantic-world-model.md), 83da2f2d. |
