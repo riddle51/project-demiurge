@@ -2458,6 +2458,31 @@ function recover(db, { onBeforeCommit = null } = {}) {
   );
 }
 
+// Original project research projection. Keep archive verification and all UI reads
+// on one SQLite snapshot. The event tail never becomes part of the live state.
+function inspectResearchView(db, actorId, actors) {
+  return withReadTx(db, () => {
+    const { head, runtime, archiveCursor } = readStateInTx(db);
+    const { state } = runtime;
+    let events;
+    if (hasPartitionedWorld(head.format)) {
+      liveStore.verifyWorldArchiveInTx(db, runtime, archiveCursor);
+      events = db.prepare("SELECT entry FROM world_events WHERE seq <= ? ORDER BY seq DESC LIMIT 10")
+        .all(archiveCursor.events.count).reverse().map(row => JSON.parse(row.entry));
+    } else {
+      events = state.events.slice(-10);
+    }
+    const status = controlState(head, runtime, actorId);
+    const view = status.waiting === "dead" ? null :
+      status.view ?? projectLocalReadOnly(state, runtime.spawns, actorId);
+    const controls = actors.map(actor => {
+      const { waiting, requested } = actor === actorId ? status : controlState(head, runtime, actor);
+      return { actor, waiting, requested };
+    });
+    return { state, status, view, controls, events, settlements: head.settledLog.slice(-12) };
+  });
+}
+
 function inspectStore(db) {
   return withReadTx(db, () => {
     const { head, runtime, archiveCursor, ledger } = readStateInTx(db);
@@ -2648,6 +2673,7 @@ module.exports = {
   stepOfflineBatch,
   recover,
   inspectStore,
+  inspectResearchView,
   inspectCreatureView,
   listNativeHistory,
   listMockAcceptances,

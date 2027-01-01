@@ -88,6 +88,7 @@ function projectView(simObs, spawn, options = {}) {
       dx: t.dx,
       dz: t.dz,
       terrain: t.terrain,
+      ...(t.slots !== undefined ? { slots: t.slots } : {}),
       walkable: t.terrain !== "w" && !blockedLocal.has(`${t.dx},${t.dz}`),
     }))
     .sort((a, b) => a.dz - b.dz || a.dx - b.dx);
@@ -155,6 +156,8 @@ function projectView(simObs, spawn, options = {}) {
       entry.qty = it.qty;
       if (it.methods) {
         entry.methods = it.methods.slice();
+      }
+      if (it.uses !== undefined) {
         entry.uses = it.uses;
         entry.reach = it.reach;
         entry.maxUses = it.maxUses;
@@ -177,6 +180,7 @@ function projectView(simObs, spawn, options = {}) {
   };
 
   if (mfg) {
+    if (items.some(i => i.methods?.includes("place"))) selfObj.placement = "item.place(dx, dz)";
     selfObj.busy = Boolean(simObs.self.busy);
     selfObj.busyUntil = simObs.self.busyUntil;
     selfObj.workshop = { ref: "self:workshop", methods: ["propose", "craft"] };

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Genesis · 果园工作台</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:16px;max-width:850px;color:#183e34;background:#f4f3e9;font:16px/1.55 system-ui,sans-serif}
+header,nav,#acts,#bag{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header{justify-content:space-between}
+h1{font-size:22px;margin:0}
+small,summary{color:#48645c}
+button,summary{font:inherit;cursor:pointer;min-height:44px;padding:9px 13px}
+button{background:white;color:inherit;border:1px solid #b2c7b9;border-radius:12px}
+button.on,#step{background:#195843;color:white}
+button:disabled{opacity:.55;cursor:default}
+nav{margin:14px 0}
+main,details{border-radius:18px;background:white;padding:15px;margin:12px 0}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;max-width:335px;margin:auto}
+#places{display:flex;gap:5px;flex-wrap:wrap}
+#grid button{padding:0;line-height:1.15;border:1px solid #8aa899}
+#grid button[aria-pressed=true]{outline:3px solid #bf671c}
+#grid div,#grid button{display:grid;place-content:center;text-align:center;aspect-ratio:1;border-radius:12px;background:#eaf2df;font-size:14px}
+#grid .fog{background:#f5f6f3}
+#grid .pile{background:#f5e8c9}
+#grid .me{background:#195843;color:white}
+#grid .fruit{background:#ffd7c4}
+#meter,#state{font-weight:650}
+#last{color:#975213}
+#bag,#acts,#last{margin-top:10px}
+#bag span{background:#f2efdc;padding:3px 7px;border-radius:6px}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:12px}
+#pad :first-child{grid-column:2}
+#pad :nth-child(2){grid-column:1}
+#pad :last-child{grid-column:2}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+summary{padding-left:0}
+@media(max-width:650px){main{display:block}#grid{max-width:265px;margin-bottom:10px}body{padding:10px}button{padding:8px 11px}nav{gap:5px}}
+</style>
+<header><h1 id="name">果园工作台</h1><strong id="tick"></strong></header>
+<small>本机存档 · 固定脚本 · 模拟编译 · 无真实模型</small>
+<nav id="bar"></nav>
+<div id="state" role="status"></div>
+<main>
+<section><div id="grid"></div><div id="target"></div><div id="places"></div><small>局部视野 · 上北下南 · 沙色为堆位</small></section>
+<section><div id="meter"></div><div id="bag"></div><div id="last"></div>
+<div id="pad"></div><div id="acts"></div></section>
+</main>
+<small>接管后点击动作推进一拍。程序收尾或制作时，继续推进即可。切换视角保留原接管，交还后脚本会在空闲时接手。</small>
+<details><summary>局部观测原文</summary><pre id="local"></pre></details>
+<details><summary>研究者全局 · 三体与结算来源</summary><pre id="actors"></pre><pre id="log"></pre>
+<details><summary>地图、物品与近期事件</summary><pre id="raw"></pre></details></details>
+<script>
+const $=id=>document.getElementById(id);
+const labels={fiber:"纤维",stick:"木枝",harvest_hook:"采果钩",berry:"果",stone:"石",creature:"同伴",corpse:"遗体",bush:"果丛"};
+const item=n=>(labels[n.kind]||n.kind)+(n.qty>1?"×"+n.qty:"");
+const waits={vm_active:"程序收尾",compiler_staged:"等待编译",craft:"制作中",wake_ready:"等待执行",dead:"已死亡"};
+const fmt=n=>Number(n.toFixed(1));
+let data,busy=false;
+async function run(op,id=data?.id||"A") {
+  if(busy)return;
+  busy=true;
+  document.querySelectorAll("button").forEach(b=>b.disabled=true);
+  try{
+    const result=await fetch(location.pathname,{method:"POST",headers:{"X-Command":JSON.stringify({
+      op,id,tick:data?.tick,token:data?.token,version:data?.version
+    })}});
+    if(!result.ok)throw Error();
+    data=await result.json();
+    draw();
+  }catch{
+    $("state").textContent="状态已变化或连接中断。刷新核对存档，勿重复提交。";
+  }finally{busy=false}
+}
+function button(parent,text,op,active=false,id){
+  const b=document.createElement("button");
+  b.textContent=text;b.className=active?"on":"";
+  b.disabled=!op;b.onclick=()=>run(op,id);$(parent).append(b);return b;
+}
+function draw(){
+  const {id,tick,view,controls,actions,global:g,mode}=data;
+  for(const key of ["bar","grid","acts","pad","meter","last","bag","target","places"])$(key).replaceChildren();
+  $("name").textContent=mode==="archive"?"Archive v3":mode==="inventory"?"库存取放":mode==="cross"?"十字果园":"拥挤果园";
+  $("tick").textContent="已保存 · T"+tick;
+  for(const c of controls)button("bar",c.actor,"view",id===c.actor,c.actor);
+  const {waiting,requested}=controls.find(c=>c.actor===id);
+  const human=requested==="human";
+  button("bar",human?"交还":"接管",human?"release":view?"takeover":null);
+  button("bar","推进一拍","step").id="step";
+  $("state").textContent=id+" · "+(human?"人工":"模拟")+" · "+(waits[waiting]||waiting||(human?"请选择动作":"可接管"));
+  $("local").textContent=JSON.stringify(view,null,2);
+  if(view){
+    const {self:s,nearby,tiles}=view;
+    const inventory=mode==="inventory" || mode==="archive";
+    if(inventory)$("target").textContent="点脚下或相邻格查看库存。接管后可整件放置，尝试满格也耗一拍。";
+    for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++){
+      const here=n=>n.dx===x&&n.dz===z;
+      const tile=tiles.find(here),ns=nearby.filter(here),n=ns.find(t=>["corpse","creature","bush"].includes(t.kind))||ns[0];
+      const selectable=inventory && tile?.slots>0 && Math.abs(x)+Math.abs(z)<=1;
+      const cell=document.createElement(selectable?"button":"div");
+      cell.className=!tile?"fog":!x&&!z?"me":n?.kind==="bush"?"fruit":tile.terrain==="P"?"pile":"";
+      cell.textContent=!x&&!z?id+(ns.length?" +"+ns.length:""):n?(n.kind==="bush"?"果 "+n.count:item(n))+(ns.length>1?" +"+(ns.length-1):""):tile?.terrain==="P"?"堆":"";
+      if(selectable){
+        const pos=x<0?"西":x>0?"东":z<0?"北":z>0?"南":"脚下";
+        const contents=ns.filter(t=>t.qty!==undefined && !t.contained);
+        const label=pos+(tile.slots===4?"堆":"地面")+" "+contents.length+"/"+tile.slots;
+        cell.setAttribute("aria-label",label);
+        cell.setAttribute("aria-pressed","false");
+        if(cell.textContent)cell.append(document.createElement("br"));
+        cell.append((tile.slots===4?"堆 ":"")+contents.length+"/"+tile.slots);
+        cell.onclick=()=>{
+          $("grid").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===cell)));
+          $("target").textContent=label+" · "+(contents.map(t=>item(t)+" "+t.ref).join("、")||"空")+
+            (contents.length>=tile.slots?" · 已满，尝试仍耗一拍":"");
+          $("places").replaceChildren();
+          s.items.forEach((it,i)=>{
+            const op="place/"+i+"/"+x+","+z;
+            if(actions.includes(op))button("places",(tile.slots===4?"存入 ":"放下 ")+item(it)+" "+it.ref,op);
+          });
+        };
+      }
+      $("grid").append(cell);
+    }
+    $("meter").textContent="能量 "+fmt(s.E)+" · 有效容量 C "+fmt(s.C)+" · 背包 "+s.bagUsed+"/"+s.bagLimit+(s.hungry?" · 饥饿":"");
+    for(const it of s.items){
+      const tag=document.createElement("span");tag.textContent=item(it);$("bag").append(tag);
+    }
+    if(s.last)$("last").textContent="上次 "+s.last.op+" · "+(s.last.reason||s.last.status||(s.last.ok?"成功":"失败"));
+    if(s.last?.op==="place"){
+      const seen=nearby.find(t=>t.ref===s.last.itemRef);
+      $("last").textContent=s.last.ok
+        ? "放置阶段成功 · "+s.last.itemRef+" · "+(seen?"当前可见 ("+seen.dx+","+seen.dz+")":"当前未见")+"，拍末可能挤移"
+        : "放置失败 · "+(s.last.reason==="full"?"格已满":s.last.reason);
+    }
+    if(actions.length){
+      for(const [op,label] of Object.entries({north:"北",west:"西",wait:"等",east:"东",south:"南"}))
+        button("pad",label,actions.includes(op)&&op);
+      for(const op of actions){
+        const i=Number(op.replace(/\D/g,"")),n=nearby[i];
+        if(op==="bind")button("acts","制作采果钩",op);
+        else if(op.startsWith("eat"))button("acts","吃果",op);
+        else if(/^(take|reap)/.test(op)){
+          const pos=(n.dx<0?"西":n.dx>0?"东":"")+(n.dz<0?"北":n.dz>0?"南":"");
+          button("acts",(op.startsWith("reap")?"钩取":"取")+(n.contained?"遗体内":"")+item(n)+" · "+(pos||"脚下")+" "+n.ref,op);
+        }
+      }
+    }
+  }
+  $("actors").textContent=g.bodies.map(b=>{
+    const c=controls.find(c=>c.actor===b.id);
+    return b.id+" ("+b.x+","+b.z+") E "+fmt(b.E)+" S "+fmt(b.S)+" · "+(c.requested==="human"?"人工":"模拟")+" · "+(waits[c.waiting]||c.waiting||"空闲");
+  }).join("\n");
+  $("log").textContent=g.settlements.slice().reverse().map(r=>"T"+r.tick+" "+r.actor+" "+(r.source==="human"?"人工":"模拟")+" #"+r.wakeEpoch+" "+r.result?.op+" "+(r.result?.reason||r.result?.status||"")).join("\n");
+  $("raw").textContent=JSON.stringify(g,null,2);
+  document.body.dataset.version=data.version;
+}
+run("view");
+</script></html>
