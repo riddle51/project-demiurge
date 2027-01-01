@@ -61,7 +61,7 @@ summary{cursor:pointer}
 </style>
 <main>
 <header><div><small>GENESIS / 02</small><h1>十字果林</h1></div>
-<select id="mode" aria-label="场景"><option>十字果林 · 新规则</option><option>历史 · 连续行动</option><option>历史 · 单次行动</option><option>离线例景 · 拥挤</option><option>初版 · 旧规则</option></select></header>
+<select id="mode" aria-label="场景"><option>十字果林 · 新规则</option><option>历史 · 连续行动</option><option>历史 · 单次行动</option><option>离线例景 · 拥挤</option><option>初版 · 旧规则</option><option>离线候选 · 满包存取</option></select></header>
 <nav><strong id="clock"></strong><button id="run" class="on"></button><button id="next"></button><button id="reset">新局</button></nav>
 <div id="layout">
 <section>
@@ -1056,6 +1056,15 @@ function groundLimits(state) {
   return piles;
 }
 
+function placementEnabled(state) {
+  const study = state.config.cellCapacityStudy;
+  return study?.version === "slots-v3" && study.placement === true;
+}
+
+function canPlace(body) {
+  return body.grants.pickup === true && body.grants.place === true;
+}
+
 function usesCorpses(state) {
   const version = state.config.cellCapacityStudy?.version;
   return version === "slots-v2" || version === "slots-v3";
@@ -1199,7 +1208,24 @@ function checkInventorySlot(state, id, item) {
   return false;
 }
 
+// New opt-in scenes only. Check both config and effective checkpoint fields.
+function verifyPlacementRanges(state) {
+  const { contact = 1, visibility = 2, bodies } = state.config;
+  const valid = n => Number.isSafeInteger(n) && n >= 0;
+  if (!valid(contact) || !valid(visibility) ||
+      state.contact !== contact || state.visibility !== visibility) {
+    throw new Error("Invalid placement range");
+  }
+  const ranges = new Map(bodies.map(b => [b.id, b.visibility === undefined ? visibility : b.visibility]));
+  for (const [id, body] of state.bodies) {
+    if (!valid(body.visibility) || body.visibility !== ranges.get(id)) {
+      throw new Error("Invalid placement range");
+    }
+  }
+}
+
 function verifySlots(state) {
+  if (placementEnabled(state)) verifyPlacementRanges(state);
   const piles = groundLimits(state);
   if (!piles) return;
   const counts = new Map();
@@ -1257,15 +1283,22 @@ function observe(state, bodyId) {
   const me = state.bodies.get(bodyId);
   if (!me) throw new Error(`Unknown body: ${bodyId}`);
   const refTable = state.refs.get(bodyId);
-  const r = me.visibility;
+  // No in-map tile is farther away than the map's Manhattan diameter.
+  const r = placementEnabled(state) ? Math.min(me.visibility, state.width + state.height - 2) : me.visibility;
   const mfg = Boolean(state.manufacturing?.enabled);
 
+  const placementPiles = placementEnabled(state) ? groundLimits(state) : null;
   const tiles = [];
   for (let z = me.z - r; z <= me.z + r; z++) {
     for (let x = me.x - r; x <= me.x + r; x++) {
       const t = terrainAt(state, x, z);
       if (t && manhattan([me.x, me.z], [x, z]) <= r) {
-        tiles.push({ dx: x - me.x, dz: z - me.z, terrain: t });
+        const tile = { dx: x - me.x, dz: z - me.z, terrain: t };
+        if (placementPiles) {
+          tile.slots = passable(state, x, z) && !corpseAt(state, x, z)
+            ? (placementPiles.has(x + "," + z) ? 4 : 1) : 0;
+        }
+        tiles.push(tile);
       }
     }
   }
@@ -1343,6 +1376,9 @@ function observe(state, bodyId) {
         view.reach = it.tool.reach;
         view.maxUses = it.tool.maxUses;
       }
+    }
+    if (placementPiles && me.alive && canPlace(me)) {
+      view.methods = [...(view.methods || []), "place"];
     }
     return view;
   });
@@ -1697,6 +1733,11 @@ function stepTickImpl(state, policies = {}, options = {}) {
   const moveGroups = new Map();
   const harvestGroups = new Map();
   const pickupGroups = new Map();
+  const placeGroups = new Map();
+  function refusePlace(body, reason) {
+    body.lastResult = { ok: false, op: "place", reason };
+    recordEvent(state, "refused", body.id, { op: "place", reason });
+  }
   const eatList = [];
 
   for (const body of aliveBodies) {
@@ -1878,6 +1919,38 @@ function stepTickImpl(state, policies = {}, options = {}) {
           recipeId: recipe.id,
           signature: recipe.signature,
         });
+        continue;
+      }
+
+      if (method === "place" && placementEnabled(state)) {
+        if (!canPlace(body)) {
+          refusePlace(body, "unauthorized");
+          continue;
+        }
+        if (body.E < state.sliceCost) {
+          refusePlace(body, "no_energy");
+          continue;
+        }
+        spendEnergy(state, body, state.sliceCost);
+        const item = state.items.get(resolveLocalRef(refTable, "item", carrier));
+        if (item?.loc.kind !== "body" || item.loc.id !== id) {
+          refusePlace(body, "unavailable");
+          continue;
+        }
+        const [dx, dz] = args;
+        if (args.length !== 2 || !Number.isInteger(dx) || !Number.isInteger(dz) ||
+            !(Math.abs(dx) + Math.abs(dz) <= Math.min(1, state.contact, body.visibility))) {
+          refusePlace(body, "inaccessible");
+          continue;
+        }
+        const x = startX + dx, z = startZ + dz;
+        if (!passable(state, x, z) || corpseAt(state, x, z)) {
+          refusePlace(body, "blocked");
+          continue;
+        }
+        const key = posKey(x, z);
+        if (!placeGroups.has(key)) placeGroups.set(key, []);
+        placeGroups.get(key).push({ body, item, carrier, startX, startZ, x, z });
         continue;
       }
 
@@ -2144,7 +2217,21 @@ function stepTickImpl(state, policies = {}, options = {}) {
     }
   }
 
-  // 3c. Pickup contention groups
+  // 3c. Place before pickup, using slots free after any interventions. No displacement
+  // and no same-tick take of a newly placed item (pickup targets already bound).
+  const placePiles = placeGroups.size ? groundLimits(state) : null;
+  for (const [key, contenders] of placeGroups) {
+    for (const { body, item, carrier, x, z } of orderContenders(state, `place:${key}`, contenders)) {
+      if (!freeGroundSlot(state, placePiles, x, z)) {
+        refusePlace(body, "full");
+        continue;
+      }
+      item.loc = { kind: "ground", x, z };
+      body.lastResult = { ok: true, op: "place", itemRef: carrier, type: item.type };
+      recordEvent(state, "placed", body.id, { item: item.id, x, z, qty: item.qty });
+    }
+  }
+
   for (const [worldItemId, contenders] of pickupGroups.entries()) {
     const ordered = orderContenders(state, `item:${worldItemId}`, contenders);
     for (const entry of ordered) {
@@ -2796,6 +2883,7 @@ function fingerprint(state, { labelInvariant = false } = {}) {
   }
   const piles = groundLimits(state);
   if (piles) payload.cellCapacityStudy = { version: state.config.cellCapacityStudy.version, piles: [...piles].sort() };
+  if (placementEnabled(state)) payload.cellCapacityStudy.placement = true;
   return fnv1a32(JSON.stringify(payload));
 }
 
@@ -3075,10 +3163,16 @@ const cross = require("./cross.json");
 function scenario(mode) {
   const config=structuredClone(cross);
   if (mode==="legacy") return config;
-  if (!["cross","crowd"].includes(mode)) throw Error("Unknown scenario");
+  if (!["cross","crowd","placement"].includes(mode)) throw Error("Unknown scenario");
   config.hungerProjection=true;
-  const piles=mode==="cross" ? [{x:3,z:2},{x:2,z:3},{x:6,z:3}] : [{x:5,z:2}];
+  const piles=mode!=="crowd" ? [{x:3,z:2},{x:2,z:3},{x:6,z:3}] : [{x:5,z:2}];
   config.cellCapacityStudy={version:"slots-v3",piles};
+  if (mode==="placement") {
+    config.cellCapacityStudy.placement=true;
+    for (const body of config.bodies) body.grants={...body.grants,place:true};
+    config.items.push(...["fiber","stick","stone","berry"].map((type,i)=>
+      ({id:"held-"+i,type,qty:i===0?3:1,holder:"A"})));
+  }
   for (const {x,z} of piles) {
     const row=config.map[z];
     config.map[z]=row.slice(0,x)+"P"+row.slice(x+1);
@@ -3100,7 +3194,7 @@ function scenario(mode) {
 }
 
 function category(item) {
-  if (item.tool || item.methods?.length || item.type === "harvest_hook") return "工具";
+  if (item.tool || item.methods?.includes("reap") || item.type === "harvest_hook") return "工具";
   if (["stick", "fiber"].includes(item.type)) return "材料";
   return item.type === "berry" ? "食物" : "未知";
 }
@@ -3129,6 +3223,13 @@ function choices(obs) {
     }
   }
   for (const it of obs.inventory) {
+    if (it.methods?.includes("place")) {
+      for (const tile of obs.tiles) {
+        if (tile.slots && distance(tile)<=cross.contact)
+          actions["place/"+it.ref+"/"+tile.dx+","+tile.dz] =
+            {op:"invoke",carrier:it.ref,method:"place",args:[tile.dx,tile.dz]};
+      }
+    }
     if (it.type === "berry") actions["eat/"+it.ref] = { op:"eat", itemRef:it.ref };
   }
   const parts = ["stick","fiber"].map(type => obs.inventory.find(it => it.type === type));
@@ -3221,7 +3322,7 @@ const $=id=>document.getElementById(id);
 let mode="cross";
 const sessions=new Map([[mode,create(mode)]]);
 let game=sessions.get(mode), player="A", timer=null, focus=null, feedback="", index=0, trace=null, frames=[];
-const names={fiber:"纤维",stick:"木枝",berry:"果",harvest_hook:"采果钩"};
+const names={stone:"石块",fiber:"纤维",stick:"木枝",berry:"果",harvest_hook:"采果钩"};
 const directions={north:"北",west:"西",wait:"等",east:"东",south:"南"};
 const title=it=>names[it.type] || it.type;
 const itemLabel=it=>category(it)+" · "+title(it)+" ×"+it.qty+" "+(it.ref||it.id);
@@ -3259,10 +3360,11 @@ function receipt(old,now){
   if (!after) return "已死亡";
   const r=after.lastResult;
   if (!r || after.busy) return "";
-  const verbs={move:"移动",harvest:"采果",pickup:"拾取",eat:"进食",reap:"钩取",propose:"制造"};
+  const verbs={place:"放置",move:"移动",harvest:"采果",pickup:"拾取",eat:"进食",reap:"钩取",propose:"制造"};
   const reasons={blocked:"受阻",depleted:"无果",conflict:"争用",no_energy:"精力不足",
     inaccessible:"无法触及",full:"已满",capacity:"负重已满",unavailable:"不可用"};
   if (!r.ok) return (verbs[r.op]||r.op)+"失败 · "+(reasons[r.reason]||r.reason);
+  if (r.op==="place") return "已放置 "+itemLabel(old.inventory.find(it=>it.ref===r.itemRef))+" · 同拍死亡可能挤移，请查看拍末位置";
   if (r.op==="eat") return "精力 "+delta(after.E-before.E)+
     (after.C!==before.C?"　上限 "+delta(after.C-before.C):"");
   if (r.op==="pickup") {
@@ -3308,7 +3410,7 @@ $("mode").onchange=()=>{
   const selected=$("mode").selectedIndex;
   trace=traces[selected-1] || null;
   if (!trace) {
-    mode=({0:"cross",3:"crowd",4:"legacy"})[selected];
+    mode=({0:"cross",3:"crowd",4:"legacy",5:"placement"})[selected];
     if (!sessions.has(mode)) sessions.set(mode,create(mode));
     game=sessions.get(mode);
     take(game.view("A").obs?"A":null);
@@ -3344,7 +3446,7 @@ function drawBoard(v){
   const entities=[
     ...bodies.map(b=>b.corpse?[b,"尸","pawn corpse","尸体 "+(b.id||b.ref)]:[b,b.id||"人","pawn"+(b.id===player?"":" peer"),"个体 "+(b.id||b.ref)]),
     ...bushes.map(b=>[b,b.berries,"plant"+(b.berries?"":" empty"),"果丛 "+(b.id||b.ref)+" ×"+b.berries]),
-    ...items.map(i=>[i,({fiber:"丝",stick:"枝",berry:"果",harvest_hook:"钩"})[i.type]||"?","",(i.contained?"尸内 ":"地面 ")+itemLabel(i)])
+    ...items.map(i=>[i,({stone:"石",fiber:"丝",stick:"枝",berry:"果",harvest_hook:"钩"})[i.type]||"?","",(i.contained?"尸内 ":"地面 ")+itemLabel(i)])
   ];
   const board=$("board");
   board.style.gridTemplateColumns="repeat("+v.map[0].length+",1fr)";
@@ -3446,6 +3548,14 @@ function render(){
       if (directions[key]) continue;
       const [verb,ref,tool]=key.split("/");
       const target=[...o.bushes,...o.items,...o.inventory].find(t=>t.ref===ref);
+      if (verb==="place") {
+        const [dx,dz]=v.actions[key].args;
+        if (selected({dx,dz})) {
+          const pile=o.tiles.find(t=>t.dx===dx&&t.dz===dz).slots===4;
+          button("actions",(pile?"存入 ":"放下 ")+itemLabel(target)+" → ("+focus+")",()=>{stop();advance(key)},true);
+        }
+        continue;
+      }
       if (verb==="pick" && selectedPickup && !selected(target)) continue;
       const label=({pick:(target?.contained?"取尸内":"拾")+(target?title(target)+(target.qty>1?" ×"+target.qty:""):""),eat:"吃果",take:"采果",reap:"钩取",bind:"制造采果钩"})[verb];
       const where=target?.dx==null?"":" ("+(target.dx+s.x)+","+(target.dz+s.z)+")";
@@ -3454,6 +3564,7 @@ function render(){
     $("bag").textContent=o.inventory.length?"持有":"背包空";
     for (const it of o.inventory) button("bag",itemLabel(it),()=>inspect(it));
     $("hint").textContent=(v.tick===0?"先向"+({A:"北",B:"西",C:"东"})[player]+"走一步采果。":"")+"方向键移动，空格暂停或继续。继续时你等待，其他个体固定巡采。木枝 + 纤维可提案制钩（离线模拟审批）。";
+    if (mode==="placement") $("hint").textContent="点脚下或相邻格调查，再点存入或放下。点拾取可取回。指定满格也会耗一拍。";
     if (demo) $("hint").textContent="离线例景 · 其他个体固定等待。按一步，点 (3,2) 调查。交还全局可查看挤移。";
     $("raw").textContent=JSON.stringify(o,null,2);
   } else {

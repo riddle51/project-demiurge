@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let mode="cross";
 const sessions=new Map([[mode,create(mode)]]);
 let game=sessions.get(mode), player="A", timer=null, focus=null, feedback="", index=0, trace=null, frames=[];
-const names={fiber:"纤维",stick:"木枝",berry:"果",harvest_hook:"采果钩"};
+const names={stone:"石块",fiber:"纤维",stick:"木枝",berry:"果",harvest_hook:"采果钩"};
 const directions={north:"北",west:"西",wait:"等",east:"东",south:"南"};
 const title=it=>names[it.type] || it.type;
 const itemLabel=it=>category(it)+" · "+title(it)+" ×"+it.qty+" "+(it.ref||it.id);
@@ -41,10 +41,11 @@ function receipt(old,now){
   if (!after) return "已死亡";
   const r=after.lastResult;
   if (!r || after.busy) return "";
-  const verbs={move:"移动",harvest:"采果",pickup:"拾取",eat:"进食",reap:"钩取",propose:"制造"};
+  const verbs={place:"放置",move:"移动",harvest:"采果",pickup:"拾取",eat:"进食",reap:"钩取",propose:"制造"};
   const reasons={blocked:"受阻",depleted:"无果",conflict:"争用",no_energy:"精力不足",
     inaccessible:"无法触及",full:"已满",capacity:"负重已满",unavailable:"不可用"};
   if (!r.ok) return (verbs[r.op]||r.op)+"失败 · "+(reasons[r.reason]||r.reason);
+  if (r.op==="place") return "已放置 "+itemLabel(old.inventory.find(it=>it.ref===r.itemRef))+" · 同拍死亡可能挤移，请查看拍末位置";
   if (r.op==="eat") return "精力 "+delta(after.E-before.E)+
     (after.C!==before.C?"　上限 "+delta(after.C-before.C):"");
   if (r.op==="pickup") {
@@ -90,7 +91,7 @@ $("mode").onchange=()=>{
   const selected=$("mode").selectedIndex;
   trace=traces[selected-1] || null;
   if (!trace) {
-    mode=({0:"cross",3:"crowd",4:"legacy"})[selected];
+    mode=({0:"cross",3:"crowd",4:"legacy",5:"placement"})[selected];
     if (!sessions.has(mode)) sessions.set(mode,create(mode));
     game=sessions.get(mode);
     take(game.view("A").obs?"A":null);
@@ -126,7 +127,7 @@ function drawBoard(v){
   const entities=[
     ...bodies.map(b=>b.corpse?[b,"尸","pawn corpse","尸体 "+(b.id||b.ref)]:[b,b.id||"人","pawn"+(b.id===player?"":" peer"),"个体 "+(b.id||b.ref)]),
     ...bushes.map(b=>[b,b.berries,"plant"+(b.berries?"":" empty"),"果丛 "+(b.id||b.ref)+" ×"+b.berries]),
-    ...items.map(i=>[i,({fiber:"丝",stick:"枝",berry:"果",harvest_hook:"钩"})[i.type]||"?","",(i.contained?"尸内 ":"地面 ")+itemLabel(i)])
+    ...items.map(i=>[i,({stone:"石",fiber:"丝",stick:"枝",berry:"果",harvest_hook:"钩"})[i.type]||"?","",(i.contained?"尸内 ":"地面 ")+itemLabel(i)])
   ];
   const board=$("board");
   board.style.gridTemplateColumns="repeat("+v.map[0].length+",1fr)";
@@ -228,6 +229,14 @@ function render(){
       if (directions[key]) continue;
       const [verb,ref,tool]=key.split("/");
       const target=[...o.bushes,...o.items,...o.inventory].find(t=>t.ref===ref);
+      if (verb==="place") {
+        const [dx,dz]=v.actions[key].args;
+        if (selected({dx,dz})) {
+          const pile=o.tiles.find(t=>t.dx===dx&&t.dz===dz).slots===4;
+          button("actions",(pile?"存入 ":"放下 ")+itemLabel(target)+" → ("+focus+")",()=>{stop();advance(key)},true);
+        }
+        continue;
+      }
       if (verb==="pick" && selectedPickup && !selected(target)) continue;
       const label=({pick:(target?.contained?"取尸内":"拾")+(target?title(target)+(target.qty>1?" ×"+target.qty:""):""),eat:"吃果",take:"采果",reap:"钩取",bind:"制造采果钩"})[verb];
       const where=target?.dx==null?"":" ("+(target.dx+s.x)+","+(target.dz+s.z)+")";
@@ -236,6 +245,7 @@ function render(){
     $("bag").textContent=o.inventory.length?"持有":"背包空";
     for (const it of o.inventory) button("bag",itemLabel(it),()=>inspect(it));
     $("hint").textContent=(v.tick===0?"先向"+({A:"北",B:"西",C:"东"})[player]+"走一步采果。":"")+"方向键移动，空格暂停或继续。继续时你等待，其他个体固定巡采。木枝 + 纤维可提案制钩（离线模拟审批）。";
+    if (mode==="placement") $("hint").textContent="点脚下或相邻格调查，再点存入或放下。点拾取可取回。指定满格也会耗一拍。";
     if (demo) $("hint").textContent="离线例景 · 其他个体固定等待。按一步，点 (3,2) 调查。交还全局可查看挤移。";
     $("raw").textContent=JSON.stringify(o,null,2);
   } else {
