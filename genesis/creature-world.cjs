@@ -830,6 +830,12 @@ function placementEnabled(state) {
   return study?.version === "slots-v3" && study.placement === true;
 }
 
+// Offline experiment. See reports/genesis-directional-actions.md.
+function directionalTakeEnabled(state) {
+  const study = state.config.cellCapacityStudy;
+  return study?.version === "slots-v3" && study.directionalTake === true;
+}
+
 function canPlace(body) {
   return body.grants.pickup === true && body.grants.place === true;
 }
@@ -994,7 +1000,15 @@ function verifyPlacementRanges(state) {
 }
 
 function verifySlots(state) {
-  if (placementEnabled(state)) verifyPlacementRanges(state);
+  if (placementEnabled(state) || directionalTakeEnabled(state)) verifyPlacementRanges(state);
+  if (directionalTakeEnabled(state)) {
+    const seen = new Set();
+    for (const { x, z } of state.bushes.values()) {
+      const key = posKey(x, z);
+      if (seen.has(key)) throw new Error("Multiple bushes on one cell");
+      seen.add(key);
+    }
+  }
   const piles = groundLimits(state);
   if (!piles) return;
   const counts = new Map();
@@ -1053,7 +1067,7 @@ function observe(state, bodyId) {
   if (!me) throw new Error(`Unknown body: ${bodyId}`);
   const refTable = state.refs.get(bodyId);
   // No in-map tile is farther away than the map's Manhattan diameter.
-  const r = placementEnabled(state) ? Math.min(me.visibility, state.width + state.height - 2) : me.visibility;
+  const r = (placementEnabled(state) || directionalTakeEnabled(state)) ? Math.min(me.visibility, state.width + state.height - 2) : me.visibility;
   const mfg = Boolean(state.manufacturing?.enabled);
 
   const placementPiles = placementEnabled(state) ? groundLimits(state) : null;
@@ -1500,6 +1514,7 @@ function stepTickImpl(state, policies = {}, options = {}) {
   const eatenThisTick = new Map();
 
   const moveGroups = new Map();
+  const directional = directionalTakeEnabled(state);
   const harvestGroups = new Map();
   const pickupGroups = new Map();
   const placeGroups = new Map();
@@ -1809,7 +1824,9 @@ function stepTickImpl(state, policies = {}, options = {}) {
       continue;
     }
 
-    if (!body.grants[intent.op] || (usesCorpses(state) && intent.op === "pickup" && body.grants.pickup !== true)) {
+    const taking = directional && (intent.op === "pickup" || intent.op === "harvest");
+    const strict = taking || (usesCorpses(state) && intent.op === "pickup");
+    if (strict ? body.grants[intent.op] !== true : !body.grants[intent.op]) {
       body.lastResult = { ok: false, op: intent.op, reason: "unauthorized" };
       recordEvent(state, "refused", id, { op: intent.op, reason: "unauthorized" });
       continue;
@@ -1821,6 +1838,16 @@ function stepTickImpl(state, policies = {}, options = {}) {
       continue;
     }
     spendEnergy(state, body, state.sliceCost);
+
+    if (taking && Object.hasOwn(intent, "dir")) {
+      const valid = typeof intent.dir === "string" &&
+        (Object.hasOwn(DIRS, intent.dir) || (intent.op === "pickup" && intent.dir === "here"));
+      if (!valid || Object.keys(intent).length !== 2 || (intent.dir !== "here" && state.contact < 1)) {
+        body.lastResult = { ok: false, op: intent.op, reason: "unavailable" };
+        recordEvent(state, "refused", id, { op: intent.op, reason: "unavailable" });
+        continue;
+      }
+    }
 
     if (intent.op === "move") {
       const d = DIRS[intent.dir];
@@ -2020,6 +2047,18 @@ function stepTickImpl(state, policies = {}, options = {}) {
       const localItemRef = getOrAssignLocalRef(state.refs.get(body.id), "item", item.id);
       body.lastResult = { ok: true, op: "pickup", itemRef: localItemRef, type: item.type };
       recordEvent(state, "picked_up", body.id, { item: item.id, type: item.type });
+    }
+  }
+
+  // Both the next observation and the VM receipt read lastResult. Keep detailed
+  // reasons in the private audit log only, including for guessed/stale refs.
+  if (directional) {
+    for (const body of aliveBodies) {
+      const result = body.lastResult;
+      if (result && !result.ok && ["harvest", "pickup"].includes(result.op) &&
+          !["unauthorized", "no_energy"].includes(result.reason)) {
+        body.lastResult = { ok: false, op: result.op, reason: "unavailable" };
+      }
     }
   }
 
@@ -2653,6 +2692,7 @@ function fingerprint(state, { labelInvariant = false } = {}) {
   const piles = groundLimits(state);
   if (piles) payload.cellCapacityStudy = { version: state.config.cellCapacityStudy.version, piles: [...piles].sort() };
   if (placementEnabled(state)) payload.cellCapacityStudy.placement = true;
+  if (directionalTakeEnabled(state)) payload.cellCapacityStudy.directionalTake = true;
   return fnv1a32(JSON.stringify(payload));
 }
 
@@ -2892,6 +2932,7 @@ module.exports = {
   observe,
   stepTick,
   isReady,
+  directionalTakeEnabled,
   verifyInvariants,
   HUNGER_THRESHOLD_S,
   isHungrySatiety,

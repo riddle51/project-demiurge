@@ -219,10 +219,13 @@ function normalizeInputArg(list) {
   });
 }
 
-function translateIntent(vmIntent, { manufacturing = false } = {}) {
+function translateIntent(vmIntent, { manufacturing = false, directionalTake = false } = {}) {
   if (!vmIntent || vmIntent.op === "wait") return { op: "wait" };
   if (vmIntent.op === "move") return { op: "move", dir: deltaToDir(vmIntent.dir) };
   if (vmIntent.op === "acquire") {
+    if (directionalTake && (vmIntent.kind === "bush" || vmIntent.kind === "ground")) {
+      return { op: vmIntent.kind === "bush" ? "harvest" : "pickup", dir: vmIntent.dir };
+    }
     const t = vmIntent.target;
     if (typeof t === "string" && t.startsWith("b-")) return { op: "harvest", bushRef: t };
     if (typeof t === "string" && t.startsWith("it-")) return { op: "pickup", itemRef: t };
@@ -379,7 +382,8 @@ function stepRuntime(runtime, actorPrograms, {
         procs.set(body.id, proc);
         programSpecs.set(body.id, spec);
       }
-      const step = logosVm.resume(proc, { sense: () => view, allowInvent: false });
+      const directionalTake = world.directionalTakeEnabled(state);
+      const step = logosVm.resume(proc, { sense: () => view, allowInvent: false, directionalTake });
       try {
         validateProcSerializable(proc);
       } catch (err) {
@@ -391,7 +395,7 @@ function stepRuntime(runtime, actorPrograms, {
       }
       if (step.intent) {
         actions.set(body.id, actions.get(body.id) + 1);
-        return translateIntent(step.intent, { manufacturing: mfg });
+        return translateIntent(step.intent, { manufacturing: mfg, directionalTake });
       }
       return idleIntent;
     };

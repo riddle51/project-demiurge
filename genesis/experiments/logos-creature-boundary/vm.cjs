@@ -654,8 +654,16 @@ function resume(proc, host) {
               else if (posArgs.length === 2) intent = { op: "move", dir: [posArgs[0], posArgs[1]] };
               else throw new Error("self.move() takes dir or (dx, dz)");
             } else if (m === "take") {
-              if (posArgs.length !== 1) throw new Error("self.take() takes 1 target");
-              intent = { op: "acquire", target: normalizeRefArg(posArgs[0], line) };
+              if (posArgs.length === 2 && host.directionalTake === true) {
+                const [kind, dir] = posArgs;
+                if ((kind !== "bush" && kind !== "ground") || typeof dir !== "string") {
+                  throw new Error("self.take() takes a target kind and direction");
+                }
+                intent = { op: "acquire", kind, dir };
+              } else {
+                if (posArgs.length !== 1) throw new Error("self.take() takes 1 target");
+                intent = { op: "acquire", target: normalizeRefArg(posArgs[0], line) };
+              }
             } else if (m === "eat") {
               if (posArgs.length !== 1) throw new Error("self.eat() takes 1 item");
               intent = { op: "consume", target: normalizeRefArg(posArgs[0], line) };
