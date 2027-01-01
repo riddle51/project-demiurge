@@ -41,10 +41,38 @@
 //   requestDigest anchors, and full ledger/request_ref parity; compiler proposals carry inline
 //   requestDigest anchors verified against mock_service. Default v1, manual.v1, and v2 remain
 //   mutually fenced, readable, and unchanged with no silent migration.
+// - Opt-in combined manual control + ledger history storage + live-state world partitioning
+//   ({ manualControl: true, historyStorage: "ledger", worldStorage: "partitioned" }, format
+//   genesis.creature.dispatcher.manual.v3): original project integration uniting manual.v2
+//   (83da2f2d575f65860ade324be10d2f9d1592ef08) with live-state partitioning
+//   (d8c5858e8f925d4eea7683318be9a1cedb1e4df3) via shared genesis/creature-live-store.cjs helpers.
+//   Stores liveRuntimeCheckpoint (no runtimeCheckpoint, no live_head table) inside the single
+//   authoritative head row alongside control, holds, wakes, compilers, quarantine, sensedEdges,
+//   settledLog, and historyLedger. Every commit updates head, native_history, and all five world
+//   archive tables (world_journal, world_events, archived_items, archived_refs, archived_conflicts)
+//   in one SQLite BEGIN IMMEDIATE transaction. Default v1, manual.v1, v2, and manual.v2 remain
+//   unchanged, readable/writable, and mutually fenced with no silent migration and unchanged
+//   4 MiB runtime / 8 MiB envelope caps. Remaining growth in holds, settledLog, quarantine, active
+//   VM state, and in-flight native.user payloads still counts toward the 8 MiB head ceiling.
+// - Post-audit boundary hardening on manual.v3:
+//   * Lossless canonical SQLite TEXT key encoding (liveStore.encodeSqliteTextKey/decodeSqliteTextKey)
+//     for native_history.{actor_id,idempotency_key,tool_call_id}, mock_service.idempotency_key, and
+//     all world archive TEXT keys (zero byte overhead on normal strings; preserves unpaired UTF-16
+//     surrogates and literal "\x1bjson:" prefixes without touching v1/manual.v1/v2/manual.v2).
+//   * Fail-closed full archive verification before advancing: recover() unconditionally runs
+//     liveStore.verifyWorldArchiveInTx, and mutating entry points (changeHead, stepOfflineBatch)
+//     run it once per opened handle (cached via WeakMap against archiveCursor, PRAGMA data_version,
+//     total_changes(), and PRAGMA schema_version). Stamps are sampled strictly while holding the
+//     active transaction lock before COMMIT and published only after COMMIT succeeds (zero
+//     post-COMMIT SQL queries). External callbacks (onBeforeCommit, stepOfflineBatch) and any
+//     rollback or lock conflict conservatively invalidate the cache so the next mutating call
+//     re-verifies before advancing; callbacks running inside an active write transaction remain
+//     trusted not to corrupt archive tables for the already-in-progress step itself. Fast read-only
+//     inspect* helpers remain tail/bounds boundary checks only.
 // - Trusted-host consistency scope: unkeyed SHA-256 digests enforce fail-closed internal
 //   consistency under a trusted single-owner host; they are NOT a cryptographic guarantee against
 //   a hostile writer with full SQLite write access who coherently rewrites and re-signs the whole
-//   database. Does not include world live-partitioning.
+//   database.
 // - Single-active-owner scope: SQLite BEGIN IMMEDIATE serializes individual DB transactions,
 //   NOT multi-step external dispatch across concurrent owners. Run recover() only after any
 //   prior owner process has exited or been killed; a concurrent recover() can quarantine a
@@ -56,26 +84,50 @@ const crypto = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const world = require("./creature-world.cjs");
 const logos = require("./creature-logos.cjs");
+const liveStore = require("./creature-live-store.cjs");
 
 const DISPATCHER_FORMAT = "genesis.creature.dispatcher.v1";
 // Original offline control experiment. Distinct formats fence older dispatcher writers.
 const CONTROL_FORMAT = "genesis.creature.dispatcher.manual.v1";
 const DISPATCHER_LEDGER_FORMAT = "genesis.creature.dispatcher.v2";
 const CONTROL_LEDGER_FORMAT = "genesis.creature.dispatcher.manual.v2";
+const CONTROL_PARTITIONED_FORMAT = "genesis.creature.dispatcher.manual.v3";
 const SUPPORTED_FORMATS = new Set([
   DISPATCHER_FORMAT,
   CONTROL_FORMAT,
   DISPATCHER_LEDGER_FORMAT,
   CONTROL_LEDGER_FORMAT,
+  CONTROL_PARTITIONED_FORMAT,
 ]);
 
 function hasLedgerStorage(format) {
-  return format === DISPATCHER_LEDGER_FORMAT || format === CONTROL_LEDGER_FORMAT;
+  return (
+    format === DISPATCHER_LEDGER_FORMAT ||
+    format === CONTROL_LEDGER_FORMAT ||
+    format === CONTROL_PARTITIONED_FORMAT
+  );
 }
 
 function hasManualControl(format) {
-  return format === CONTROL_FORMAT || format === CONTROL_LEDGER_FORMAT;
+  return (
+    format === CONTROL_FORMAT ||
+    format === CONTROL_LEDGER_FORMAT ||
+    format === CONTROL_PARTITIONED_FORMAT
+  );
 }
+
+function hasPartitionedWorld(format) {
+  return format === CONTROL_PARTITIONED_FORMAT;
+}
+
+const WORLD_STORAGE_MODES = new Set(["snapshot", "partitioned"]);
+const WORLD_ARCHIVE_TABLES = Object.freeze({
+  world_journal: Object.freeze(["tick", "entry", "chain_digest"]),
+  world_events: Object.freeze(["seq", "tick", "entry", "chain_digest"]),
+  archived_items: Object.freeze(["seq", "item_id", "retired_at_tick", "kind", "entry", "chain_digest"]),
+  archived_refs: Object.freeze(["seq", "body_id", "local_ref", "world_id", "retired_at_tick", "chain_digest"]),
+  archived_conflicts: Object.freeze(["seq", "target_key", "count", "retired_at_tick", "chain_digest"]),
+});
 
 const MOCK_REQUEST_REF_FORMAT = "genesis.creature.mock_request_ref.v1";
 const NATIVE_TOOLS_VERSION = "genesis.native.run_tool.v1";
@@ -255,19 +307,32 @@ function exactColumnNames(actual, expected) {
 
 function verifySchemaForFormat(db, format) {
   requireCondition(SUPPORTED_FORMATS.has(format), "Invalid dispatcher format");
-  const hasNativeHistory = Boolean(
-    db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'native_history'").get()
+  const hasTable = (name) => Boolean(
+    db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name)
   );
+  requireCondition(!hasTable("live_head"), "Unexpected live_head table in dispatcher store");
+  const hasNativeHistory = hasTable("native_history");
   const mockCols = db.prepare("PRAGMA table_info(mock_service)").all().map((row) => row.name);
   if (!hasLedgerStorage(format)) {
     requireCondition(!hasNativeHistory, "Unexpected native_history table for inline dispatcher store");
     requireCondition(exactColumnNames(mockCols, V1_MOCK_SERVICE_COLS), "Invalid v1 mock_service schema");
-    return;
+  } else {
+    requireCondition(hasNativeHistory, "Missing native_history table for ledger dispatcher store");
+    const ledgerCols = db.prepare("PRAGMA table_info(native_history)").all().map((row) => row.name);
+    requireCondition(exactColumnNames(ledgerCols, V2_NATIVE_HISTORY_COLS), "Invalid v2 native_history schema");
+    requireCondition(exactColumnNames(mockCols, V2_MOCK_SERVICE_COLS), "Invalid v2 mock_service schema");
   }
-  requireCondition(hasNativeHistory, "Missing native_history table for ledger dispatcher store");
-  const ledgerCols = db.prepare("PRAGMA table_info(native_history)").all().map((row) => row.name);
-  requireCondition(exactColumnNames(ledgerCols, V2_NATIVE_HISTORY_COLS), "Invalid v2 native_history schema");
-  requireCondition(exactColumnNames(mockCols, V2_MOCK_SERVICE_COLS), "Invalid v2 mock_service schema");
+  const partitioned = hasPartitionedWorld(format);
+  for (const [table, expectedCols] of Object.entries(WORLD_ARCHIVE_TABLES)) {
+    const exists = hasTable(table);
+    if (!partitioned) {
+      requireCondition(!exists, `Unexpected world archive table ${table}`);
+    } else {
+      requireCondition(exists, `Missing world archive table ${table}`);
+      const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((row) => row.name);
+      requireCondition(exactColumnNames(cols, expectedCols), `Invalid ${table} schema`);
+    }
+  }
 }
 
 function validateWakeKey(key) {
@@ -548,11 +613,15 @@ function loadAndVerifyLedger(db, head, runtime) {
   const turns = [];
   let prevGlobalDigest = EMPTY_CHAIN_DIGEST;
 
+  const partitioned = hasPartitionedWorld(head.format);
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
+    const rowActorId = partitioned ? liveStore.decodeSqliteTextKey(row.actor_id, MAX_ENVELOPE_BYTES) : row.actor_id;
+    const rowIdempotencyKey = partitioned ? liveStore.decodeSqliteTextKey(row.idempotency_key, MAX_ENVELOPE_BYTES) : row.idempotency_key;
+    const rowToolCallId = partitioned ? liveStore.decodeSqliteTextKey(row.tool_call_id, MAX_ENVELOPE_BYTES) : row.tool_call_id;
     requireCondition(row.seq === i + 1, "native_history sequence mismatch");
-    requireCondition(byActor.has(row.actor_id), "native_history unknown actor");
-    const expectedActorSeq = seenCount.get(row.actor_id) + 1;
+    requireCondition(byActor.has(rowActorId), "native_history unknown actor");
+    const expectedActorSeq = seenCount.get(rowActorId) + 1;
     requireCondition(row.actor_seq === expectedActorSeq, "native_history actor_seq mismatch");
     requireCondition(typeof row.turn_json === "string", "native_history turn_json must be string");
 
@@ -574,9 +643,9 @@ function loadAndVerifyLedger(db, head, runtime) {
 
     const key = validateWakeKey(turn.key);
     requireCondition(
-      key.actorId === row.actor_id &&
+      key.actorId === rowActorId &&
         key.epoch === row.epoch &&
-        key.idempotencyKey === row.idempotency_key &&
+        key.idempotencyKey === rowIdempotencyKey &&
         key.incarnationId === head.incarnationId &&
         key.runGeneration === head.runGeneration,
       "native_history turn identity mismatch"
@@ -594,7 +663,7 @@ function loadAndVerifyLedger(db, head, runtime) {
 
     requireCondition(isValidUserMessage(user), "native_history invalid user message");
     const { callId: id } = validateNativeAssistant(assistant, "native_history invalid assistant message");
-    requireCondition(id === row.tool_call_id, "native_history tool_call_id mismatch");
+    requireCondition(id === rowToolCallId, "native_history tool_call_id mismatch");
     requireCondition(
       hasExactKeys(tool, ["role", "tool_call_id", "content"]) &&
         tool.role === "tool" &&
@@ -606,7 +675,7 @@ function loadAndVerifyLedger(db, head, runtime) {
     requireCondition(!callIds.has(callIdentity), "native_history duplicate tool_call_id");
     callIds.add(callIdentity);
 
-    const runningHash = actorReqHash.get(row.actor_id);
+    const runningHash = actorReqHash.get(rowActorId);
     const closedReqDigest = runningHash
       .copy()
       .update(userCanon, "utf8")
@@ -615,8 +684,8 @@ function loadAndVerifyLedger(db, head, runtime) {
     requireCondition(closedReqDigest === hold.requestDigest, "native_history request digest mismatch");
 
     const expectedActorChain = computeActorChainDigest(
-      prevActorDigest.get(row.actor_id),
-      row.actor_id,
+      prevActorDigest.get(rowActorId),
+      rowActorId,
       expectedActorSeq,
       key,
       id,
@@ -627,7 +696,7 @@ function loadAndVerifyLedger(db, head, runtime) {
     const expectedGlobalChain = computeGlobalChainDigest(
       prevGlobalDigest,
       row.seq,
-      row.actor_id,
+      rowActorId,
       expectedActorSeq,
       key,
       id,
@@ -636,13 +705,13 @@ function loadAndVerifyLedger(db, head, runtime) {
     requireCondition(row.global_chain_digest === expectedGlobalChain, "native_history global_chain_digest mismatch");
 
     runningHash.update(turnMessagesInner, "utf8").update(",", "utf8");
-    seenCount.set(row.actor_id, expectedActorSeq);
-    seenEpoch.set(row.actor_id, key.epoch);
-    prevActorDigest.set(row.actor_id, expectedActorChain);
+    seenCount.set(rowActorId, expectedActorSeq);
+    seenEpoch.set(rowActorId, key.epoch);
+    prevActorDigest.set(rowActorId, expectedActorChain);
     prevGlobalDigest = expectedGlobalChain;
-    actorChainDigests.get(row.actor_id).push(expectedActorChain);
-    actorPrefixHashes.get(row.actor_id).push(runningHash.copy());
-    byActor.get(row.actor_id).push({
+    actorChainDigests.get(rowActorId).push(expectedActorChain);
+    actorPrefixHashes.get(rowActorId).push(runningHash.copy());
+    byActor.get(rowActorId).push({
       seq: row.seq,
       actorSeq: expectedActorSeq,
       turn,
@@ -652,7 +721,7 @@ function loadAndVerifyLedger(db, head, runtime) {
     byIdempotencyKey.set(key.idempotencyKey, {
       seq: row.seq,
       actorSeq: expectedActorSeq,
-      actorId: row.actor_id,
+      actorId: rowActorId,
       turn,
     });
     turns.push(turn);
@@ -895,10 +964,19 @@ function withReadTx(db, fn) {
 function readStateInTx(db) {
   const row = db.prepare("SELECT envelope FROM head WHERE id = 1").get();
   requireCondition(Boolean(row && typeof row.envelope === "string"), "Missing dispatcher head row");
-  const { head, runtime } = decodeEnvelope(row.envelope);
-  verifySchemaForFormat(db, head.format);
+  const env = world.parseStrictJson(row.envelope, MAX_ENVELOPE_BYTES);
+  requireCondition(hasExactKeys(env, ["payload", "digest"]), "Invalid dispatcher envelope");
+  requireCondition(SUPPORTED_FORMATS.has(env.payload?.format), "Invalid dispatcher format");
+  verifySchemaForFormat(db, env.payload.format);
+  const hasRetiredItemId = hasPartitionedWorld(env.payload.format)
+    ? liveStore.makeRetiredItemOracle(db)
+    : null;
+  const { head, runtime, archiveCursor } = decodeEnvelopeObject(env, { hasRetiredItemId });
+  if (hasPartitionedWorld(head.format)) {
+    liveStore.verifyFastBoundaries(db, archiveCursor, runtime.state.config.startTick ?? 0);
+  }
   const ledger = hasLedgerStorage(head.format) ? loadAndVerifyLedger(db, head, runtime) : null;
-  return { head, runtime, ledger };
+  return { head, runtime, archiveCursor, ledger };
 }
 
 function checkedEnvelope(head) {
@@ -907,88 +985,250 @@ function checkedEnvelope(head) {
   return encoded;
 }
 
-function decodeEnvelope(encoded) {
-  const env = world.parseStrictJson(encoded, MAX_ENVELOPE_BYTES);
+function decodeEnvelopeObject(env, { hasRetiredItemId = null } = {}) {
   requireCondition(hasExactKeys(env, ["payload", "digest"]), "Invalid dispatcher envelope");
   requireCondition(SUPPORTED_FORMATS.has(env.payload?.format), "Invalid dispatcher format");
   requireCondition(world.sha256Hex(world.canonicalJson(env.payload)) === env.digest,
     "Dispatcher head digest mismatch");
   const head = deepClone(env.payload);
-  const runtime = logos.loadRuntimeCheckpoint(head.runtimeCheckpoint);
+  let runtime;
+  let archiveCursor = null;
+  if (hasPartitionedWorld(head.format)) {
+    requireCondition(head.runtimeCheckpoint === undefined, "Partitioned head must not embed runtimeCheckpoint");
+    requireCondition(typeof head.liveRuntimeCheckpoint === "string", "Missing liveRuntimeCheckpoint");
+    ({ runtime, archiveCursor } = logos.loadLiveRuntimeCheckpoint(head.liveRuntimeCheckpoint, { hasRetiredItemId }));
+  } else {
+    requireCondition(head.liveRuntimeCheckpoint === undefined, "Snapshot head must not embed liveRuntimeCheckpoint");
+    requireCondition(typeof head.runtimeCheckpoint === "string", "Missing runtimeCheckpoint");
+    runtime = logos.loadRuntimeCheckpoint(head.runtimeCheckpoint);
+  }
   verifyHeadInvariants(head, runtime);
-  return { head, runtime };
+  return { head, runtime, archiveCursor };
 }
 
-function changeHead(db, updater, { onBeforeCommit = null } = {}) {
-  db.exec("BEGIN IMMEDIATE");
+function decodeEnvelope(encoded, options = {}) {
+  const env = world.parseStrictJson(encoded, MAX_ENVELOPE_BYTES);
+  return decodeEnvelopeObject(env, options);
+}
+
+function appendLedgerTurnInMemory(ledger, row, head) {
+  const turn = world.parseStrictJson(row.turnJson, MAX_ENVELOPE_BYTES);
+  const [user, assistant, tool] = turn.messages;
+  const actorEntries = ledger.byActor.get(row.actorId);
+  const actorDigests = ledger.actorChainDigests.get(row.actorId);
+  const actorPrefixHashes = ledger.actorPrefixHashes.get(row.actorId);
+  const runningHash = actorPrefixHashes[actorPrefixHashes.length - 1].copy();
+  const turnMessagesInner = `${world.canonicalJson(user)},${world.canonicalJson(assistant)},${world.canonicalJson(tool)}`;
+  runningHash.update(turnMessagesInner, "utf8").update(",", "utf8");
+  actorEntries.push({
+    seq: row.seq,
+    actorSeq: row.actorSeq,
+    turn,
+    turnDigest: row.turnDigest,
+    actorChainDigest: row.actorChainDigest,
+  });
+  actorDigests.push(row.actorChainDigest);
+  actorPrefixHashes.push(runningHash);
+  ledger.byIdempotencyKey.set(row.idempotencyKey, {
+    seq: row.seq,
+    actorSeq: row.actorSeq,
+    actorId: row.actorId,
+    turn,
+  });
+  ledger.callIds.add(JSON.stringify([row.actorId, row.toolCallId]));
+  ledger.turns.push(turn);
+}
+
+function prepareLedgerInsert(db) {
+  return db.prepare(
+    "INSERT INTO native_history(seq, actor_id, actor_seq, epoch, idempotency_key, tool_call_id, turn_json, turn_digest, actor_chain_digest, global_chain_digest) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+  );
+}
+
+const verifiedPartitionedDb = new WeakMap();
+
+function cursorCacheKey(cursor) {
+  return world.canonicalJson(cursor);
+}
+
+function dbMutationStamp(db) {
+  requireCondition(db.isTransaction, "dbMutationStamp requires an active transaction");
+  return {
+    dataVersion: db.prepare("PRAGMA data_version").get().data_version,
+    totalChanges: db.prepare("SELECT total_changes() AS n").get().n,
+    schemaVersion: db.prepare("PRAGMA schema_version").get().schema_version,
+  };
+}
+
+function isArchiveVerifiedForDb(db, cursorKey) {
+  const cached = verifiedPartitionedDb.get(db);
+  if (!cached || cached.cursorKey !== cursorKey) return false;
+  const stamp = dbMutationStamp(db);
+  return (
+    cached.dataVersion === stamp.dataVersion &&
+    cached.totalChanges === stamp.totalChanges &&
+    cached.schemaVersion === stamp.schemaVersion
+  );
+}
+
+function publishVerifiedArchiveForDb(db, cursorKey, stamp) {
+  verifiedPartitionedDb.set(db, {
+    cursorKey,
+    dataVersion: stamp.dataVersion,
+    totalChanges: stamp.totalChanges,
+    schemaVersion: stamp.schemaVersion,
+  });
+}
+
+function insertPendingTurns(insertTurn, pendingTurns, { encodeKeys = false } = {}) {
+  for (const row of pendingTurns) {
+    world.parseStrictJson(row.turnJson, MAX_ENVELOPE_BYTES);
+    insertTurn.run(
+      row.seq,
+      encodeKeys ? liveStore.encodeSqliteTextKey(row.actorId) : row.actorId,
+      row.actorSeq,
+      row.epoch,
+      encodeKeys ? liveStore.encodeSqliteTextKey(row.idempotencyKey) : row.idempotencyKey,
+      encodeKeys ? liveStore.encodeSqliteTextKey(row.toolCallId) : row.toolCallId,
+      row.turnJson,
+      row.turnDigest,
+      row.actorChainDigest,
+      row.globalChainDigest
+    );
+  }
+}
+
+function changeHead(db, updater, { onBeforeCommit = null, forceVerifyWorldArchive = false } = {}) {
   try {
-    const { head, runtime, ledger } = readStateInTx(db);
+    db.exec("BEGIN IMMEDIATE");
+  } catch (err) {
+    verifiedPartitionedDb.delete(db);
+    throw err;
+  }
+  try {
+    const { head, runtime, archiveCursor, ledger } = readStateInTx(db);
+    const partitioned = hasPartitionedWorld(head.format);
+    const beforeCursorKey = partitioned ? cursorCacheKey(archiveCursor) : null;
+    if (partitioned && (forceVerifyWorldArchive || !isArchiveVerifiedForDb(db, beforeCursorKey))) {
+      liveStore.verifyWorldArchiveInTx(db, runtime, archiveCursor);
+    }
     const pendingTurns = [];
-    const previous = head.runtimeCheckpoint;
-    const result = updater(head, runtime, ledger, pendingTurns);
-    // tick stages its checked size projection alongside the terminal turns.
-    if (head.runtimeCheckpoint === previous) head.runtimeCheckpoint = logos.saveRuntimeCheckpoint(runtime);
+    const worldDeltas = [];
+    const previous = partitioned ? head.liveRuntimeCheckpoint : head.runtimeCheckpoint;
+    const result = updater(head, runtime, ledger, pendingTurns, worldDeltas, archiveCursor);
+    // tick stages its checked size projection alongside terminal turns and world deltas.
+    if (partitioned) {
+      if (head.liveRuntimeCheckpoint === previous) {
+        const nextCk = logos.saveLiveRuntimeCheckpoint(runtime, archiveCursor);
+        requireCondition(Buffer.byteLength(nextCk, "utf8") <= logos.MAX_RUNTIME_BYTES, "Live runtime checkpoint exceeds limit");
+        head.liveRuntimeCheckpoint = nextCk;
+      }
+    } else if (head.runtimeCheckpoint === previous) {
+      head.runtimeCheckpoint = logos.saveRuntimeCheckpoint(runtime);
+    }
     const encoded = checkedEnvelope(head);
-    if (pendingTurns.length > 0) {
-      requireCondition(hasLedgerStorage(head.format), "Pending ledger turns require ledger store");
-      const insertTurn = db.prepare(
-        "INSERT INTO native_history(seq, actor_id, actor_seq, epoch, idempotency_key, tool_call_id, turn_json, turn_digest, actor_chain_digest, global_chain_digest) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-      );
-      for (const row of pendingTurns) {
-        world.parseStrictJson(row.turnJson, MAX_ENVELOPE_BYTES);
-        insertTurn.run(
-          row.seq,
-          row.actorId,
-          row.actorSeq,
-          row.epoch,
-          row.idempotencyKey,
-          row.toolCallId,
-          row.turnJson,
-          row.turnDigest,
-          row.actorChainDigest,
-          row.globalChainDigest
-        );
+    if (worldDeltas.length > 0) {
+      requireCondition(partitioned, "Pending world deltas require partitioned store");
+      const archiveStmts = liveStore.prepareArchiveInserts(db);
+      for (const delta of worldDeltas) {
+        liveStore.applyDeltaInserts(archiveStmts, delta);
       }
     }
+    if (pendingTurns.length > 0) {
+      requireCondition(hasLedgerStorage(head.format), "Pending ledger turns require ledger store");
+      insertPendingTurns(prepareLedgerInsert(db), pendingTurns, { encodeKeys: partitioned });
+    }
     db.prepare("UPDATE head SET envelope = ? WHERE id = 1").run(encoded);
-    if (typeof onBeforeCommit === "function") onBeforeCommit();
+    const hasHook = typeof onBeforeCommit === "function";
+    if (hasHook) onBeforeCommit();
+    let afterCursorKey = null;
+    let postStamp = null;
+    if (partitioned && !hasHook) {
+      afterCursorKey = worldDeltas.length > 0
+        ? cursorCacheKey(worldDeltas[worldDeltas.length - 1].nextCursor)
+        : beforeCursorKey;
+      postStamp = dbMutationStamp(db);
+    }
     db.exec("COMMIT");
+    if (partitioned) {
+      if (postStamp !== null) publishVerifiedArchiveForDb(db, afterCursorKey, postStamp);
+      else verifiedPartitionedDb.delete(db);
+    }
     return result;
   } catch (err) {
     try { db.exec("ROLLBACK"); } catch {}
+    verifiedPartitionedDb.delete(db);
     throw err;
   }
 }
 
-function recordMockAcceptance(db, key, request, receipt, requestRef = null) {
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    if (requestRef !== null) {
-      const refJson = world.canonicalJson(requestRef);
-      world.parseStrictJson(refJson, MAX_ENVELOPE_BYTES);
-      db.prepare(
+function prepareMockInsert(db, isLedger) {
+  if (isLedger) {
+    return {
+      ref: db.prepare(
         "INSERT INTO mock_service(idempotency_key, kind, binding, request_ref, receipt) VALUES (?, ?, ?, ?, ?)"
-      ).run(
-        key.idempotencyKey,
-        key.kind,
-        world.canonicalJson(key),
-        refJson,
-        world.canonicalJson(receipt)
-      );
-    } else {
-      db.prepare(
+      ),
+      inline: db.prepare(
         "INSERT INTO mock_service(idempotency_key, kind, binding, request, receipt) VALUES (?, ?, ?, ?, ?)"
-      ).run(
-        key.idempotencyKey,
-        key.kind,
-        world.canonicalJson(key),
-        world.canonicalJson(request),
-        world.canonicalJson(receipt)
-      );
-    }
+      ),
+    };
+  }
+  return {
+    ref: null,
+    inline: db.prepare(
+      "INSERT INTO mock_service(idempotency_key, kind, binding, request, receipt) VALUES (?, ?, ?, ?, ?)"
+    ),
+  };
+}
+
+function insertMockAcceptanceInTx(stmts, key, request, receipt, requestRef = null, { encodeKeys = false } = {}) {
+  const storedKey = encodeKeys ? liveStore.encodeSqliteTextKey(key.idempotencyKey) : key.idempotencyKey;
+  if (requestRef !== null) {
+    const refJson = world.canonicalJson(requestRef);
+    world.parseStrictJson(refJson, MAX_ENVELOPE_BYTES);
+    stmts.ref.run(
+      storedKey,
+      key.kind,
+      world.canonicalJson(key),
+      refJson,
+      world.canonicalJson(receipt)
+    );
+  } else {
+    stmts.inline.run(
+      storedKey,
+      key.kind,
+      world.canonicalJson(key),
+      world.canonicalJson(request),
+      world.canonicalJson(receipt)
+    );
+  }
+}
+
+function recordMockAcceptance(db, key, request, receipt, requestRef = null, { encodeKeys = false } = {}) {
+  try {
+    db.exec("BEGIN IMMEDIATE");
+  } catch (err) {
+    verifiedPartitionedDb.delete(db);
+    throw err;
+  }
+  try {
+    const prev = verifiedPartitionedDb.get(db);
+    const preStamp = prev ? dbMutationStamp(db) : null;
+    const wasValid = Boolean(
+      prev &&
+        prev.dataVersion === preStamp.dataVersion &&
+        prev.totalChanges === preStamp.totalChanges &&
+        prev.schemaVersion === preStamp.schemaVersion
+    );
+    const stmts = prepareMockInsert(db, requestRef !== null);
+    insertMockAcceptanceInTx(stmts, key, request, receipt, requestRef, { encodeKeys });
+    const postStamp = wasValid ? dbMutationStamp(db) : null;
     db.exec("COMMIT");
+    if (postStamp !== null) publishVerifiedArchiveForDb(db, prev.cursorKey, postStamp);
+    else verifiedPartitionedDb.delete(db);
   } catch (err) {
     try { db.exec("ROLLBACK"); } catch {}
+    verifiedPartitionedDb.delete(db);
     throw err;
   }
 }
@@ -1086,9 +1326,12 @@ function verifyAgainstMockService(db, key, normalizedReceipt, requestDigest = nu
     requireCondition(canonicalEqual(stored, normalizedReceipt), "mock mismatch");
     return stored;
   }
+  const lookupKey = head && hasPartitionedWorld(head.format)
+    ? liveStore.encodeSqliteTextKey(key.idempotencyKey)
+    : key.idempotencyKey;
   const row = db.prepare(
     "SELECT idempotency_key, kind, binding, request, request_ref, receipt FROM mock_service WHERE idempotency_key = ?"
-  ).get(key.idempotencyKey);
+  ).get(lookupKey);
   const hold = head.holds[key.idempotencyKey];
   requireCondition(
     Boolean(row && hold && hold.kind === key.kind && hold.source !== "human" && canonicalEqual(hold.key, key)),
@@ -1133,10 +1376,24 @@ function archiveQuarantine(head, slot, { superseded = false, reason = "unknown" 
 function initStore(
   dbPath,
   config,
-  { maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAKE, fuel = DEFAULT_FUEL, historyStorage = "inline", manualControl = false } = {}
+  {
+    maxTicksPerWake = DEFAULT_MAX_TICKS_PER_WAKE,
+    fuel = DEFAULT_FUEL,
+    historyStorage = "inline",
+    manualControl = false,
+    worldStorage = "snapshot",
+  } = {}
 ) {
   requireCondition(HISTORY_STORAGE_MODES.has(historyStorage), "Invalid historyStorage mode");
   requireCondition(typeof manualControl === "boolean", "Invalid manualControl option");
+  requireCondition(WORLD_STORAGE_MODES.has(worldStorage), "Invalid worldStorage mode");
+  if (worldStorage === "partitioned") {
+    requireCondition(
+      manualControl === true && historyStorage === "ledger",
+      "partitioned worldStorage requires manualControl: true and historyStorage: \"ledger\""
+    );
+  }
+  const partitioned = worldStorage === "partitioned";
   const db = openStore(dbPath);
   try {
     if (historyStorage === "inline") {
@@ -1186,20 +1443,38 @@ function initStore(
           CHECK ((request IS NULL) != (request_ref IS NULL))
         );
       `);
+      if (partitioned) {
+        db.exec(liveStore.ARCHIVE_TABLES_SQL);
+      }
     }
     const runtime = logos.createCreatureRuntime(config, { maxTicksPerWake, fuel });
     const actorIds = [...runtime.state.bodies.keys()].sort();
     const incarnationId = crypto.randomUUID();
     const runGeneration = 1;
-    const format = historyStorage === "ledger"
-      ? (manualControl ? CONTROL_LEDGER_FORMAT : DISPATCHER_LEDGER_FORMAT)
-      : (manualControl ? CONTROL_FORMAT : DISPATCHER_FORMAT);
+    const format = partitioned
+      ? CONTROL_PARTITIONED_FORMAT
+      : historyStorage === "ledger"
+        ? (manualControl ? CONTROL_LEDGER_FORMAT : DISPATCHER_LEDGER_FORMAT)
+        : (manualControl ? CONTROL_FORMAT : DISPATCHER_FORMAT);
+    let checkpointFields;
+    if (partitioned) {
+      runtime.state.partition = liveStore.createEmptyPartition(null);
+      const archiveCursor = liveStore.createEmptyCursor();
+      const liveRuntimeCheckpoint = logos.saveLiveRuntimeCheckpoint(runtime, archiveCursor);
+      requireCondition(
+        Buffer.byteLength(liveRuntimeCheckpoint, "utf8") <= logos.MAX_RUNTIME_BYTES,
+        `Live runtime checkpoint exceeds ${logos.MAX_RUNTIME_BYTES} bytes`
+      );
+      checkpointFields = { liveRuntimeCheckpoint };
+    } else {
+      checkpointFields = { runtimeCheckpoint: logos.saveRuntimeCheckpoint(runtime) };
+    }
     const head = {
       format,
       ...(manualControl ? { control: Object.fromEntries(actorIds.map((id) => [id, null])) } : {}),
       incarnationId,
       runGeneration,
-      runtimeCheckpoint: logos.saveRuntimeCheckpoint(runtime),
+      ...checkpointFields,
       wakeEpochs: Object.fromEntries(actorIds.map((id) => [id, 0])),
       compilerEpochs: Object.fromEntries(actorIds.map((id) => [id, 0])),
       wakes: Object.fromEntries(actorIds.map((id) => [id, null])),
@@ -1276,137 +1551,169 @@ function inspectControl(db, actorId) {
 }
 
 // Historical projection has no ticket or control token and never runs a Wake.
-function replayControl(db) {
-  const { head, runtime } = inspectStore(db);
-  requireCondition(hasManualControl(head.format), "manual control disabled");
-  return { source: "history_replay", state: world.replay(runtime.state.config, runtime.state.journal),
-    settlements: head.settledLog };
+function replayControl(db, { mode = "full" } = {}) {
+  return withReadTx(db, () => {
+    const { head, runtime, archiveCursor } = readStateInTx(db);
+    requireCondition(hasManualControl(head.format), "manual control disabled");
+    requireCondition(mode === "full" || mode === "streaming", `Unknown replay mode: ${mode}`);
+    if (!hasPartitionedWorld(head.format)) {
+      requireCondition(mode === "full", "streaming replay requires partitioned worldStorage");
+      return {
+        source: "history_replay",
+        state: world.replay(runtime.state.config, runtime.state.journal),
+        settlements: head.settledLog,
+      };
+    }
+    liveStore.verifyWorldArchiveInTx(db, runtime, archiveCursor);
+    const res = mode === "full"
+      ? liveStore.replayFullFromDb(db, runtime.state)
+      : liveStore.replayStreamingFromDb(db, runtime.state);
+    return {
+      source: "history_replay",
+      mode,
+      state: res.state,
+      fingerprint: res.fingerprint,
+      settlements: head.settledLog,
+    };
+  });
+}
+
+function applyRequestControl(head, runtime, actorId) {
+  const state = controlState(head, runtime, actorId);
+  requireCondition(state.waiting !== "dead", "inactive actor");
+  head.control[actorId] ??= crypto.randomUUID();
+  return controlState(head, runtime, actorId);
 }
 
 function requestControl(db, actorId, { onBeforeCommit = null } = {}) {
-  return changeHead(db, (head, runtime) => {
-    const state = controlState(head, runtime, actorId);
-    requireCondition(state.waiting !== "dead", "inactive actor");
-    head.control[actorId] ??= crypto.randomUUID();
-    return controlState(head, runtime, actorId);
-  }, { onBeforeCommit });
+  return changeHead(db, (head, runtime) => applyRequestControl(head, runtime, actorId), { onBeforeCommit });
+}
+
+function applyReleaseControl(head, runtime, actorId, token) {
+  const state = controlState(head, runtime, actorId);
+  requireCondition(token && token === state.token, "stale control");
+  head.control[actorId] = null;
+  return controlState(head, runtime, actorId);
 }
 
 function releaseControl(db, actorId, token, { onBeforeCommit = null } = {}) {
-  return changeHead(db, (head, runtime) => {
-    const state = controlState(head, runtime, actorId);
-    requireCondition(token && token === state.token, "stale control");
-    head.control[actorId] = null;
-    return controlState(head, runtime, actorId);
-  }, { onBeforeCommit });
+  return changeHead(db, (head, runtime) => applyReleaseControl(head, runtime, actorId, token), { onBeforeCommit });
 }
 
 // A local program needs no transport, model message, budget or compiler privilege.
 // Admission and reservation are atomic. Installation still belongs to tick().
-function submitHumanRun(db, { actorId, token, tick }, program, { onBeforeCommit = null } = {}) {
-  return changeHead(db, (head, runtime) => {
-    const state = controlState(head, runtime, actorId);
-    requireCondition(token && token === state.token && tick === state.tick, "stale control");
-    requireCondition(!state.waiting, state.waiting);
-    const key = allocateWake(head, runtime, actorId, "human");
-    const receipt = validateWakeReceipt({ key, program });
-    requireCondition(Buffer.byteLength(JSON.stringify({ code: receipt.program.source })) <= 64 * 1024, "program too large");
-    logos.compileSource(receipt.program);
-    head.wakes[actorId] = { status: "ready", key, originTick: tick, receipt };
-    return key;
-  }, { onBeforeCommit });
+function applySubmitHumanRun(head, runtime, { actorId, token, tick }, program) {
+  const state = controlState(head, runtime, actorId);
+  requireCondition(token && token === state.token && tick === state.tick, "stale control");
+  requireCondition(!state.waiting, state.waiting);
+  const key = allocateWake(head, runtime, actorId, "human");
+  const receipt = validateWakeReceipt({ key, program });
+  requireCondition(Buffer.byteLength(JSON.stringify({ code: receipt.program.source })) <= 64 * 1024, "program too large");
+  logos.compileSource(receipt.program);
+  head.wakes[actorId] = { status: "ready", key, originTick: tick, receipt };
+  return key;
+}
+
+function submitHumanRun(db, target, program, { onBeforeCommit = null } = {}) {
+  return changeHead(db, (head, runtime) => applySubmitHumanRun(head, runtime, target, program), { onBeforeCommit });
 }
 
 function reserveWake(db, actorId, options = {}) {
-  return reserve(db, actorId, options, null);
+  const { key, request, requestRef } = reserve(db, actorId, options, null);
+  return { key, request, requestRef };
+}
+
+function applyReserve(head, runtime, ledger, actorId, { replace = false }, lang) {
+  const body = runtime.state.bodies.get(actorId);
+  requireCondition(Boolean(body && body.alive), "inactive actor");
+  requireCondition(world.isReady(runtime.state, actorId), "actor busy");
+  requireCondition(!isVmActive(runtime, actorId), "vm active");
+
+  if (hasManualControl(head.format)) {
+    requireCondition(lang, "native Wake required");
+    requireCondition(!head.control[actorId], "manual control requested");
+  }
+  const prev = head.wakes[actorId];
+  if (replace) {
+    requireCondition(
+      Boolean(prev && prev.status === "unknown" && prev.superseded === true &&
+        head.sensedEdges[actorId].length > 0),
+      "no deliberate interruption"
+    );
+    const priorToken = prev.key.idempotencyKey;
+    requireCondition(
+      Object.hasOwn(head.holds, priorToken) && canonicalEqual(head.holds[priorToken].key, prev.key),
+      "missing prior hold"
+    );
+    archiveQuarantine(head, prev, { superseded: true, reason: "superseded" });
+  } else {
+    requireCondition(!prev || prev.status === "settled" || prev.status === "failed", "occupied");
+  }
+
+  const view = deepClone(projectLocalReadOnly(runtime.state, runtime.spawns, actorId));
+  const sensed = head.sensedEdges[actorId].splice(0);
+  let request = { actorId, tick: runtime.state.tick, view, sensed };
+  let requestRef = null;
+  let user;
+  let requestDigest;
+  const isLedger = hasLedgerStorage(head.format);
+  if (lang) {
+    user = { role: "user", content: world.canonicalJson({ lang, view, sensed }) };
+    if (isLedger) {
+      const priorMessages = (ledger.byActor.get(actorId) ?? []).flatMap((entry) => deepClone(entry.turn.messages));
+      request = { tools: [native.tool], messages: [...priorMessages, user] };
+      requestDigest = finalizeNativeRequestDigest(
+        ledger.actorPrefixHashes.get(actorId)[head.historyLedger.actors[actorId].count],
+        user
+      );
+    } else {
+      head.nativeHistory ??= [];
+      request = { tools: [native.tool], messages: [...nativeMessages(head, actorId), user] };
+      requestDigest = world.sha256Hex(world.canonicalJson(request));
+    }
+  } else {
+    requestDigest = world.sha256Hex(world.canonicalJson(request));
+  }
+  if (lang && isLedger) {
+    const actorMeta = head.historyLedger.actors[actorId];
+    requestRef = {
+      format: MOCK_REQUEST_REF_FORMAT,
+      actorId,
+      prefixCount: actorMeta.count,
+      prefixDigest: actorMeta.digest,
+      toolsVersion: NATIVE_TOOLS_VERSION,
+      toolsDigest: NATIVE_TOOLS_DIGEST,
+      user: deepClone(user),
+      requestDigest,
+    };
+  }
+
+  const key = allocateWake(
+    head,
+    runtime,
+    actorId,
+    "mock_model",
+    isLedger ? { requestDigest, requestMode: lang ? "ref" : "inline" } : null
+  );
+  head.wakes[actorId] = {
+    status: "sent",
+    key: deepClone(key),
+    originTick: runtime.state.tick,
+    ...(lang ? { native: { lang, user } } : {}),
+    requestDigest,
+    superseded: false,
+    receipt: null,
+  };
+  return { key, request, requestRef };
 }
 
 function reserve(db, actorId, { replace = false, onBeforeCommit = null }, lang) {
   return changeHead(
     db,
-    (head, runtime, ledger) => {
-      const body = runtime.state.bodies.get(actorId);
-      requireCondition(Boolean(body && body.alive), "inactive actor");
-      requireCondition(world.isReady(runtime.state, actorId), "actor busy");
-      requireCondition(!isVmActive(runtime, actorId), "vm active");
-
-      if (hasManualControl(head.format)) {
-        requireCondition(lang, "native Wake required");
-        requireCondition(!head.control[actorId], "manual control requested");
-      }
-      const prev = head.wakes[actorId];
-      if (replace) {
-        requireCondition(
-          Boolean(prev && prev.status === "unknown" && prev.superseded === true &&
-            head.sensedEdges[actorId].length > 0),
-          "no deliberate interruption"
-        );
-        const priorToken = prev.key.idempotencyKey;
-        requireCondition(
-          Object.hasOwn(head.holds, priorToken) && canonicalEqual(head.holds[priorToken].key, prev.key),
-          "missing prior hold"
-        );
-        archiveQuarantine(head, prev, { superseded: true, reason: "superseded" });
-      } else {
-        requireCondition(!prev || prev.status === "settled" || prev.status === "failed", "occupied");
-      }
-
-      const view = deepClone(projectLocalReadOnly(runtime.state, runtime.spawns, actorId));
-      const sensed = head.sensedEdges[actorId].splice(0);
-      let request = { actorId, tick: runtime.state.tick, view, sensed };
-      let requestRef = null;
-      let user;
-      let requestDigest;
-      const isLedger = hasLedgerStorage(head.format);
-      if (lang) {
-        user = { role: "user", content: world.canonicalJson({ lang, view, sensed }) };
-        if (isLedger) {
-          const priorMessages = (ledger.byActor.get(actorId) ?? []).flatMap((entry) => deepClone(entry.turn.messages));
-          request = { tools: [native.tool], messages: [...priorMessages, user] };
-          requestDigest = finalizeNativeRequestDigest(
-            ledger.actorPrefixHashes.get(actorId)[head.historyLedger.actors[actorId].count],
-            user
-          );
-        } else {
-          head.nativeHistory ??= [];
-          request = { tools: [native.tool], messages: [...nativeMessages(head, actorId), user] };
-          requestDigest = world.sha256Hex(world.canonicalJson(request));
-        }
-      } else {
-        requestDigest = world.sha256Hex(world.canonicalJson(request));
-      }
-      if (lang && isLedger) {
-        const actorMeta = head.historyLedger.actors[actorId];
-        requestRef = {
-          format: MOCK_REQUEST_REF_FORMAT,
-          actorId,
-          prefixCount: actorMeta.count,
-          prefixDigest: actorMeta.digest,
-          toolsVersion: NATIVE_TOOLS_VERSION,
-          toolsDigest: NATIVE_TOOLS_DIGEST,
-          user: deepClone(user),
-          requestDigest,
-        };
-      }
-
-      const key = allocateWake(
-        head,
-        runtime,
-        actorId,
-        "mock_model",
-        isLedger ? { requestDigest, requestMode: lang ? "ref" : "inline" } : null
-      );
-      head.wakes[actorId] = {
-        status: "sent",
-        key: deepClone(key),
-        originTick: runtime.state.tick,
-        ...(lang ? { native: { lang, user } } : {}),
-        requestDigest,
-        superseded: false,
-        receipt: null,
-      };
-      return { key, request, requestRef };
-    },
+    (head, runtime, ledger) => ({
+      ...applyReserve(head, runtime, ledger, actorId, { replace }, lang),
+      encodeKeys: hasPartitionedWorld(head.format),
+    }),
     { onBeforeCommit }
   );
 }
@@ -1418,7 +1725,7 @@ function nativeMessages(head, actorId) {
 
 function dispatchNativeWake(db, actorId, responder, { lang = "py", replace, onBeforeCommit, afterReserve } = {}) {
   requireCondition(lang === "py" || lang === "js", "Invalid native frontend");
-  const { key, request, requestRef } = reserve(db, actorId, { replace, onBeforeCommit }, lang);
+  const { key, request, requestRef, encodeKeys } = reserve(db, actorId, { replace, onBeforeCommit }, lang);
   if (afterReserve) afterReserve(deepClone(key));
   let reply;
   try {
@@ -1427,7 +1734,7 @@ function dispatchNativeWake(db, actorId, responder, { lang = "py", replace, onBe
     reply = { status: "external_unknown" };
   }
   const receipt = { key, reply };
-  recordMockAcceptance(db, key, request, receipt, requestRef);
+  recordMockAcceptance(db, key, request, receipt, requestRef, { encodeKeys });
   return receipt;
 }
 
@@ -1490,42 +1797,49 @@ function closeNative(head, slot, result, pendingTurns = null) {
   delete slot.native;
 }
 
+function applyDeliverNativeWakeReply(db, head, runtime, ledger, receipt, pendingTurns) {
+  const key = validateWakeKey(receipt.key);
+  const slot = head.wakes[key.actorId];
+  requireCondition(runtime.state.bodies.get(key.actorId)?.alive && slot?.native &&
+    slot.status === "sent" && canonicalEqual(slot.key, key), "inactive");
+  const { reply } = verifyAgainstMockService(db, key, receipt, slot.requestDigest, head, ledger);
+  const reject = reason => {
+    slot.status = "failed";
+    slot.failureReason = reason;
+    delete slot.native;
+    return { ...key, accepted: false, reason };
+  };
+  if (reply.status === "external_unknown") {
+    slot.status = "unknown";
+    archiveQuarantine(head, slot, { reason: reply.status });
+    return { ...key, accepted: false, reason: reply.status };
+  }
+  if (reply.status !== "call") return reject(reply.status);
+  const id = reply.assistant.tool_calls[0].id;
+  const duplicate = ledger
+    ? ledger.callIds.has(JSON.stringify([key.actorId, id]))
+    : head.nativeHistory.some(turn => turn.key.actorId === key.actorId && turn.messages[2].tool_call_id === id);
+  if (duplicate) return reject("duplicate_call_id");
+
+  slot.native.assistant = deepClone(reply.assistant);
+  const { program, error } = native.preflight(slot.native.assistant, slot.native.lang);
+  if (error) {
+    closeNative(head, slot, { status: "compile_error", error }, pendingTurns);
+    return reject("compile_error");
+  }
+  slot.receipt = { key, program };
+  slot.status = "ready";
+  return { ...key, accepted: true };
+}
+
 function deliverNativeWakeReply(db, receipt, { onBeforeCommit = null } = {}) {
   requireCondition(hasExactKeys(receipt, ["key", "reply"]), "Invalid native receipt");
-  const key = validateWakeKey(receipt.key);
-  return changeHead(db, (head, runtime, ledger, pendingTurns) => {
-    const slot = head.wakes[key.actorId];
-    requireCondition(runtime.state.bodies.get(key.actorId)?.alive && slot?.native &&
-      slot.status === "sent" && canonicalEqual(slot.key, key), "inactive");
-    const { reply } = verifyAgainstMockService(db, key, receipt, slot.requestDigest, head, ledger);
-    const reject = reason => {
-      slot.status = "failed";
-      slot.failureReason = reason;
-      delete slot.native;
-      return { ...key, accepted: false, reason };
-    };
-    if (reply.status === "external_unknown") {
-      slot.status = "unknown";
-      archiveQuarantine(head, slot, { reason: reply.status });
-      return { ...key, accepted: false, reason: reply.status };
-    }
-    if (reply.status !== "call") return reject(reply.status);
-    const id = reply.assistant.tool_calls[0].id;
-    const duplicate = ledger
-      ? ledger.callIds.has(JSON.stringify([key.actorId, id]))
-      : head.nativeHistory.some(turn => turn.key.actorId === key.actorId && turn.messages[2].tool_call_id === id);
-    if (duplicate) return reject("duplicate_call_id");
-
-    slot.native.assistant = deepClone(reply.assistant);
-    const { program, error } = native.preflight(slot.native.assistant, slot.native.lang);
-    if (error) {
-      closeNative(head, slot, { status: "compile_error", error }, pendingTurns);
-      return reject("compile_error");
-    }
-    slot.receipt = { key, program };
-    slot.status = "ready";
-    return { ...key, accepted: true };
-  }, { onBeforeCommit });
+  validateWakeKey(receipt.key);
+  return changeHead(
+    db,
+    (head, runtime, ledger, pendingTurns) => applyDeliverNativeWakeReply(db, head, runtime, ledger, receipt, pendingTurns),
+    { onBeforeCommit }
+  );
 }
 
 function dispatchWake(db, actorId, mockWakeResponder, options = {}) {
@@ -1577,23 +1891,28 @@ function deliverWakeReply(db, receipt, { verifyMockService = false, onBeforeComm
   );
 }
 
+function applyMarkCompilerSent(head, runtime, actorId) {
+  const body = runtime.state.bodies.get(actorId);
+  const slot = head.compilers[actorId];
+  requireCondition(Boolean(body && body.alive && body.job?.kind === "compiling"), "not compiling");
+  requireCondition(Boolean(slot && slot.status === "staged"), "not staged");
+  requireCondition(slot.key.startedAt === body.job.startedAt, "ticket startedAt mismatch");
+  requireCondition(
+    Object.hasOwn(head.holds, slot.key.idempotencyKey) &&
+      canonicalEqual(head.holds[slot.key.idempotencyKey].key, slot.key),
+    "missing compiler hold"
+  );
+  slot.status = "sent";
+  return { key: deepClone(slot.key), request: deepClone(slot.request) };
+}
+
 function dispatchCompiler(db, actorId, mockCompilerFn, { onBeforeCommit = null, afterMarkSent = null } = {}) {
-  const { key, request } = changeHead(
+  const { key, request, encodeKeys } = changeHead(
     db,
-    (head, runtime) => {
-      const body = runtime.state.bodies.get(actorId);
-      const slot = head.compilers[actorId];
-      requireCondition(Boolean(body && body.alive && body.job?.kind === "compiling"), "not compiling");
-      requireCondition(Boolean(slot && slot.status === "staged"), "not staged");
-      requireCondition(slot.key.startedAt === body.job.startedAt, "ticket startedAt mismatch");
-      requireCondition(
-        Object.hasOwn(head.holds, slot.key.idempotencyKey) &&
-          canonicalEqual(head.holds[slot.key.idempotencyKey].key, slot.key),
-        "missing compiler hold"
-      );
-      slot.status = "sent";
-      return { key: deepClone(slot.key), request: deepClone(slot.request) };
-    },
+    (head, runtime) => ({
+      ...applyMarkCompilerSent(head, runtime, actorId),
+      encodeKeys: hasPartitionedWorld(head.format),
+    }),
     { onBeforeCommit }
   );
   if (typeof afterMarkSent === "function") afterMarkSent(deepClone(key));
@@ -1605,35 +1924,37 @@ function dispatchCompiler(db, actorId, mockCompilerFn, { onBeforeCommit = null, 
     ? { key, error: true }
     : { key, raw: res };
   const receipt = validateCompilerReceipt(rawReceipt);
-  recordMockAcceptance(db, key, request, receipt);
+  recordMockAcceptance(db, key, request, receipt, null, { encodeKeys });
   return receipt;
+}
+
+function applyDeliverCompilerReply(db, head, runtime, ledger, normalized, { verifyMockService = false } = {}) {
+  const { key } = normalized;
+  const actorId = key.actorId;
+  const body = runtime.state.bodies.get(actorId);
+  requireCondition(Boolean(body && body.alive && body.job?.kind === "compiling"), "inactive");
+  const slot = head.compilers[actorId];
+  requireCondition(Boolean(slot && slot.status === "sent"), "inactive");
+  requireCondition(canonicalEqual(slot.key, key), "inactive");
+  requireCondition(body.job.startedAt === key.startedAt, "inactive");
+  requireCondition(
+    Object.hasOwn(head.holds, key.idempotencyKey) &&
+      canonicalEqual(head.holds[key.idempotencyKey].key, key),
+    "inactive"
+  );
+  if (verifyMockService || hasManualControl(head.format)) {
+    verifyAgainstMockService(db, key, normalized, null, head, ledger);
+  }
+  slot.status = "ready";
+  slot.receipt = deepClone(normalized);
+  return deepClone(key);
 }
 
 function deliverCompilerReply(db, receipt, { verifyMockService = false, onBeforeCommit = null } = {}) {
   const normalized = validateCompilerReceipt(receipt);
   return changeHead(
     db,
-    (head, runtime, ledger) => {
-      const { key } = normalized;
-      const actorId = key.actorId;
-      const body = runtime.state.bodies.get(actorId);
-      requireCondition(Boolean(body && body.alive && body.job?.kind === "compiling"), "inactive");
-      const slot = head.compilers[actorId];
-      requireCondition(Boolean(slot && slot.status === "sent"), "inactive");
-      requireCondition(canonicalEqual(slot.key, key), "inactive");
-      requireCondition(body.job.startedAt === key.startedAt, "inactive");
-      requireCondition(
-        Object.hasOwn(head.holds, key.idempotencyKey) &&
-          canonicalEqual(head.holds[key.idempotencyKey].key, key),
-        "inactive"
-      );
-      if (verifyMockService || hasManualControl(head.format)) {
-        verifyAgainstMockService(db, key, normalized, null, head, ledger);
-      }
-      slot.status = "ready";
-      slot.receipt = deepClone(normalized);
-      return deepClone(key);
-    },
+    (head, runtime, ledger) => applyDeliverCompilerReply(db, head, runtime, ledger, normalized, { verifyMockService }),
     { onBeforeCommit }
   );
 }
@@ -1668,7 +1989,16 @@ function projectOutcomes(head, runtime) {
   return { projected, pendingTurns };
 }
 
-function finishTick(head, runtime, changed, priorReturns, pendingTurnsOut) {
+function finishTick(
+  head,
+  runtime,
+  archiveCursor,
+  changed,
+  priorReturns,
+  pendingTurnsOut,
+  worldDeltasOut,
+  { fastSizeCheck = false } = {}
+) {
   function fault(id) {
     logos.confineProcFault(runtime.procs.get(id), "runtime_checkpoint_capacity");
     if (priorReturns.has(id)) runtime.returns.set(id, priorReturns.get(id));
@@ -1682,24 +2012,39 @@ function finishTick(head, runtime, changed, priorReturns, pendingTurnsOut) {
     if (proc && exceedsStringBudget(proc)) fault(id);
   }
 
+  const partitioned = hasPartitionedWorld(head.format);
+  let delta = null;
+  let nextCursor = archiveCursor;
+  if (partitioned) {
+    delta = liveStore.partitionTickDelta(runtime, archiveCursor);
+    nextCursor = delta.nextCursor;
+  }
+
   let candidates;
   for (;;) {
-    const checkpoint = logos.saveRuntimeCheckpoint(runtime);
+    const checkpoint = partitioned
+      ? logos.saveLiveRuntimeCheckpoint(runtime, nextCursor)
+      : logos.saveRuntimeCheckpoint(runtime);
     if (Buffer.byteLength(checkpoint) <= logos.MAX_RUNTIME_BYTES) {
       const { projected, pendingTurns } = projectOutcomes(head, runtime);
       const turnsFit = pendingTurns.every((row) => Buffer.byteLength(row.turnJson, "utf8") <= MAX_ENVELOPE_BYTES);
-      projected.runtimeCheckpoint = checkpoint;
-      if (turnsFit && Buffer.byteLength(encodeEnvelope(projected)) <= MAX_ENVELOPE_BYTES) {
+      if (partitioned) projected.liveRuntimeCheckpoint = checkpoint;
+      else projected.runtimeCheckpoint = checkpoint;
+      const envFits = fastSizeCheck && Buffer.byteLength(JSON.stringify(projected), "utf8") + 88 <= MAX_ENVELOPE_BYTES - 4096
+        ? true
+        : Buffer.byteLength(encodeEnvelope(projected)) <= MAX_ENVELOPE_BYTES;
+      if (turnsFit && envFits) {
         Object.assign(head, projected);
         pendingTurnsOut.push(...pendingTurns);
-        return;
+        if (partitioned) worldDeltasOut.push(delta);
+        return nextCursor;
       }
     }
 
     // For aggregate overflow consider only growing VM state from this tick.
     // Never reclaim history, the journal, idle actors or prior return values.
     if (!candidates) {
-      const before = vmSizes(head.runtimeCheckpoint);
+      const before = vmSizes(partitioned ? head.liveRuntimeCheckpoint : head.runtimeCheckpoint);
       const after = vmSizes(checkpoint);
       candidates = [...changed].map(id => ({
         id, growth: (after.get(id) ?? 0) - (before.get(id) ?? 0),
@@ -1728,244 +2073,360 @@ function exceedsStringBudget(proc) {
   return visit([proc.frames, proc.stack, proc.returnValue, proc.pendingIntent, proc.error]);
 }
 
-function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null } = {}) {
-  let stimulusActors = null;
-  if (stimulus !== null) {
-    requireCondition(isPlainObject(stimulus), "Invalid stimulus config");
-    requireCondition(typeof stimulus.strength === "number" && Number.isFinite(stimulus.strength),
-      "Invalid stimulus strength");
-    requireCondition(typeof stimulus.senseThreshold === "number" && Number.isFinite(stimulus.senseThreshold),
-      "Invalid senseThreshold");
-    requireCondition(typeof stimulus.interruptThreshold === "number" && Number.isFinite(stimulus.interruptThreshold),
-      "Invalid interruptThreshold");
-    requireCondition(stimulus.senseThreshold < stimulus.interruptThreshold, "threshold order");
-    if (stimulus.actors !== undefined) {
-      requireCondition(
-        Array.isArray(stimulus.actors) && stimulus.actors.every((id) => isNonEmptyString(id)),
-        "Invalid stimulus actors"
-      );
-      stimulusActors = new Set(stimulus.actors);
+function validateStimulus(stimulus) {
+  if (stimulus === null) return null;
+  requireCondition(isPlainObject(stimulus), "Invalid stimulus config");
+  requireCondition(typeof stimulus.strength === "number" && Number.isFinite(stimulus.strength),
+    "Invalid stimulus strength");
+  requireCondition(typeof stimulus.senseThreshold === "number" && Number.isFinite(stimulus.senseThreshold),
+    "Invalid senseThreshold");
+  requireCondition(typeof stimulus.interruptThreshold === "number" && Number.isFinite(stimulus.interruptThreshold),
+    "Invalid interruptThreshold");
+  requireCondition(stimulus.senseThreshold < stimulus.interruptThreshold, "threshold order");
+  if (stimulus.actors !== undefined) {
+    requireCondition(
+      Array.isArray(stimulus.actors) && stimulus.actors.every((id) => isNonEmptyString(id)),
+      "Invalid stimulus actors"
+    );
+    return new Set(stimulus.actors);
+  }
+  return null;
+}
+
+function applyTick(
+  head,
+  runtime,
+  archiveCursor,
+  pendingTurns,
+  worldDeltas,
+  { interventions = null, stimulus = null, fastSizeCheck = false } = {}
+) {
+  const stimulusActors = validateStimulus(stimulus);
+  const openingTick = runtime.state.tick;
+  const beforeViews = new Map();
+  const actionsBefore = new Map();
+  const readyBefore = new Map();
+
+  for (const body of runtime.state.bodies.values()) {
+    actionsBefore.set(body.id, runtime.actions.get(body.id));
+    readyBefore.set(body.id, world.isReady(runtime.state, body.id));
+    if (stimulus !== null && body.alive && (!stimulusActors || stimulusActors.has(body.id))) {
+      beforeViews.set(body.id, projectLocalReadOnly(runtime.state, runtime.spawns, body.id));
     }
   }
 
-  return changeHead(
-    db,
-    (head, runtime, _ledger, pendingTurns) => {
-      const openingTick = runtime.state.tick;
-      const beforeViews = new Map();
-      const actionsBefore = new Map();
-      const readyBefore = new Map();
+  const compilerReplies = [];
+  const admittedCompilerIds = new Set();
+  for (const [actorId, slot] of Object.entries(head.compilers)) {
+    if (!slot || slot.status !== "ready") continue;
+    const body = runtime.state.bodies.get(actorId);
+    requireCondition(Boolean(body && body.alive && body.job?.kind === "compiling"),
+      `Ready compiler slot mismatch for ${actorId}`);
+    requireCondition(body.job.startedAt === slot.key.startedAt,
+      `Ready compiler startedAt mismatch for ${actorId}`);
+    requireCondition(
+      Object.hasOwn(head.holds, slot.key.idempotencyKey) &&
+        canonicalEqual(head.holds[slot.key.idempotencyKey].key, slot.key),
+      `Ready compiler hold mismatch for ${actorId}`
+    );
+    const rec = validateCompilerReceipt(slot.receipt);
+    requireCondition(canonicalEqual(rec.key, slot.key), `Ready compiler receipt mismatch for ${actorId}`);
+    compilerReplies.push(
+      rec.error === true
+        ? { id: actorId, startedAt: rec.key.startedAt, error: true }
+        : { id: actorId, startedAt: rec.key.startedAt, raw: rec.raw }
+    );
+    admittedCompilerIds.add(actorId);
+  }
 
-      for (const body of runtime.state.bodies.values()) {
-        actionsBefore.set(body.id, runtime.actions.get(body.id));
-        readyBefore.set(body.id, world.isReady(runtime.state, body.id));
-        if (stimulus !== null && body.alive && (!stimulusActors || stimulusActors.has(body.id))) {
-          beforeViews.set(body.id, projectLocalReadOnly(runtime.state, runtime.spawns, body.id));
-        }
-      }
+  const consumedWakeIds = new Set();
+  let stagingError = null;
 
-      const compilerReplies = [];
-      const admittedCompilerIds = new Set();
-      for (const [actorId, slot] of Object.entries(head.compilers)) {
-        if (!slot || slot.status !== "ready") continue;
-        const body = runtime.state.bodies.get(actorId);
-        requireCondition(Boolean(body && body.alive && body.job?.kind === "compiling"),
-          `Ready compiler slot mismatch for ${actorId}`);
-        requireCondition(body.job.startedAt === slot.key.startedAt,
-          `Ready compiler startedAt mismatch for ${actorId}`);
-        requireCondition(
-          Object.hasOwn(head.holds, slot.key.idempotencyKey) &&
-            canonicalEqual(head.holds[slot.key.idempotencyKey].key, slot.key),
-          `Ready compiler hold mismatch for ${actorId}`
-        );
-        const rec = validateCompilerReceipt(slot.receipt);
-        requireCondition(canonicalEqual(rec.key, slot.key), `Ready compiler receipt mismatch for ${actorId}`);
-        compilerReplies.push(
-          rec.error === true
-            ? { id: actorId, startedAt: rec.key.startedAt, error: true }
-            : { id: actorId, startedAt: rec.key.startedAt, raw: rec.raw }
-        );
-        admittedCompilerIds.add(actorId);
-      }
+  function actorPrograms(actorId) {
+    const slot = head.wakes[actorId];
+    if (!slot || slot.status !== "ready") return null;
+    requireCondition(
+      Object.hasOwn(head.holds, slot.key.idempotencyKey) &&
+        canonicalEqual(head.holds[slot.key.idempotencyKey].key, slot.key),
+      `Ready wake hold mismatch for ${actorId}`
+    );
+    const rec = validateWakeReceipt(slot.receipt);
+    requireCondition(canonicalEqual(rec.key, slot.key), `Ready wake receipt mismatch for ${actorId}`);
+    if (slot.native) {
+      slot.native.installation = runtime.wakes.get(actorId) + 1;
+      slot.native.startedTick = openingTick;
+    }
+    consumedWakeIds.add(actorId);
+    return { source: rec.program.source, lang: rec.program.lang };
+  }
 
-      const consumedWakeIds = new Set();
-      let stagingError = null;
+  function submitCompiler(request, worldTicket) {
+    try {
+      const actorId = worldTicket.id;
+      const startedAt = worldTicket.startedAt;
+      requireCondition(startedAt === openingTick, "Compiler ticket tick mismatch");
+      const prev = head.compilers[actorId];
+      requireCondition(!prev || prev.status === "settled", "Compiler slot occupied");
+      const epoch = head.compilerEpochs[actorId] + 1;
+      head.compilerEpochs[actorId] = epoch;
+      const key = {
+        incarnationId: head.incarnationId,
+        runGeneration: head.runGeneration,
+        actorId,
+        jobId: crypto.randomUUID(),
+        epoch,
+        kind: "compiler_proposal",
+        idempotencyKey: `${head.incarnationId}/${actorId}/compiler/${epoch}`,
+        startedAt,
+      };
+      requireCondition(!Object.hasOwn(head.holds, key.idempotencyKey), "already reserved");
+      head.holds[key.idempotencyKey] = {
+        key: deepClone(key),
+        kind: "compiler_proposal",
+        mockUnits: 1,
+        reservedAtTick: startedAt,
+        ...(hasLedgerStorage(head.format)
+          ? { requestDigest: world.sha256Hex(world.canonicalJson(request)), requestMode: "inline" }
+          : {}),
+      };
+      head.compilers[actorId] = {
+        status: "staged",
+        key: deepClone(key),
+        request: deepClone(request),
+        receipt: null,
+      };
+    } catch (err) {
+      stagingError = err;
+      throw err;
+    }
+    return undefined;
+  }
 
-      function actorPrograms(actorId) {
-        const slot = head.wakes[actorId];
-        if (!slot || slot.status !== "ready") return null;
-        requireCondition(
-          Object.hasOwn(head.holds, slot.key.idempotencyKey) &&
-            canonicalEqual(head.holds[slot.key.idempotencyKey].key, slot.key),
-          `Ready wake hold mismatch for ${actorId}`
-        );
-        const rec = validateWakeReceipt(slot.receipt);
-        requireCondition(canonicalEqual(rec.key, slot.key), `Ready wake receipt mismatch for ${actorId}`);
-        if (slot.native) {
-          slot.native.installation = runtime.wakes.get(actorId) + 1;
-          slot.native.startedTick = openingTick;
-        }
-        consumedWakeIds.add(actorId);
-        return { source: rec.program.source, lang: rec.program.lang };
-      }
+  const changed = new Set([...runtime.procs.keys()].filter(id => isVmActive(runtime, id)));
+  const priorReturns = new Map(runtime.returns);
+  logos.stepRuntime(runtime, actorPrograms, {
+    interventions,
+    submitCompiler,
+    compilerReplies,
+    preserveIdle: true,
+  });
+  if (stagingError) throw stagingError;
 
-      function submitCompiler(request, worldTicket) {
-        try {
-          const actorId = worldTicket.id;
-          const startedAt = worldTicket.startedAt;
-          requireCondition(startedAt === openingTick, "Compiler ticket tick mismatch");
-          const prev = head.compilers[actorId];
-          requireCondition(!prev || prev.status === "settled", "Compiler slot occupied");
-          const epoch = head.compilerEpochs[actorId] + 1;
-          head.compilerEpochs[actorId] = epoch;
-          const key = {
-            incarnationId: head.incarnationId,
-            runGeneration: head.runGeneration,
-            actorId,
-            jobId: crypto.randomUUID(),
-            epoch,
-            kind: "compiler_proposal",
-            idempotencyKey: `${head.incarnationId}/${actorId}/compiler/${epoch}`,
-            startedAt,
-          };
-          requireCondition(!Object.hasOwn(head.holds, key.idempotencyKey), "already reserved");
-          head.holds[key.idempotencyKey] = {
-            key: deepClone(key),
-            kind: "compiler_proposal",
-            mockUnits: 1,
-            reservedAtTick: startedAt,
-            ...(hasLedgerStorage(head.format)
-              ? { requestDigest: world.sha256Hex(world.canonicalJson(request)), requestMode: "inline" }
-              : {}),
-          };
-          head.compilers[actorId] = {
-            status: "staged",
-            key: deepClone(key),
-            request: deepClone(request),
-            receipt: null,
-          };
-        } catch (err) {
-          stagingError = err;
-          throw err;
-        }
-        return undefined;
-      }
+  for (const actorId of consumedWakeIds) {
+    changed.add(actorId);
+    const slot = head.wakes[actorId];
+    slot.status = "settled";
+    slot.settledAtTick = runtime.state.tick;
+    slot.receipt = null;
+  }
 
-      const changed = new Set([...runtime.procs.keys()].filter(id => isVmActive(runtime, id)));
-      const priorReturns = new Map(runtime.returns);
-      logos.stepRuntime(runtime, actorPrograms, {
-        interventions,
-        submitCompiler,
-        compilerReplies,
-        preserveIdle: true,
-      });
-      if (stagingError) throw stagingError;
+  for (const actorId of admittedCompilerIds) {
+    const body = runtime.state.bodies.get(actorId);
+    const slot = head.compilers[actorId];
+    if (!body.alive) {
+      slot.status = "dead";
+      slot.deadReason = "starvation";
+      slot.receipt = null;
+    } else {
+      slot.status = "settled";
+      slot.settledAtTick = runtime.state.tick;
+      slot.receipt = null;
+    }
+  }
 
-      for (const actorId of consumedWakeIds) {
-        changed.add(actorId);
-        const slot = head.wakes[actorId];
-        slot.status = "settled";
-        slot.settledAtTick = runtime.state.tick;
-        slot.receipt = null;
-      }
-
-      for (const actorId of admittedCompilerIds) {
-        const body = runtime.state.bodies.get(actorId);
-        const slot = head.compilers[actorId];
-        if (!body.alive) {
-          slot.status = "dead";
-          slot.deadReason = "starvation";
-          slot.receipt = null;
-        } else {
-          slot.status = "settled";
-          slot.settledAtTick = runtime.state.tick;
-          slot.receipt = null;
-        }
-      }
-
-      for (const body of runtime.state.bodies.values()) {
-        if (!body.alive) {
-          const wakeSlot = head.wakes[body.id];
-          if (wakeSlot && ["sent", "ready", "unknown"].includes(wakeSlot.status)) {
-            if (wakeSlot.status === "sent" || wakeSlot.status === "unknown") {
-              archiveQuarantine(head, wakeSlot, {
-                superseded: Boolean(wakeSlot.superseded),
-                reason: wakeSlot.superseded ? "superseded" : "starvation",
-              });
-            }
-            wakeSlot.status = "dead";
-            wakeSlot.deadReason = "starvation";
-            wakeSlot.receipt = null;
-          }
-          const compSlot = head.compilers[body.id];
-          if (compSlot && ["staged", "sent", "ready", "unknown"].includes(compSlot.status)) {
-            if (compSlot.status === "sent" || compSlot.status === "unknown") {
-              archiveQuarantine(head, compSlot, { superseded: false, reason: "starvation" });
-            }
-            compSlot.status = "dead";
-            compSlot.deadReason = "starvation";
-            compSlot.receipt = null;
-          }
-          continue;
-        }
-
-        const acted = runtime.actions.get(body.id) > actionsBefore.get(body.id);
-        const jobSettled = !readyBefore.get(body.id) && world.isReady(runtime.state, body.id);
-        if (acted || jobSettled) {
-          head.settledLog.push({
-            actor: body.id,
-            tick: runtime.state.tick,
-            wakeEpoch: head.wakeEpochs[body.id],
-            ...(hasManualControl(head.format) ? {
-              source: head.holds[head.wakes[body.id].key.idempotencyKey].source,
-            } : {}),
-            result: deepClone(body.lastResult),
+  for (const body of runtime.state.bodies.values()) {
+    if (!body.alive) {
+      const wakeSlot = head.wakes[body.id];
+      if (wakeSlot && ["sent", "ready", "unknown"].includes(wakeSlot.status)) {
+        if (wakeSlot.status === "sent" || wakeSlot.status === "unknown") {
+          archiveQuarantine(head, wakeSlot, {
+            superseded: Boolean(wakeSlot.superseded),
+            reason: wakeSlot.superseded ? "superseded" : "starvation",
           });
         }
+        wakeSlot.status = "dead";
+        wakeSlot.deadReason = "starvation";
+        wakeSlot.receipt = null;
       }
+      const compSlot = head.compilers[body.id];
+      if (compSlot && ["staged", "sent", "ready", "unknown"].includes(compSlot.status)) {
+        if (compSlot.status === "sent" || compSlot.status === "unknown") {
+          archiveQuarantine(head, compSlot, { superseded: false, reason: "starvation" });
+        }
+        compSlot.status = "dead";
+        compSlot.deadReason = "starvation";
+        compSlot.receipt = null;
+      }
+      continue;
+    }
 
-      // Passive local sensing after world settlement in the same atomic commit.
-      // Two thresholds apply strictly to in-flight Wakes; never to executing VMs or physical craft.
-      const sensedNow = [];
-      if (stimulus !== null) {
-        for (const body of runtime.state.bodies.values()) {
-          if (!body.alive || !beforeViews.has(body.id)) continue;
-          const afterView = projectLocalReadOnly(runtime.state, runtime.spawns, body.id);
-          const edges = detectLocalBushEdges(beforeViews.get(body.id), afterView);
-          if (edges.length === 0 || stimulus.strength < stimulus.senseThreshold) continue;
-          const queue = head.sensedEdges[body.id];
-          for (const edge of edges) {
-            if (!queue.some((e) => canonicalEqual(e, edge))) {
-              queue.push(edge);
-              sensedNow.push({ actor: body.id, ...edge });
-            }
-          }
-          const wakeSlot = head.wakes[body.id];
-          if (
-            stimulus.strength >= stimulus.interruptThreshold &&
-            wakeSlot &&
-            wakeSlot.status === "sent" &&
-            world.isReady(runtime.state, body.id) &&
-            !isVmActive(runtime, body.id)
-          ) {
-            wakeSlot.status = "unknown";
-            wakeSlot.superseded = true;
-            wakeSlot.supersededAtTick = runtime.state.tick;
-            archiveQuarantine(head, wakeSlot, { superseded: true, reason: "superseded" });
-          }
+    const acted = runtime.actions.get(body.id) > actionsBefore.get(body.id);
+    const jobSettled = !readyBefore.get(body.id) && world.isReady(runtime.state, body.id);
+    if (acted || jobSettled) {
+      head.settledLog.push({
+        actor: body.id,
+        tick: runtime.state.tick,
+        wakeEpoch: head.wakeEpochs[body.id],
+        ...(hasManualControl(head.format) ? {
+          source: head.holds[head.wakes[body.id].key.idempotencyKey].source,
+        } : {}),
+        result: deepClone(body.lastResult),
+      });
+    }
+  }
+
+  // Passive local sensing after world settlement in the same atomic commit.
+  // Two thresholds apply strictly to in-flight Wakes; never to executing VMs or physical craft.
+  const sensedNow = [];
+  if (stimulus !== null) {
+    for (const body of runtime.state.bodies.values()) {
+      if (!body.alive || !beforeViews.has(body.id)) continue;
+      const afterView = projectLocalReadOnly(runtime.state, runtime.spawns, body.id);
+      const edges = detectLocalBushEdges(beforeViews.get(body.id), afterView);
+      if (edges.length === 0 || stimulus.strength < stimulus.senseThreshold) continue;
+      const queue = head.sensedEdges[body.id];
+      for (const edge of edges) {
+        if (!queue.some((e) => canonicalEqual(e, edge))) {
+          queue.push(edge);
+          sensedNow.push({ actor: body.id, ...edge });
         }
       }
+      const wakeSlot = head.wakes[body.id];
+      if (
+        stimulus.strength >= stimulus.interruptThreshold &&
+        wakeSlot &&
+        wakeSlot.status === "sent" &&
+        world.isReady(runtime.state, body.id) &&
+        !isVmActive(runtime, body.id)
+      ) {
+        wakeSlot.status = "unknown";
+        wakeSlot.superseded = true;
+        wakeSlot.supersededAtTick = runtime.state.tick;
+        archiveQuarantine(head, wakeSlot, { superseded: true, reason: "superseded" });
+      }
+    }
+  }
 
-      finishTick(head, runtime, changed, priorReturns, pendingTurns);
-      return {
-        tick: runtime.state.tick,
-        consumedWakes: [...consumedWakeIds].sort(),
-        admittedCompilers: [...admittedCompilerIds].sort(),
-        sensedNow,
-      };
+  const nextCursor = finishTick(head, runtime, archiveCursor, changed, priorReturns, pendingTurns, worldDeltas, { fastSizeCheck });
+  return {
+    nextCursor,
+    result: {
+      tick: runtime.state.tick,
+      consumedWakes: [...consumedWakeIds].sort(),
+      admittedCompilers: [...admittedCompilerIds].sort(),
+      sensedNow,
     },
+  };
+}
+
+function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null } = {}) {
+  validateStimulus(stimulus);
+  return changeHead(
+    db,
+    (head, runtime, _ledger, pendingTurns, worldDeltas, archiveCursor) =>
+      applyTick(head, runtime, archiveCursor, pendingTurns, worldDeltas, { interventions, stimulus }).result,
     { onBeforeCommit }
   );
+}
+
+// Offline deterministic benchmark advancement ONLY (not a crash-safe external dispatch protocol).
+// Advances `count` ticks inside one BEGIN IMMEDIATE transaction while producing and persisting
+// every single tick's journal, events, retired items/refs/conflicts, native_history turns, and
+// mock_service acceptances through the exact same transition helpers as the public single-step APIs.
+function stepOfflineBatch(db, count, driver) {
+  requireCondition(Number.isSafeInteger(count) && count >= 0, "Invalid batch count");
+  requireCondition(isPlainObject(driver) && typeof driver.beforeTick === "function", "Invalid batch driver");
+  try {
+    db.exec("BEGIN IMMEDIATE");
+  } catch (err) {
+    verifiedPartitionedDb.delete(db);
+    throw err;
+  }
+  try {
+    let { head, runtime, archiveCursor, ledger } = readStateInTx(db);
+    const partitioned = hasPartitionedWorld(head.format);
+    if (partitioned && !isArchiveVerifiedForDb(db, cursorCacheKey(archiveCursor))) {
+      liveStore.verifyWorldArchiveInTx(db, runtime, archiveCursor);
+    }
+    const isLedger = hasLedgerStorage(head.format);
+    const archiveStmts = partitioned ? liveStore.prepareArchiveInserts(db) : null;
+    const insertTurnStmt = isLedger ? prepareLedgerInsert(db) : null;
+    const mockStmts = prepareMockInsert(db, isLedger);
+
+    function persistTurns(turns) {
+      if (turns.length === 0) return;
+      requireCondition(isLedger, "Pending ledger turns require ledger store");
+      insertPendingTurns(insertTurnStmt, turns, { encodeKeys: partitioned });
+      for (const row of turns) appendLedgerTurnInMemory(ledger, row, head);
+      requireCondition(ledger.turns.length === head.historyLedger.count, "native_history in-memory count mismatch");
+    }
+
+    const txApi = {
+      get tick() { return runtime.state.tick; },
+      controlState(actorId) { return controlState(head, runtime, actorId); },
+      requestControl(actorId) { return applyRequestControl(head, runtime, actorId); },
+      releaseControl(actorId, token) { return applyReleaseControl(head, runtime, actorId, token); },
+      submitHumanRun(status, program) { return applySubmitHumanRun(head, runtime, status, program); },
+      getBody(actorId) {
+        const b = runtime.state.bodies.get(actorId);
+        if (!b) return null;
+        return { alive: b.alive, x: b.x, z: b.z, S: b.S, E: b.E, busyUntil: b.busyUntil, jobKind: b.job?.kind ?? null };
+      },
+      dispatchAndDeliverNativeWake(actorId, responder, { lang = "py", replace = false } = {}) {
+        requireCondition(lang === "py" || lang === "js", "Invalid native frontend");
+        const { key, request, requestRef } = applyReserve(head, runtime, ledger, actorId, { replace }, lang);
+        let reply;
+        try {
+          reply = native.projectChoice(responder(world.deepFreeze(deepClone(request)), world.deepFreeze(deepClone(key))));
+        } catch {
+          reply = { status: "external_unknown" };
+        }
+        const receipt = { key, reply };
+        insertMockAcceptanceInTx(mockStmts, key, request, receipt, requestRef, { encodeKeys: partitioned });
+        const pendingTurns = [];
+        const outcome = applyDeliverNativeWakeReply(db, head, runtime, ledger, receipt, pendingTurns);
+        persistTurns(pendingTurns);
+        return { receipt, outcome };
+      },
+      dispatchAndDeliverCompiler(actorId, mockCompilerFn) {
+        const { key, request } = applyMarkCompilerSent(head, runtime, actorId);
+        const res = mockCompilerFn(world.deepFreeze(deepClone(request)), world.deepFreeze(deepClone(key)));
+        const rawReceipt = isPlainObject(res) && res.error === true
+          ? { key, error: true }
+          : { key, raw: res };
+        const receipt = validateCompilerReceipt(rawReceipt);
+        insertMockAcceptanceInTx(mockStmts, key, request, receipt, null, { encodeKeys: partitioned });
+        applyDeliverCompilerReply(db, head, runtime, ledger, receipt, { verifyMockService: false });
+        return receipt;
+      },
+    };
+
+    for (let i = 0; i < count; i++) {
+      const hook = driver.beforeTick(txApi) || {};
+      const pendingTurns = [];
+      const worldDeltas = [];
+      const stepOut = applyTick(head, runtime, archiveCursor, pendingTurns, worldDeltas, {
+        interventions: hook.interventions ?? null,
+        stimulus: hook.stimulus ?? null,
+        fastSizeCheck: true,
+      });
+      if (worldDeltas.length > 0) {
+        for (const delta of worldDeltas) liveStore.applyDeltaInserts(archiveStmts, delta);
+      }
+      persistTurns(pendingTurns);
+      archiveCursor = stepOut.nextCursor;
+    }
+
+    const encoded = checkedEnvelope(head);
+    db.prepare("UPDATE head SET envelope = ? WHERE id = 1").run(encoded);
+    db.exec("COMMIT");
+    verifiedPartitionedDb.delete(db);
+    return { tick: runtime.state.tick, headBytes: Buffer.byteLength(encoded, "utf8") };
+  } catch (err) {
+    try { db.exec("ROLLBACK"); } catch {}
+    verifiedPartitionedDb.delete(db);
+    throw err;
+  }
 }
 
 // Single-active-owner contract: call recover() ONLY after the previous owner process has exited
@@ -1993,17 +2454,71 @@ function recover(db, { onBeforeCommit = null } = {}) {
       }
       return { quarantined };
     },
-    { onBeforeCommit }
+    { onBeforeCommit, forceVerifyWorldArchive: true }
   );
 }
 
 function inspectStore(db) {
   return withReadTx(db, () => {
-    const { head, runtime, ledger } = readStateInTx(db);
-    return {
+    const { head, runtime, archiveCursor, ledger } = readStateInTx(db);
+    const out = {
       head,
       runtime,
       nativeHistory: ledger ? deepClone(ledger.turns) : deepClone(head.nativeHistory ?? []),
+    };
+    if (hasPartitionedWorld(head.format)) out.archiveCursor = archiveCursor;
+    return out;
+  });
+}
+
+function verifyWorldArchive(db) {
+  let verifiedCursorKey = null;
+  let verifiedStamp = null;
+  try {
+    const out = withReadTx(db, () => {
+      const { head, runtime, archiveCursor } = readStateInTx(db);
+      requireCondition(hasPartitionedWorld(head.format), "world archive disabled");
+      const res = liveStore.verifyWorldArchiveInTx(db, runtime, archiveCursor);
+      verifiedCursorKey = cursorCacheKey(archiveCursor);
+      verifiedStamp = dbMutationStamp(db);
+      return res;
+    });
+    if (verifiedCursorKey !== null && verifiedStamp !== null) {
+      publishVerifiedArchiveForDb(db, verifiedCursorKey, verifiedStamp);
+    }
+    return out;
+  } catch (err) {
+    verifiedPartitionedDb.delete(db);
+    throw err;
+  }
+}
+
+function replayWorldArchive(db, { mode = "full" } = {}) {
+  return withReadTx(db, () => {
+    const { head, runtime, archiveCursor } = readStateInTx(db);
+    requireCondition(hasPartitionedWorld(head.format), "world archive disabled");
+    requireCondition(mode === "full" || mode === "streaming", `Unknown replay mode: ${mode}`);
+    liveStore.verifyWorldArchiveInTx(db, runtime, archiveCursor);
+    const res = mode === "full"
+      ? liveStore.replayFullFromDb(db, runtime.state)
+      : liveStore.replayStreamingFromDb(db, runtime.state);
+    return { ok: true, mode, tick: res.tick, fingerprint: res.fingerprint, state: res.state };
+  });
+}
+
+function inspectWorldArchive(db) {
+  return withReadTx(db, () => {
+    const row = db.prepare("SELECT envelope FROM head WHERE id = 1").get();
+    requireCondition(Boolean(row && typeof row.envelope === "string"), "Missing dispatcher head row");
+    const { head, archiveCursor } = readStateInTx(db);
+    requireCondition(hasPartitionedWorld(head.format), "world archive disabled");
+    const { counts, logicalArchiveBytes } = liveStore.getArchiveStats(db);
+    return {
+      archiveCursor,
+      counts,
+      logicalArchiveBytes,
+      headBytes: Buffer.byteLength(row.envelope, "utf8"),
+      liveRuntimeBytes: Buffer.byteLength(head.liveRuntimeCheckpoint, "utf8"),
     };
   });
 }
@@ -2052,14 +2567,17 @@ function listMockAcceptances(db) {
       .prepare("SELECT seq, idempotency_key, kind, binding, request, request_ref, receipt FROM mock_service ORDER BY seq ASC")
       .all()
       .map((row) => {
+        const idempotencyKey = hasPartitionedWorld(head.format)
+          ? liveStore.decodeSqliteTextKey(row.idempotency_key, MAX_ENVELOPE_BYTES)
+          : row.idempotency_key;
         const binding = world.parseStrictJson(row.binding, MAX_ENVELOPE_BYTES);
         const bindingKey = row.kind === "wake_intent" ? validateWakeKey(binding) : validateCompilerKey(binding);
-        const hold = head.holds[row.idempotency_key];
+        const hold = head.holds[idempotencyKey];
         requireCondition(
           Boolean(hold) &&
             hold.kind === row.kind &&
             hold.source !== "human" &&
-            bindingKey.idempotencyKey === row.idempotency_key &&
+            bindingKey.idempotencyKey === idempotencyKey &&
             bindingKey.kind === row.kind &&
             bindingKey.incarnationId === head.incarnationId &&
             bindingKey.runGeneration === head.runGeneration &&
@@ -2094,7 +2612,7 @@ function listMockAcceptances(db) {
         );
         return {
           seq: row.seq,
-          idempotencyKey: row.idempotency_key,
+          idempotencyKey,
           kind: row.kind,
           binding,
           request,
@@ -2109,6 +2627,7 @@ module.exports = {
   CONTROL_FORMAT,
   DISPATCHER_LEDGER_FORMAT,
   CONTROL_LEDGER_FORMAT,
+  CONTROL_PARTITIONED_FORMAT,
   replayControl,
   inspectControl,
   requestControl,
@@ -2126,11 +2645,15 @@ module.exports = {
   dispatchCompiler,
   deliverCompilerReply,
   tick,
+  stepOfflineBatch,
   recover,
   inspectStore,
   inspectCreatureView,
   listNativeHistory,
   listMockAcceptances,
+  verifyWorldArchive,
+  replayWorldArchive,
+  inspectWorldArchive,
   validateWakeKey,
   validateCompilerKey,
   validateWakeReceipt,

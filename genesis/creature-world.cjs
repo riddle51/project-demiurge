@@ -13,6 +13,10 @@
 //   and PZ_PARALLEL (simultaneous start-of-tick observation and atomic step settlement).
 // - Compared against SWM_HANDOFF (deferred semantic crafting contract).
 // - Original opt-in hungerProjection mode hides private satiety S from observe() and emits hungry: true only when alive && S < HUNGER_THRESHOLD_S (adapted from HUNGER.md/INTAKE.md/PROJECTION.md; preserves legacy observe/checkpoint payloads when disabled).
+// - Original opt-in live-state partition hooks (genesis.creature.live_world_state.v1) integrated from
+//   audited commit d8c5858e8f925d4eea7683318be9a1cedb1e4df3, adapted for slots-v3 corpse/allocated-ID
+//   retirement-oracle parity and hungerProjection serialization; default checkpoint.v1 and unpartitioned
+//   behavior remain unchanged.
 // - Original project promotion; zero external dependencies, zero edits to frozen experiments, zero model API calls.
 "use strict";
 
@@ -56,6 +60,12 @@ const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const RECIPE_ID_RE = /^[a-z][a-z0-9_]{0,31}$/;
 const RECIPE_REF_RE = /^rcp-[0-9a-f]{16}$/;
 const CHECKPOINT_FORMAT = "genesis.creature.checkpoint.v1";
+const LIVE_WORLD_FORMAT = "genesis.creature.live_world_state.v1";
+const LOCAL_ITEM_REF_RE = /^it-([1-9]\d*)$/;
+const LOCAL_BUSH_REF_RE = /^b-([1-9]\d*)$/;
+const LOCAL_BODY_REF_RE = /^c-([1-9]\d*)$/;
+const HEX64_RE = /^[0-9a-f]{64}$/;
+const ARCHIVE_ZERO_DIGEST = "0".repeat(64);
 const activeStepping = new WeakSet();
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -547,6 +557,14 @@ function resolveLocalRef(table, expectedKind, localRef) {
   return entry.worldId;
 }
 
+function isRetiredLocalItemRef(table, localRef) {
+  if (typeof localRef !== "string" || table.toWorld.has(localRef)) return false;
+  const m = LOCAL_ITEM_REF_RE.exec(localRef);
+  if (!m) return false;
+  const num = Number(m[1]);
+  return Number.isSafeInteger(num) && num >= 1 && num <= table.seq.item;
+}
+
 function isReady(state, bodyId) {
   const body = state.bodies.get(bodyId);
   if (!body || !body.alive) return false;
@@ -583,14 +601,33 @@ function validateItemInput(state, spec, initial) {
   }
 }
 
-// Each occupied candidate consumes a distinct sequence number. At most
-// occupied.size + 1 probes are needed even for a contiguous reserved prefix.
-function allocateItemId(cursor, prefix, occupied) {
-  for (let i = 0; i <= occupied.size; i++) {
+// Each occupied or retired candidate consumes a distinct sequence number. At most
+// occupied.size + retiredCount + 1 probes are needed even for a contiguous reserved prefix.
+function allocateItemId(cursor, prefix, occupied, { isRetired = null, retiredCount = 0 } = {}) {
+  for (let i = 0; i <= occupied.size + retiredCount; i++) {
     const id = prefix + "-" + String(cursor.nextWorldItemSeq++).padStart(4, "0");
-    if (!occupied.has(id)) return id;
+    if (!occupied.has(id) && !(isRetired && isRetired(id))) return id;
   }
   throw new Error("Invalid item sequence");
+}
+
+function allocateWorldItemId(state, prefix) {
+  if (!usesCorpses(state)) {
+    return `${prefix}-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
+  }
+  const partition = state.partition || null;
+  const retiredCount = partition
+    ? partition.archivedConsumedBerries + partition.archivedCraftedCount
+    : 0;
+  let isRetired = null;
+  if (partition) {
+    if (typeof partition.hasRetiredItemId === "function") {
+      isRetired = partition.hasRetiredItemId;
+    } else if (retiredCount > 0) {
+      throw new Error(`Retired item oracle required for allocateItemId on partitioned state: ${prefix}`);
+    }
+  }
+  return allocateItemId(state, prefix, state.items, { isRetired, retiredCount });
 }
 
 function createWorld(config) {
@@ -973,7 +1010,10 @@ function verifySlots(state) {
   if (!piles) return;
   const counts = new Map();
   if (usesCorpses(state)) {
-    if (!isIntIn(state.nextWorldItemSeq, 1, Number.MAX_SAFE_INTEGER - state.items.size - 1)) {
+    const retiredCount = state.partition
+      ? state.partition.archivedConsumedBerries + state.partition.archivedCraftedCount
+      : 0;
+    if (!isIntIn(state.nextWorldItemSeq, 1, Number.MAX_SAFE_INTEGER - state.items.size - retiredCount - 1)) {
       throw new Error("Invalid item sequence");
     }
     for (const [id, it] of state.items) {
@@ -1212,6 +1252,15 @@ function applyIntervention(state, iv) {
   if (iv.kind === "add_item") {
     if (usesCorpses(state)) validateItemInput(state, iv, false);
     if (state.items.has(iv.id)) throw new Error(`Duplicate item in add_item: ${iv.id}`);
+    if (state.partition) {
+      if (typeof state.partition.hasRetiredItemId === "function") {
+        if (state.partition.hasRetiredItemId(iv.id)) {
+          throw new Error(`Duplicate item in add_item: ${iv.id}`);
+        }
+      } else if (state.partition.archivedConsumedBerries > 0 || state.partition.archivedCraftedCount > 0) {
+        throw new Error(`Retired item oracle required for add_item on partitioned state: ${iv.id}`);
+      }
+    }
     const qty = iv.qty ?? 1;
     if (!isIntIn(qty, 1, 64)) throw new Error(`Invalid add_item qty: ${qty}`);
     const loc = iv.holder
@@ -1290,7 +1339,10 @@ function validateDeclaredInputs(state, body, refTable, inputsList) {
 
     const worldItemId = resolveLocalRef(refTable, "item", rawRef);
     const it = worldItemId ? state.items.get(worldItemId) : null;
-    if (!it) return { ok: false, reason: "missing_materials" };
+    if (!it) {
+      if (isRetiredLocalItemRef(refTable, rawRef)) return { ok: false, reason: "inaccessible" };
+      return { ok: false, reason: "missing_materials" };
+    }
     if (seenWorldIds.has(it.id)) return { ok: false, reason: "duplicate_input" };
     seenWorldIds.add(it.id);
 
@@ -1375,9 +1427,17 @@ function stepTick(state, policies = {}, options = {}) {
   try {
     if (state.config.cellCapacityStudy !== undefined) {
       // Stage mutations until all placements settle. Existing history is append-only.
-      const { events, journal, config, berryNutrition, ...live } = state;
+      const { events, journal, config, berryNutrition, partition, ...live } = state;
       const draft = { ...structuredClone(live), config, berryNutrition,
         events: [], journal: [] };
+      if (partition !== undefined) {
+        draft.partition = partition === null ? null : {
+          archivedConsumedBerries: partition.archivedConsumedBerries,
+          archivedCraftedCount: partition.archivedCraftedCount,
+          archivedCraftedUnits: new Map(partition.archivedCraftedUnits),
+          hasRetiredItemId: partition.hasRetiredItemId,
+        };
+      }
       stepTickImpl(draft, policies, options);
       for (const event of draft.events) events.push(event);
       journal.push(...draft.journal);
@@ -1813,6 +1873,11 @@ function stepTickImpl(state, policies = {}, options = {}) {
         continue;
       }
       if (!item) {
+        if (typeof intent.dir !== "string" && typeof intent.itemRef === "string" && isRetiredLocalItemRef(refTable, intent.itemRef)) {
+          body.lastResult = { ok: false, op: "pickup", reason: "unavailable" };
+          recordEvent(state, "refused", id, { op: "pickup", reason: "unavailable" });
+          continue;
+        }
         body.lastResult = { ok: false, op: "pickup", reason: "no_target" };
         recordEvent(state, "refused", id, { op: "pickup", reason: "no_target" });
         continue;
@@ -1876,9 +1941,10 @@ function stepTickImpl(state, policies = {}, options = {}) {
         continue;
       }
       bush.berries -= 1;
-      const worldItemId = usesCorpses(state) ? allocateItemId(state, "wberry", state.items)
-        : `wberry-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
-      if (state.config.cellCapacityStudy && state.items.has(worldItemId)) throw new Error("Duplicate harvest ID");
+      const worldItemId = allocateWorldItemId(state, "wberry");
+      if (state.config.cellCapacityStudy && (state.items.has(worldItemId) || Boolean(state.partition?.hasRetiredItemId?.(worldItemId)))) {
+        throw new Error("Duplicate harvest ID");
+      }
       const berry = mfg
         ? { id: worldItemId, type: "berry", qty: 1, loc: { kind: "body", id: body.id }, tool: null, craftedFrom: null }
         : { id: worldItemId, type: "berry", loc: { kind: "body", id: body.id } };
@@ -2117,9 +2183,10 @@ function stepTickImpl(state, policies = {}, options = {}) {
 
         // Atomic single commit: consume exact pinned parts, register/reuse recipe, mint tool instance.
         const canonicalRule = compat.rule;
-        const outputItemId = usesCorpses(state) ? allocateItemId(state, "wtool", state.items)
-          : `wtool-${String(state.nextWorldItemSeq++).padStart(4, "0")}`;
-        if (state.config.cellCapacityStudy && state.items.has(outputItemId)) throw new Error("Duplicate tool ID");
+        const outputItemId = allocateWorldItemId(state, "wtool");
+        if (state.config.cellCapacityStudy && (state.items.has(outputItemId) || Boolean(state.partition?.hasRetiredItemId?.(outputItemId)))) {
+          throw new Error("Duplicate tool ID");
+        }
         for (const { it, part } of selected) {
           if (it.qty === part.qty) {
             it.loc = { kind: "crafted_into", id: outputItemId, tick: state.tick };
@@ -2357,10 +2424,74 @@ function verifyInvariants(state) {
   }
 
   // 3. Item invariants & conservation
+  const partition = state.partition || null;
+  if (partition !== null) {
+    if (!isPlainObject(partition)) throw new Error("Invalid state partition");
+    if (!isIntIn(partition.archivedConsumedBerries, 0, Number.MAX_SAFE_INTEGER)) {
+      throw new Error("Invalid archivedConsumedBerries");
+    }
+    if (!isIntIn(partition.archivedCraftedCount, 0, Number.MAX_SAFE_INTEGER)) {
+      throw new Error("Invalid archivedCraftedCount");
+    }
+    if (!(partition.archivedCraftedUnits instanceof Map)) {
+      throw new Error("Invalid archivedCraftedUnits");
+    }
+    for (const [type, units] of partition.archivedCraftedUnits.entries()) {
+      if (typeof type !== "string" || !type || !isIntIn(units, 1, Number.MAX_SAFE_INTEGER)) {
+        throw new Error(`Invalid archivedCraftedUnits entry for ${type}`);
+      }
+    }
+    const kindRegex = {
+      item: LOCAL_ITEM_REF_RE,
+      bush: LOCAL_BUSH_REF_RE,
+      body: LOCAL_BODY_REF_RE,
+    };
+    const liveMaps = {
+      item: state.items,
+      bush: state.bushes,
+      body: state.bodies,
+    };
+    for (const [bodyId, tbl] of state.refs.entries()) {
+      if (!isPlainObject(tbl) || !(tbl.toLocal instanceof Map) || !(tbl.toWorld instanceof Map) || !isPlainObject(tbl.seq)) {
+        throw new Error(`Invalid ref table for ${bodyId}`);
+      }
+      for (const k of ["item", "bush", "body"]) {
+        if (!isIntIn(tbl.seq[k], 0, Number.MAX_SAFE_INTEGER)) {
+          throw new Error(`Invalid ref seq.${k} for ${bodyId}`);
+        }
+      }
+      if (tbl.toLocal.size !== tbl.toWorld.size) {
+        throw new Error(`Ref bijection size mismatch for ${bodyId}`);
+      }
+      for (const [key, local] of tbl.toLocal.entries()) {
+        const rev = tbl.toWorld.get(local);
+        if (!rev || `${rev.kind}:${rev.worldId}` !== key) {
+          throw new Error(`Ref bijection broken for ${bodyId}: ${key} <-> ${local}`);
+        }
+        const re = kindRegex[rev.kind];
+        const liveMap = liveMaps[rev.kind];
+        if (!re || !liveMap) {
+          throw new Error(`Unknown ref kind for ${bodyId}: ${rev.kind}`);
+        }
+        const m = re.exec(local);
+        if (!m || !isIntIn(Number(m[1]), 1, tbl.seq[rev.kind])) {
+          throw new Error(`Ref sequence bound violated for ${bodyId}: ${local}`);
+        }
+        if (!liveMap.has(rev.worldId)) {
+          throw new Error(`Live ref points to missing ${rev.kind} ${rev.worldId} for ${bodyId}`);
+        }
+      }
+    }
+  }
+
   const load = new Map();
   let currentBerryItems = 0;
+  let liveConsumedBerries = 0;
 
   if (!mfg) {
+    if (partition !== null && (partition.archivedCraftedCount !== 0 || partition.archivedCraftedUnits.size !== 0)) {
+      throw new Error("Archived crafted items present in non-manufacturing state");
+    }
     const currentNonBerryByType = new Map();
     for (const it of state.items.values()) {
       if (it.loc.kind === "body") {
@@ -2373,6 +2504,7 @@ function verifyInvariants(state) {
         }
       } else if (it.loc.kind === "consumed") {
         if (it.type !== "berry") throw new Error(`Non-edible item ${it.id} marked consumed`);
+        liveConsumedBerries += 1;
       } else {
         throw new Error(`Invalid loc for ${it.id}`);
       }
@@ -2394,6 +2526,97 @@ function verifyInvariants(state) {
     for (const type of currentNonBerryByType.keys()) {
       if (!state.ledger.initialItemsByType.has(type)) {
         throw new Error(`Conjured unexpected item type=${type}`);
+      }
+    }
+  } else if (partition !== null) {
+    const liveFreeUnits = new Map();
+    const boundToolUnits = new Map();
+    for (const it of state.items.values()) {
+      if (!isIntIn(it.qty, 1, 64)) throw new Error(`Invalid qty for item ${it.id}`);
+      if (it.loc.kind === "corpse" && usesCorpses(state)) {
+        const owner = state.bodies.get(it.loc.id);
+        if (!owner || owner.alive) throw new Error("Invalid corpse owner");
+        load.set(owner.id, (load.get(owner.id) || 0) + 1);
+      } else if (it.loc.kind === "body") {
+        const holder = state.bodies.get(it.loc.id);
+        if (!holder || !holder.alive) throw new Error(`Item ${it.id} held by dead/missing ${it.loc.id}`);
+        load.set(holder.id, (load.get(holder.id) || 0) + 1);
+      } else if (it.loc.kind === "ground") {
+        if (!passable(state, it.loc.x, it.loc.z)) {
+          throw new Error(`Ground item ${it.id} on impassable/bush tile (${it.loc.x},${it.loc.z})`);
+        }
+      } else if (it.loc.kind === "consumed") {
+        if (it.type !== "berry") throw new Error(`Non-edible item ${it.id} marked consumed`);
+        liveConsumedBerries += 1;
+      } else if (it.loc.kind === "crafted_into") {
+        if (it.type === "berry" || it.tool) throw new Error(`Invalid crafted_into item ${it.id}`);
+        const target = state.items.get(it.loc.id);
+        if (!target || !target.tool || !Array.isArray(target.craftedFrom)) {
+          throw new Error(`Dangling crafted_into ${it.id} -> ${it.loc.id}`);
+        }
+        const match = target.craftedFrom.find((p) => p.itemId === it.id && p.type === it.type && p.qty === it.qty);
+        if (!match) throw new Error(`Mismatched crafted_into back-ref ${it.id} -> ${it.loc.id}`);
+      } else {
+        throw new Error(`Invalid loc for ${it.id}`);
+      }
+
+      if (it.tool) {
+        if (it.type !== "harvest_hook") throw new Error(`Unexpected tool type ${it.type}`);
+        if (it.loc.kind !== "body" && it.loc.kind !== "ground" && it.loc.kind !== "corpse") {
+          throw new Error(`Invalid tool loc for ${it.id}`);
+        }
+        const rec = state.recipes.get(it.tool.signature);
+        if (!rec || rec.id !== it.tool.recipeId || rec.output.type !== it.type) {
+          throw new Error(`Tool ${it.id} lacks valid registered recipe`);
+        }
+        if (!isIntIn(it.tool.uses, 0, 1000000)) throw new Error(`Invalid tool uses on ${it.id}`);
+        if (it.tool.maxUses !== null && it.tool.uses > it.tool.maxUses) {
+          throw new Error(`Tool ${it.id} exceeds maxUses`);
+        }
+        if (!Array.isArray(it.craftedFrom) || it.craftedFrom.length === 0) {
+          throw new Error(`Tool ${it.id} missing craftedFrom`);
+        }
+        const totals = new Map();
+        for (const p of it.craftedFrom) {
+          const src = state.items.get(p.itemId);
+          if (src) {
+            if (src.type !== p.type || src.tool) {
+              throw new Error(`Tool ${it.id} references mismatched source ${p.itemId}`);
+            }
+          } else if (partition.archivedCraftedCount <= 0) {
+            throw new Error(`Tool ${it.id} references missing source ${p.itemId}`);
+          }
+          totals.set(p.type, (totals.get(p.type) || 0) + p.qty);
+          boundToolUnits.set(p.type, (boundToolUnits.get(p.type) || 0) + p.qty);
+        }
+        const sortedTotals = [...totals.entries()]
+          .map(([type, qty]) => ({ type, qty }))
+          .sort((a, b) => (a.type < b.type ? -1 : a.type > b.type ? 1 : 0));
+        if (!sameInputs(sortedTotals, rec.inputs)) {
+          throw new Error(`Tool ${it.id} craftedFrom does not match recipe inputs`);
+        }
+      } else if (it.type === "berry") {
+        currentBerryItems += 1;
+      } else if (it.loc.kind === "body" || it.loc.kind === "ground" || (usesCorpses(state) && it.loc.kind === "corpse")) {
+        liveFreeUnits.set(it.type, (liveFreeUnits.get(it.type) || 0) + it.qty);
+      }
+    }
+
+    const allTypes = new Set([
+      ...state.ledger.initialNonBerryUnits.keys(),
+      ...state.ledger.exogenousAddedUnits.keys(),
+      ...state.ledger.exogenousRemovedUnits.keys(),
+      ...liveFreeUnits.keys(),
+      ...boundToolUnits.keys(),
+    ]);
+    for (const type of allTypes) {
+      const expected =
+        (state.ledger.initialNonBerryUnits.get(type) || 0) +
+        (state.ledger.exogenousAddedUnits.get(type) || 0) -
+        (state.ledger.exogenousRemovedUnits.get(type) || 0);
+      const actual = (liveFreeUnits.get(type) || 0) + (boundToolUnits.get(type) || 0);
+      if (expected !== actual) {
+        throw new Error(`Unit conservation violated for type=${type}: expected=${expected}, actual=${actual}`);
       }
     }
   } else {
@@ -2503,9 +2726,15 @@ function verifyInvariants(state) {
   }
   const initialItemBerries = state.ledger.initialItemsByType.get("berry")?.size || 0;
   const totalBerrySupply = state.ledger.initialBushBerries + initialItemBerries + totalRegen;
-  if (totalBerrySupply !== onBushes + currentBerryItems) {
+  const archivedConsumedBerries = partition ? partition.archivedConsumedBerries : 0;
+  if (totalBerrySupply !== onBushes + currentBerryItems + archivedConsumedBerries) {
     throw new Error(
-      `Berry conservation violated: supply=${totalBerrySupply}, onBushes=${onBushes}, items=${currentBerryItems}`
+      `Berry conservation violated: supply=${totalBerrySupply}, onBushes=${onBushes}, items=${currentBerryItems}, archived=${archivedConsumedBerries}`
+    );
+  }
+  if (partition !== null && archivedConsumedBerries + liveConsumedBerries !== state.stats.berriesConsumed) {
+    throw new Error(
+      `Consumed berry count mismatch: archived=${archivedConsumedBerries}, live=${liveConsumedBerries}, stat=${state.stats.berriesConsumed}`
     );
   }
 
@@ -2606,6 +2835,9 @@ function mapEntriesSorted(map) {
 }
 
 function saveCheckpoint(state) {
+  if (state.partition) {
+    throw new Error("Cannot save partitioned live state as full v1 checkpoint");
+  }
   const mfg = Boolean(state.manufacturing?.enabled);
   const refs = mapEntriesSorted(state.refs).map(([bodyId, tbl]) => [
     bodyId,
@@ -2797,9 +3029,288 @@ function loadCheckpoint(serialized) {
   return state;
 }
 
+function validateStreamCursor(stream, name, { withLastTick = false } = {}) {
+  if (!isPlainObject(stream)) throw new Error(`Invalid archive cursor stream: ${name}`);
+  const expectedKeys = withLastTick ? ["count", "lastTick", "chainDigest"] : ["count", "chainDigest"];
+  const keys = Object.keys(stream);
+  if (keys.length !== expectedKeys.length || expectedKeys.some((k) => !Object.hasOwn(stream, k))) {
+    throw new Error(`Invalid archive cursor keys for ${name}`);
+  }
+  if (!isIntIn(stream.count, 0, Number.MAX_SAFE_INTEGER)) {
+    throw new Error(`Invalid archive cursor count for ${name}`);
+  }
+  if (typeof stream.chainDigest !== "string" || !HEX64_RE.test(stream.chainDigest)) {
+    throw new Error(`Invalid archive cursor digest for ${name}`);
+  }
+  if (stream.count === 0 && stream.chainDigest !== ARCHIVE_ZERO_DIGEST) {
+    throw new Error(`Non-zero digest for empty archive stream ${name}`);
+  }
+  if (withLastTick) {
+    if (stream.count === 0) {
+      if (stream.lastTick !== null) throw new Error(`Non-null lastTick for empty journal cursor`);
+    } else if (!isIntIn(stream.lastTick, 0, Number.MAX_SAFE_INTEGER)) {
+      throw new Error(`Invalid journal cursor lastTick`);
+    }
+  }
+}
+
+function validateArchiveCursor(cursor) {
+  if (!isPlainObject(cursor)) throw new Error("Invalid archiveCursor");
+  const expected = ["journal", "events", "retiredItems", "retiredRefs", "retiredConflicts"];
+  const keys = Object.keys(cursor);
+  if (keys.length !== expected.length || expected.some((k) => !Object.hasOwn(cursor, k))) {
+    throw new Error("Invalid archiveCursor keys");
+  }
+  validateStreamCursor(cursor.journal, "journal", { withLastTick: true });
+  validateStreamCursor(cursor.events, "events");
+  validateStreamCursor(cursor.retiredItems, "retiredItems");
+  validateStreamCursor(cursor.retiredRefs, "retiredRefs");
+  validateStreamCursor(cursor.retiredConflicts, "retiredConflicts");
+  return deepClone(cursor);
+}
+
+function serializeWorldBase(state) {
+  const mfg = Boolean(state.manufacturing?.enabled);
+  const refs = mapEntriesSorted(state.refs).map(([bodyId, tbl]) => [
+    bodyId,
+    {
+      seq: deepClone(tbl.seq),
+      toLocal: [...tbl.toLocal.entries()],
+      toWorld: [...tbl.toWorld.entries()],
+    },
+  ]);
+  const ledger = {
+    initialBushBerries: state.ledger.initialBushBerries,
+    initialItemsByType: mapEntriesSorted(state.ledger.initialItemsByType).map(([k, set]) => [
+      k,
+      [...set].sort(),
+    ]),
+    initialTotalE: state.ledger.initialTotalE,
+    totalIntakeE: state.ledger.totalIntakeE,
+    totalSpentE: state.ledger.totalSpentE,
+    totalClippedOrLostE: state.ledger.totalClippedOrLostE,
+  };
+  if (mfg) {
+    ledger.initialNonBerryUnits = mapEntriesSorted(state.ledger.initialNonBerryUnits);
+    ledger.exogenousAddedUnits = mapEntriesSorted(state.ledger.exogenousAddedUnits);
+    ledger.exogenousRemovedUnits = mapEntriesSorted(state.ledger.exogenousRemovedUnits);
+  }
+  return {
+    config: deepClone(state.config),
+    tick: state.tick,
+    width: state.width,
+    height: state.height,
+    map: state.map.slice(),
+    visibility: state.visibility,
+    tactileSense: state.tactileSense,
+    contact: state.contact,
+    halfLife: state.halfLife,
+    sliceCost: state.sliceCost,
+    moveCost: state.moveCost,
+    berryNutrition: { e: state.berryNutrition.e, s: state.berryNutrition.s },
+    initialConflictOffset: state.initialConflictOffset,
+    manufacturing: deepClone(state.manufacturing),
+    ...(state.hungerProjection === true ? { hungerProjection: true } : {}),
+    bodies: [...state.bodies.entries()].map(([k, v]) => [k, deepClone(v)]),
+    bushes: [...state.bushes.entries()].map(([k, v]) => [k, deepClone(v)]),
+    items: [...state.items.entries()].map(([k, v]) => [k, deepClone(v)]),
+    recipes: mfg ? mapEntriesSorted(state.recipes).map(([k, v]) => [k, deepClone(v)]) : [],
+    craftOutcomes: mfg ? deepClone(state.craftOutcomes) : [],
+    refs,
+    nextWorldItemSeq: state.nextWorldItemSeq,
+    conflictCounts: mapEntriesSorted(state.conflictCounts),
+    ledger,
+    stats: deepClone(state.stats),
+  };
+}
+
+function saveLiveWorldState(state, archiveCursor) {
+  if (!state.partition) throw new Error("saveLiveWorldState requires partitioned state");
+  if (state.events.length !== 0 || state.journal.length !== 0) {
+    throw new Error("Cannot save live world state with undrained events or journal");
+  }
+  const cursor = validateArchiveCursor(archiveCursor);
+  const startTick = state.config.startTick ?? 0;
+  if (cursor.journal.count !== state.tick - startTick) {
+    throw new Error(`Archive journal count mismatch: ${cursor.journal.count} !== ${state.tick - startTick}`);
+  }
+  if (cursor.journal.count > 0 && cursor.journal.lastTick !== state.tick - 1) {
+    throw new Error(`Archive journal lastTick mismatch: ${cursor.journal.lastTick} !== ${state.tick - 1}`);
+  }
+  verifyInvariants(state);
+  const payload = {
+    format: LIVE_WORLD_FORMAT,
+    ...serializeWorldBase(state),
+    partition: {
+      archivedConsumedBerries: state.partition.archivedConsumedBerries,
+      archivedCraftedCount: state.partition.archivedCraftedCount,
+      archivedCraftedUnits: mapEntriesSorted(state.partition.archivedCraftedUnits),
+    },
+    archiveCursor: cursor,
+  };
+  return JSON.stringify({ payload, digest: sha256Hex(canonicalJson(payload)) });
+}
+
+function loadLiveWorldState(serialized, { hasRetiredItemId = null } = {}) {
+  const raw = typeof serialized === "string" ? parseStrictJson(serialized, 4 * 1024 * 1024) : serialized;
+  if (!isPlainObject(raw) || Object.keys(raw).length !== 2 ||
+      !Object.hasOwn(raw, "payload") || !Object.hasOwn(raw, "digest")) {
+    throw new Error("Invalid live world envelope");
+  }
+  const { payload, digest } = raw;
+  if (!isPlainObject(payload) || payload.format !== LIVE_WORLD_FORMAT) {
+    throw new Error("Invalid live world format");
+  }
+  if (Object.hasOwn(payload, "events") || Object.hasOwn(payload, "journal")) {
+    throw new Error("Live world state must not embed events or journal");
+  }
+  if (sha256Hex(canonicalJson(payload)) !== digest) {
+    throw new Error("Live world digest mismatch");
+  }
+  const archiveCursor = validateArchiveCursor(payload.archiveCursor);
+  const startTick = payload.config?.startTick ?? 0;
+  if (!isIntIn(payload.tick, startTick, Number.MAX_SAFE_INTEGER)) {
+    throw new Error("Invalid live world tick");
+  }
+  if (archiveCursor.journal.count !== payload.tick - startTick) {
+    throw new Error("Live world journal cursor count mismatch");
+  }
+  if (archiveCursor.journal.count > 0 && archiveCursor.journal.lastTick !== payload.tick - 1) {
+    throw new Error("Live world journal cursor lastTick mismatch");
+  }
+
+  const manufacturing = normalizeManufacturingConfig(payload.manufacturing);
+  const mfg = manufacturing.enabled;
+  const hungerProjection = normalizeHungerProjectionConfig(payload.hungerProjection);
+  const configHungerProjection = normalizeHungerProjectionConfig(payload.config?.hungerProjection);
+  if (hungerProjection !== configHungerProjection) {
+    throw new Error("Live world hungerProjection mismatch");
+  }
+
+  const recipes = mfg ? new Map() : undefined;
+  if (mfg) {
+    if (!Array.isArray(payload.recipes)) throw new Error("Invalid live world recipes");
+    for (const [sig, rec] of payload.recipes) {
+      const vr = validateRecipeDefinition(rec);
+      if (!vr.ok || vr.candidate.signature !== sig) {
+        throw new Error(`Invalid live world recipe: ${sig}`);
+      }
+      if (!Object.hasOwn(rec, "signature") || rec.signature !== sig) {
+        throw new Error(`Live world recipe signature mismatch: ${sig}`);
+      }
+      recipes.set(sig, deepClone(vr.candidate));
+    }
+  } else if (Array.isArray(payload.recipes) && payload.recipes.length > 0) {
+    throw new Error("Recipes present in non-manufacturing live world state");
+  }
+
+  if (!Array.isArray(payload.bodies) || !Array.isArray(payload.bushes) ||
+      !Array.isArray(payload.items) || !Array.isArray(payload.refs) ||
+      !Array.isArray(payload.conflictCounts)) {
+    throw new Error("Invalid live world collections");
+  }
+
+  const bodies = new Map();
+  for (const [id, b] of payload.bodies) {
+    const body = deepClone(b);
+    if (mfg && body.job !== null) {
+      validateCraftJob(body.job, mfg, payload.tick);
+    }
+    bodies.set(id, body);
+  }
+  const bushes = new Map(payload.bushes.map(([id, b]) => [id, deepClone(b)]));
+  const items = new Map(payload.items.map(([id, it]) => [id, deepClone(it)]));
+  if (items.size !== payload.items.length) throw new Error("Duplicate live world item");
+  const refs = new Map(
+    payload.refs.map(([bodyId, tbl]) => {
+      if (!isPlainObject(tbl) || !Array.isArray(tbl.toLocal) || !Array.isArray(tbl.toWorld) || !isPlainObject(tbl.seq)) {
+        throw new Error(`Invalid live world ref table for ${bodyId}`);
+      }
+      return [
+        bodyId,
+        {
+          seq: deepClone(tbl.seq),
+          toLocal: new Map(tbl.toLocal),
+          toWorld: new Map(tbl.toWorld.map(([k, v]) => [k, deepClone(v)])),
+        },
+      ];
+    })
+  );
+  const ledger = {
+    initialBushBerries: payload.ledger.initialBushBerries,
+    initialItemsByType: new Map(payload.ledger.initialItemsByType.map(([k, arr]) => [k, new Set(arr)])),
+    initialTotalE: payload.ledger.initialTotalE,
+    totalIntakeE: payload.ledger.totalIntakeE,
+    totalSpentE: payload.ledger.totalSpentE,
+    totalClippedOrLostE: payload.ledger.totalClippedOrLostE,
+  };
+  if (mfg) {
+    ledger.initialNonBerryUnits = new Map(payload.ledger.initialNonBerryUnits);
+    ledger.exogenousAddedUnits = new Map(payload.ledger.exogenousAddedUnits);
+    ledger.exogenousRemovedUnits = new Map(payload.ledger.exogenousRemovedUnits);
+  }
+
+  if (!isPlainObject(payload.partition) || !Array.isArray(payload.partition.archivedCraftedUnits)) {
+    throw new Error("Invalid live world partition metadata");
+  }
+  const archivedCraftedUnits = new Map();
+  for (const pair of payload.partition.archivedCraftedUnits) {
+    if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== "string" || !pair[0] ||
+        !isIntIn(pair[1], 1, Number.MAX_SAFE_INTEGER) || archivedCraftedUnits.has(pair[0])) {
+      throw new Error("Invalid archivedCraftedUnits entry in live world state");
+    }
+    archivedCraftedUnits.set(pair[0], pair[1]);
+  }
+  const partition = {
+    archivedConsumedBerries: payload.partition.archivedConsumedBerries,
+    archivedCraftedCount: payload.partition.archivedCraftedCount,
+    archivedCraftedUnits,
+    hasRetiredItemId: typeof hasRetiredItemId === "function" ? hasRetiredItemId : null,
+  };
+
+  const state = {
+    config: deepClone(payload.config),
+    tick: payload.tick,
+    width: payload.width,
+    height: payload.height,
+    map: payload.map.slice(),
+    visibility: payload.visibility,
+    tactileSense: payload.tactileSense,
+    contact: payload.contact,
+    halfLife: payload.halfLife,
+    sliceCost: payload.sliceCost,
+    moveCost: payload.moveCost,
+    berryNutrition: Object.freeze({ e: payload.berryNutrition.e, s: payload.berryNutrition.s }),
+    initialConflictOffset: payload.initialConflictOffset,
+    manufacturing,
+    ...(hungerProjection ? { hungerProjection: true } : {}),
+    bodies,
+    bushes,
+    items,
+    recipes,
+    craftOutcomes: mfg ? deepClone(payload.craftOutcomes) : undefined,
+    refs,
+    nextWorldItemSeq: payload.nextWorldItemSeq,
+    conflictCounts: new Map(payload.conflictCounts),
+    ledger,
+    partition,
+    events: [],
+    journal: [],
+    stats: deepClone(payload.stats),
+  };
+
+  verifyInvariants(state);
+  return { state, archiveCursor };
+}
+
 module.exports = {
   DIRS,
   CHECKPOINT_FORMAT,
+  LIVE_WORLD_FORMAT,
+  isRetiredLocalItemRef,
+  validateArchiveCursor,
+  saveLiveWorldState,
+  loadLiveWorldState,
   createWorld,
   observe,
   stepTick,
