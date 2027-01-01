@@ -62,7 +62,9 @@ const DISPATCHER_FORMAT = "genesis.creature.dispatcher.v1";
 const CONTROL_FORMAT = "genesis.creature.dispatcher.manual.v1";
 const DISPATCHER_LEDGER_FORMAT = "genesis.creature.dispatcher.v2";
 const CONTROL_LEDGER_FORMAT = "genesis.creature.dispatcher.manual.v2";
+const sleep = require("./creature-sleep.cjs");
 const SUPPORTED_FORMATS = new Set([
+  sleep.FORMAT,
   DISPATCHER_FORMAT,
   CONTROL_FORMAT,
   DISPATCHER_LEDGER_FORMAT,
@@ -70,11 +72,11 @@ const SUPPORTED_FORMATS = new Set([
 ]);
 
 function hasLedgerStorage(format) {
-  return format === DISPATCHER_LEDGER_FORMAT || format === CONTROL_LEDGER_FORMAT;
+  return format === sleep.FORMAT || format === DISPATCHER_LEDGER_FORMAT || format === CONTROL_LEDGER_FORMAT;
 }
 
 function hasManualControl(format) {
-  return format === CONTROL_FORMAT || format === CONTROL_LEDGER_FORMAT;
+  return format === sleep.FORMAT || format === CONTROL_FORMAT || format === CONTROL_LEDGER_FORMAT;
 }
 
 const MOCK_REQUEST_REF_FORMAT = "genesis.creature.mock_request_ref.v1";
@@ -717,6 +719,21 @@ function verifyHeadInvariants(head, runtime) {
   requireCondition(isPlainObject(head.sensedEdges), "Invalid sensedEdges");
   requireCondition(Array.isArray(head.settledLog), "Invalid settledLog");
 
+  const study = head.format === sleep.FORMAT;
+  requireCondition(study === Boolean(runtime.state.sleep) && study === isPlainObject(head.compactMock),
+    "Sleep format mismatch");
+  if (study) {
+    const state = runtime.state;
+    requireCondition(state.journal.every(e => e.sleep) &&
+      world.saveCheckpoint(world.replay(state.config, state.journal)) === world.saveCheckpoint(state),
+      "Sleep replay mismatch");
+    for (const [id, s] of Object.entries(state.sleep)) {
+      if (sleep.waiting(state, id) && state.bodies.get(id).alive) {
+        requireCondition(!isVmActive(runtime, id) && head.wakes[id]?.status === "settled" &&
+          canonicalEqual(s.ticket.wake, head.wakes[id].key), "Invalid sleeping slot");
+      }
+    }
+  }
   const isLedger = hasLedgerStorage(head.format);
   const isManual = hasManualControl(head.format);
 
@@ -898,7 +915,29 @@ function readStateInTx(db) {
   const { head, runtime } = decodeEnvelope(row.envelope);
   verifySchemaForFormat(db, head.format);
   const ledger = hasLedgerStorage(head.format) ? loadAndVerifyLedger(db, head, runtime) : null;
+  if (head.format === sleep.FORMAT) verifySleepBindings(runtime.state, ledger, head.compactMock);
   return { head, runtime, ledger };
+}
+
+function verifySleepBindings(state, ledger, mock) {
+  for (const entry of state.journal) {
+    for (const ticket of entry.sleep.starts) {
+      const row = ledger.byIdempotencyKey.get(ticket.wake.idempotencyKey);
+      requireCondition(row && canonicalEqual(row.turn.key, ticket.wake), "Unknown sleep Wake");
+      const result = JSON.parse(row.turn.messages[2].content);
+      const turns = ledger.byActor.get(row.actorId).slice(0, row.actorSeq).map(r => r.turn);
+      requireCondition(result.status === "return" && result.value === "sleep" &&
+        result.completedTick === entry.tick + 1 &&
+        canonicalEqual(ticket, sleep.request(turns, world.canonicalJson, world.sha256Hex).ticket),
+        "Invalid Compact prefix");
+    }
+  }
+  for (const [id, rec] of Object.entries(mock)) {
+    const slot = state.sleep[id];
+    requireCondition(slot && hasExactKeys(rec, ["ticket", "outcome"]) &&
+      canonicalEqual(slot.ticket, rec.ticket) && ["ok", "failed", "unknown"].includes(rec.outcome) &&
+      (["pending", "dead"].includes(slot.job) || slot.job === rec.outcome), "Invalid Compact result");
+  }
 }
 
 function checkedEnvelope(head) {
@@ -1137,6 +1176,10 @@ function initStore(
 ) {
   requireCondition(HISTORY_STORAGE_MODES.has(historyStorage), "Invalid historyStorage mode");
   requireCondition(typeof manualControl === "boolean", "Invalid manualControl option");
+  if (config.sleepStudy !== undefined) {
+    sleep.validate(config);
+    requireCondition(historyStorage === "ledger" && manualControl, "Sleep requires manual ledger");
+  }
   const db = openStore(dbPath);
   try {
     if (historyStorage === "inline") {
@@ -1191,11 +1234,12 @@ function initStore(
     const actorIds = [...runtime.state.bodies.keys()].sort();
     const incarnationId = crypto.randomUUID();
     const runGeneration = 1;
-    const format = historyStorage === "ledger"
+    const format = config.sleepStudy ? sleep.FORMAT : historyStorage === "ledger"
       ? (manualControl ? CONTROL_LEDGER_FORMAT : DISPATCHER_LEDGER_FORMAT)
       : (manualControl ? CONTROL_FORMAT : DISPATCHER_FORMAT);
     const head = {
       format,
+      ...(config.sleepStudy ? { compactMock: {} } : {}),
       ...(manualControl ? { control: Object.fromEntries(actorIds.map((id) => [id, null])) } : {}),
       incarnationId,
       runGeneration,
@@ -1263,6 +1307,7 @@ function controlState(head, runtime, actorId) {
     waiting = body.job?.kind === "compiling" ? "compiler_" + head.compilers[actorId].status
       : body.job?.kind ?? "cooldown";
   } else if (isVmActive(runtime, actorId)) waiting = "vm_active";
+  else if (sleep.waiting(runtime.state, actorId)) waiting = sleep.waiting(runtime.state, actorId);
   else if (slot && !["settled", "failed"].includes(slot.status)) {
     waiting = slot.superseded ? "wake_superseded" : "wake_" + slot.status;
   }
@@ -1329,6 +1374,7 @@ function reserve(db, actorId, { replace = false, onBeforeCommit = null }, lang) 
       requireCondition(Boolean(body && body.alive), "inactive actor");
       requireCondition(world.isReady(runtime.state, actorId), "actor busy");
       requireCondition(!isVmActive(runtime, actorId), "vm active");
+      requireCondition(!sleep.waiting(runtime.state, actorId), "sleep or Compact outstanding");
 
       if (hasManualControl(head.format)) {
         requireCondition(lang, "native Wake required");
@@ -1728,7 +1774,27 @@ function exceedsStringBudget(proc) {
   return visit([proc.frames, proc.stack, proc.returnValue, proc.pendingIntent, proc.error]);
 }
 
-function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null } = {}) {
+function compactRequest(ledger, id, terminal) {
+  const turns = ledger.byActor.get(id).map(row => row.turn);
+  if (terminal) turns.push(JSON.parse(terminal.turnJson));
+  return sleep.request(turns, world.canonicalJson, world.sha256Hex);
+}
+
+// Atomic local service. Reading a lost response returns the original result.
+function dispatchMockCompact(db, id, outcome) {
+  return changeHead(db, (head, runtime, ledger) => {
+    const slot = runtime.state.sleep?.[id];
+    requireCondition(slot?.job === "pending", "No pending Compact");
+    const req = compactRequest(ledger, id);
+    requireCondition(canonicalEqual(req.ticket, slot.ticket), "Compact context mismatch");
+    if (!Object.hasOwn(head.compactMock, id)) {
+      head.compactMock[id] = sleep.mockCompact(req, outcome, world.canonicalJson, world.sha256Hex);
+    }
+    return deepClone(head.compactMock[id]);
+  });
+}
+
+function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null, sleepInput = null } = {}) {
   let stimulusActors = null;
   if (stimulus !== null) {
     requireCondition(isPlainObject(stimulus), "Invalid stimulus config");
@@ -1751,6 +1817,8 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
   return changeHead(
     db,
     (head, runtime, _ledger, pendingTurns) => {
+      requireCondition(sleepInput === null || (head.format === sleep.FORMAT && isPlainObject(sleepInput) &&
+        Object.keys(sleepInput).every(k => ["hearing", "replies"].includes(k))), "Invalid sleep input");
       const openingTick = runtime.state.tick;
       const beforeViews = new Map();
       const actionsBefore = new Map();
@@ -1957,7 +2025,34 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
       }
 
       finishTick(head, runtime, changed, priorReturns, pendingTurns);
+      let compact;
+      if (head.format === sleep.FORMAT) {
+        const { hearing = [], replies = [] } = sleepInput ?? {};
+        requireCondition(Array.isArray(replies) && Array.isArray(hearing) &&
+          hearing.every(h => hasExactKeys(h, ["actorId", "strength"])), "Invalid sleep samples");
+        const verified = [];
+        for (const r of replies) {
+          const id = r?.ticket?.wake?.actorId;
+          const s = runtime.state.sleep[id];
+          if (s?.job !== "pending" || !canonicalEqual(r.ticket, s.ticket)) continue;
+          if (!canonicalEqual(head.compactMock[id], r)) continue;
+          if (!verified.includes(head.compactMock[id])) verified.push(head.compactMock[id]);
+        }
+        const starts = [];
+        for (const row of pendingTurns) {
+          const id = row.actorId;
+          const proc = runtime.procs.get(id);
+          if (proc?.status === "return" && proc.returnValue === "sleep" &&
+              runtime.state.bodies.get(id).alive && world.isReady(runtime.state, id)) {
+            starts.push(compactRequest(_ledger, id, row).ticket);
+            delete head.compactMock[id];
+          }
+        }
+        compact = world.settleSleep(runtime.state, { starts, hearing, replies: verified });
+        head.runtimeCheckpoint = logos.saveRuntimeCheckpoint(runtime);
+      }
       return {
+        ...(compact ? { compact } : {}),
         tick: runtime.state.tick,
         consumedWakes: [...consumedWakeIds].sort(),
         admittedCompilers: [...admittedCompilerIds].sort(),
@@ -2105,6 +2200,7 @@ function listMockAcceptances(db) {
 }
 
 module.exports = {
+  dispatchMockCompact,
   DISPATCHER_FORMAT,
   CONTROL_FORMAT,
   DISPATCHER_LEDGER_FORMAT,

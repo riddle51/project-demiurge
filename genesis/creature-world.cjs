@@ -55,6 +55,7 @@ const COMPILER_REFUSAL_REASONS = new Set([
 const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const RECIPE_ID_RE = /^[a-z][a-z0-9_]{0,31}$/;
 const RECIPE_REF_RE = /^rcp-[0-9a-f]{16}$/;
+const sleep = require("./creature-sleep.cjs");
 const CHECKPOINT_FORMAT = "genesis.creature.checkpoint.v1";
 const activeStepping = new WeakSet();
 
@@ -594,6 +595,7 @@ function allocateItemId(cursor, prefix, occupied) {
 }
 
 function createWorld(config) {
+  if (config.sleepStudy !== undefined) sleep.validate(config);
   const map = config.map.map((row) => String(row));
   const height = map.length;
   const width = map[0].length;
@@ -727,6 +729,7 @@ function createWorld(config) {
     initialItemsByType,
     initialTotalE,
     totalIntakeE: 0,
+    ...(config.sleepStudy ? { totalRestoredE: 0 } : {}),
     totalSpentE: 0,
     totalClippedOrLostE: 0,
   };
@@ -756,6 +759,7 @@ function createWorld(config) {
 
   const state = {
     config: deepClone(config),
+    ...(config.sleepStudy ? { sleep: Object.create(null) } : {}),
     tick: startTick,
     width,
     height,
@@ -2297,7 +2301,7 @@ function verifyInvariants(state) {
   for (const b of state.bodies.values()) {
     const bodyDelta = Math.abs(
       b.energyLedger.initial +
-        b.energyLedger.intake -
+        b.energyLedger.intake + (state.sleep ? b.energyLedger.restored ?? 0 : 0) -
         (b.E + b.energyLedger.spent + b.energyLedger.clippedOrLost)
     );
     if (bodyDelta > 1e-9) {
@@ -2333,7 +2337,7 @@ function verifyInvariants(state) {
 
   const worldEDelta = Math.abs(
     state.ledger.initialTotalE +
-      state.ledger.totalIntakeE -
+      state.ledger.totalIntakeE + (state.sleep ? state.ledger.totalRestoredE : 0) -
       (sumCurrentE + state.ledger.totalSpentE + state.ledger.totalClippedOrLostE)
   );
   if (worldEDelta > 1e-9) {
@@ -2568,6 +2572,13 @@ function fingerprint(state, { labelInvariant = false } = {}) {
   return fnv1a32(JSON.stringify(payload));
 }
 
+function settleSleep(state, inputs) {
+  if (!state.sleep || !state.journal.length || state.journal.at(-1).sleep) throw new Error("Invalid sleep boundary");
+  const result = sleep.settle(state, inputs, isHungrySatiety, canonicalJson);
+  verifyInvariants(state);
+  return result;
+}
+
 function replay(config, journal, _options = {}) {
   const w = createWorld(config);
   for (const entry of journal) {
@@ -2593,6 +2604,7 @@ function replay(config, journal, _options = {}) {
       compilerReplies: entry.compilerReplies,
       interventions: entry.interventions || null,
     });
+    if (w.sleep && entry.sleep) settleSleep(w, entry.sleep);
     if (entry.compilerPending !== undefined &&
         canonicalJson(w.journal.at(-1).compilerPending ?? []) !== canonicalJson(entry.compilerPending)) {
       throw new Error("Unmatched recorded pending proposal");
@@ -2623,6 +2635,7 @@ function saveCheckpoint(state) {
     ]),
     initialTotalE: state.ledger.initialTotalE,
     totalIntakeE: state.ledger.totalIntakeE,
+    ...(state.sleep ? { totalRestoredE: state.ledger.totalRestoredE } : {}),
     totalSpentE: state.ledger.totalSpentE,
     totalClippedOrLostE: state.ledger.totalClippedOrLostE,
   };
@@ -2632,7 +2645,8 @@ function saveCheckpoint(state) {
     ledger.exogenousRemovedUnits = mapEntriesSorted(state.ledger.exogenousRemovedUnits);
   }
   const payload = {
-    format: CHECKPOINT_FORMAT,
+    format: state.sleep ? sleep.CHECKPOINT : CHECKPOINT_FORMAT,
+    ...(state.sleep ? { sleep: deepClone(state.sleep) } : {}),
     config: deepClone(state.config),
     tick: state.tick,
     width: state.width,
@@ -2672,12 +2686,17 @@ function loadCheckpoint(serialized) {
     throw new Error("Invalid checkpoint envelope");
   }
   const { payload, digest } = raw;
-  if (!isPlainObject(payload) || payload.format !== CHECKPOINT_FORMAT) {
+  if (!isPlainObject(payload) || payload.format !== (payload.config?.sleepStudy ? sleep.CHECKPOINT : CHECKPOINT_FORMAT)) {
     throw new Error("Invalid checkpoint format");
   }
   if (sha256Hex(canonicalJson(payload)) !== digest) {
     throw new Error("Checkpoint digest mismatch");
   }
+  if (payload.config.sleepStudy !== undefined) {
+    sleep.validate(payload.config);
+    if (!isPlainObject(payload.sleep) || !Number.isFinite(payload.ledger.totalRestoredE) ||
+        payload.ledger.totalRestoredE < 0) throw new Error("Invalid sleep checkpoint");
+  } else if (Object.hasOwn(payload, "sleep")) throw new Error("Unexpected sleep state");
   const manufacturing = normalizeManufacturingConfig(payload.manufacturing);
   const mfg = manufacturing.enabled;
   const hungerProjection = normalizeHungerProjectionConfig(payload.hungerProjection);
@@ -2731,6 +2750,7 @@ function loadCheckpoint(serialized) {
     initialItemsByType: new Map(payload.ledger.initialItemsByType.map(([k, arr]) => [k, new Set(arr)])),
     initialTotalE: payload.ledger.initialTotalE,
     totalIntakeE: payload.ledger.totalIntakeE,
+    ...(payload.sleep ? { totalRestoredE: payload.ledger.totalRestoredE } : {}),
     totalSpentE: payload.ledger.totalSpentE,
     totalClippedOrLostE: payload.ledger.totalClippedOrLostE,
   };
@@ -2765,6 +2785,7 @@ function loadCheckpoint(serialized) {
 
   const state = {
     config: deepClone(payload.config),
+    ...(payload.sleep ? { sleep: Object.assign(Object.create(null), payload.sleep) } : {}),
     tick: payload.tick,
     width: payload.width,
     height: payload.height,
@@ -2798,6 +2819,7 @@ function loadCheckpoint(serialized) {
 }
 
 module.exports = {
+  settleSleep,
   DIRS,
   CHECKPOINT_FORMAT,
   createWorld,
