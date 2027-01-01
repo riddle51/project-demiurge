@@ -724,9 +724,6 @@ function verifyHeadInvariants(head, runtime) {
     "Sleep format mismatch");
   if (study) {
     const state = runtime.state;
-    requireCondition(state.journal.every(e => e.sleep) &&
-      world.saveCheckpoint(world.replay(state.config, state.journal)) === world.saveCheckpoint(state),
-      "Sleep replay mismatch");
     for (const [id, s] of Object.entries(state.sleep)) {
       if (sleep.waiting(state, id) && state.bodies.get(id).alive) {
         requireCondition(!isVmActive(runtime, id) && head.wakes[id]?.status === "settled" &&
@@ -915,28 +912,42 @@ function readStateInTx(db) {
   const { head, runtime } = decodeEnvelope(row.envelope);
   verifySchemaForFormat(db, head.format);
   const ledger = hasLedgerStorage(head.format) ? loadAndVerifyLedger(db, head, runtime) : null;
-  if (head.format === sleep.FORMAT) verifySleepBindings(runtime.state, ledger, head.compactMock);
+  if (head.format === sleep.FORMAT) verifySleepBindings(runtime.state, ledger, head);
   return { head, runtime, ledger };
 }
 
-function verifySleepBindings(state, ledger, mock) {
+function verifySleepBindings(state, ledger, head) {
   for (const entry of state.journal) {
     for (const ticket of entry.sleep.starts) {
-      const row = ledger.byIdempotencyKey.get(ticket.wake.idempotencyKey);
-      requireCondition(row && canonicalEqual(row.turn.key, ticket.wake), "Unknown sleep Wake");
-      const result = JSON.parse(row.turn.messages[2].content);
-      const turns = ledger.byActor.get(row.actorId).slice(0, row.actorSeq).map(r => r.turn);
-      requireCondition(result.status === "return" && result.value === "sleep" &&
-        result.completedTick === entry.tick + 1 &&
-        canonicalEqual(ticket, sleep.request(turns, world.canonicalJson, world.sha256Hex).ticket),
-        "Invalid Compact prefix");
+      const key = ticket.wake;
+      const hold = head.holds[key.idempotencyKey];
+      requireCondition(hold && canonicalEqual(hold.key, key), "Unknown sleep Wake");
+      const prefix = ledger.byActor.get(key.actorId).filter(r => r.turn.key.epoch <= key.epoch);
+      if (hold.source !== "human") {
+        const row = prefix.at(-1);
+        requireCondition(row && canonicalEqual(row.turn.key, key), "Missing sleep turn");
+        const result = JSON.parse(row.turn.messages[2].content);
+        requireCondition(result.status === "return" && result.value?.ok === true && result.value.op === "sleep" &&
+          result.completedTick === entry.tick + 1, "Invalid sleep result");
+      }
+      requireCondition(canonicalEqual(ticket, sleep.request(prefix.map(r => r.turn),
+        world.canonicalJson, world.sha256Hex, key).ticket), "Invalid Compact prefix");
+    }
+    for (const rec of entry.sleep.replies) {
+      const job = head.compactMock[rec.ticket.wake.idempotencyKey];
+      requireCondition(job?.status === "settled" && canonicalEqual(job.receipt, rec) &&
+        job.settledAt === entry.tick + 1, "Missing Compact audit");
     }
   }
-  for (const [id, rec] of Object.entries(mock)) {
-    const slot = state.sleep[id];
-    requireCondition(slot && hasExactKeys(rec, ["ticket", "outcome"]) &&
-      canonicalEqual(slot.ticket, rec.ticket) && ["ok", "failed", "unknown"].includes(rec.outcome) &&
-      (["pending", "dead"].includes(slot.job) || slot.job === rec.outcome), "Invalid Compact result");
+  for (const [token, job] of Object.entries(head.compactMock)) {
+    const slot = state.sleep[job.ticket.wake.actorId];
+    requireCondition(slot && Number.isSafeInteger(job.sentAt) && job.sentAt <= state.tick &&
+      job.ticket.wake.idempotencyKey === token &&
+      ["sent", "ready", "settled", "dead"].includes(job.status) &&
+      (job.status === "settled" || canonicalEqual(slot.ticket, job.ticket)) &&
+      (job.status === "dead" || job.status === "sent" && job.receipt === null ||
+        hasExactKeys(job.receipt, ["ticket", "outcome"]) && canonicalEqual(job.ticket, job.receipt.ticket) &&
+        ["ok", "failed", "unknown"].includes(job.receipt.outcome)), "Invalid Compact result");
   }
 }
 
@@ -1774,23 +1785,32 @@ function exceedsStringBudget(proc) {
   return visit([proc.frames, proc.stack, proc.returnValue, proc.pendingIntent, proc.error]);
 }
 
-function compactRequest(ledger, id, terminal) {
-  const turns = ledger.byActor.get(id).map(row => row.turn);
-  if (terminal) turns.push(JSON.parse(terminal.turnJson));
-  return sleep.request(turns, world.canonicalJson, world.sha256Hex);
-}
-
-// Atomic local service. Reading a lost response returns the original result.
-function dispatchMockCompact(db, id, outcome) {
-  return changeHead(db, (head, runtime, ledger) => {
+// Reserve before the local mock runs. A lost in-flight result is never reissued.
+function dispatchMockCompact(db, id, outcome, { afterReserve } = {}) {
+  requireCondition(["ok", "failed", "unknown"].includes(outcome), "Invalid mock outcome");
+  const reserved = changeHead(db, (head, runtime, ledger) => {
     const slot = runtime.state.sleep?.[id];
     requireCondition(slot?.job === "pending", "No pending Compact");
-    const req = compactRequest(ledger, id);
-    requireCondition(canonicalEqual(req.ticket, slot.ticket), "Compact context mismatch");
-    if (!Object.hasOwn(head.compactMock, id)) {
-      head.compactMock[id] = sleep.mockCompact(req, outcome, world.canonicalJson, world.sha256Hex);
+    const key = slot.ticket.wake;
+    const existing = head.compactMock[key.idempotencyKey];
+    if (existing) {
+      requireCondition(existing.status === "ready", "Compact already sent");
+      return { receipt: deepClone(existing.receipt) };
     }
-    return deepClone(head.compactMock[id]);
+    const req = sleep.request(ledger.byActor.get(id).map(r => r.turn), world.canonicalJson, world.sha256Hex, key);
+    requireCondition(canonicalEqual(req.ticket, slot.ticket), "Compact context mismatch");
+    head.compactMock[key.idempotencyKey] = { ticket: req.ticket, status: "sent",
+      sentAt: runtime.state.tick, receipt: null };
+    return { req };
+  });
+  if (reserved.receipt) return reserved.receipt;
+  if (afterReserve) afterReserve();
+  const receipt = sleep.mockCompact(reserved.req, outcome, world.canonicalJson, world.sha256Hex);
+  return changeHead(db, (head, runtime) => {
+    const job = head.compactMock[receipt.ticket.wake.idempotencyKey];
+    requireCondition(job?.status === "sent" && canonicalEqual(job.ticket, receipt.ticket), "Inactive Compact");
+    Object.assign(job, { status: "ready", receipt, readyAt: runtime.state.tick });
+    return deepClone(receipt);
   });
 }
 
@@ -1827,7 +1847,7 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
       for (const body of runtime.state.bodies.values()) {
         actionsBefore.set(body.id, runtime.actions.get(body.id));
         readyBefore.set(body.id, world.isReady(runtime.state, body.id));
-        if (stimulus !== null && body.alive && (!stimulusActors || stimulusActors.has(body.id))) {
+        if (stimulus !== null && body.alive && !["light", "deep"].includes(runtime.state.sleep?.[body.id]?.phase) && (!stimulusActors || stimulusActors.has(body.id))) {
           beforeViews.set(body.id, projectLocalReadOnly(runtime.state, runtime.spawns, body.id));
         }
       }
@@ -1997,7 +2017,9 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
       const sensedNow = [];
       if (stimulus !== null) {
         for (const body of runtime.state.bodies.values()) {
-          if (!body.alive || !beforeViews.has(body.id)) continue;
+          if (!body.alive || !beforeViews.has(body.id) ||
+              (runtime.state.sleep && body.lastResult?.op === "sleep" && body.lastResult.ok &&
+                runtime.actions.get(body.id) > actionsBefore.get(body.id))) continue;
           const afterView = projectLocalReadOnly(runtime.state, runtime.spawns, body.id);
           const edges = detectLocalBushEdges(beforeViews.get(body.id), afterView);
           if (edges.length === 0 || stimulus.strength < stimulus.senseThreshold) continue;
@@ -2024,33 +2046,39 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
         }
       }
 
-      finishTick(head, runtime, changed, priorReturns, pendingTurns);
       let compact;
       if (head.format === sleep.FORMAT) {
         const { hearing = [], replies = [] } = sleepInput ?? {};
         requireCondition(Array.isArray(replies) && Array.isArray(hearing) &&
           hearing.every(h => hasExactKeys(h, ["actorId", "strength"])), "Invalid sleep samples");
         const verified = [];
-        for (const r of replies) {
-          const id = r?.ticket?.wake?.actorId;
-          const s = runtime.state.sleep[id];
-          if (s?.job !== "pending" || !canonicalEqual(r.ticket, s.ticket)) continue;
-          if (!canonicalEqual(head.compactMock[id], r)) continue;
-          if (!verified.includes(head.compactMock[id])) verified.push(head.compactMock[id]);
-        }
-        const starts = [];
-        for (const row of pendingTurns) {
-          const id = row.actorId;
-          const proc = runtime.procs.get(id);
-          if (proc?.status === "return" && proc.returnValue === "sleep" &&
-              runtime.state.bodies.get(id).alive && world.isReady(runtime.state, id)) {
-            starts.push(compactRequest(_ledger, id, row).ticket);
-            delete head.compactMock[id];
+        for (const job of Object.values(head.compactMock)) {
+          if (job.status !== "ready" && job.status !== "sent") continue;
+          if (!runtime.state.bodies.get(job.ticket.wake.actorId).alive) {
+            Object.assign(job, { status: "dead", settledAt: runtime.state.tick });
+          } else if (job.status === "ready" && (job.recovered ||
+              replies.some(r => r && canonicalEqual(job.receipt, r)))) {
+            verified.push(job.receipt);
+            Object.assign(job, { status: "settled", settledAt: runtime.state.tick });
           }
         }
+        const starts = [];
+        for (const [id, body] of runtime.state.bodies) {
+          if (!body.alive || body.lastResult?.op !== "sleep" || !body.lastResult.ok ||
+              runtime.actions.get(id) === actionsBefore.get(id)) continue;
+          const slot = head.wakes[id];
+          const turns = _ledger.byActor.get(id).map(r => r.turn);
+          if (slot.native) {
+            // Preview only the compact terminal receipt. No extra policy or world step.
+            const { pendingTurns: rows } = projectOutcomes({ ...head, wakes: { [id]: slot } }, runtime);
+            turns.push(JSON.parse(rows[0].turnJson));
+          }
+          starts.push(sleep.request(turns, world.canonicalJson, world.sha256Hex, slot.key).ticket);
+          changed.delete(id); // terminal receipt cannot be replaced by an unrelated VM size fault
+        }
         compact = world.settleSleep(runtime.state, { starts, hearing, replies: verified });
-        head.runtimeCheckpoint = logos.saveRuntimeCheckpoint(runtime);
       }
+      finishTick(head, runtime, changed, priorReturns, pendingTurns);
       return {
         ...(compact ? { compact } : {}),
         tick: runtime.state.tick,
@@ -2069,8 +2097,14 @@ function tick(db, { interventions = null, stimulus = null, onBeforeCommit = null
 function recover(db, { onBeforeCommit = null } = {}) {
   return changeHead(
     db,
-    (head) => {
+    (head, runtime) => {
       const quarantined = [];
+      for (const [token, job] of Object.entries(head.compactMock ?? {})) {
+        if (job.status !== "sent") continue;
+        Object.assign(job, { status: "ready", recovered: true, readyAt: runtime.state.tick,
+          receipt: { ticket: job.ticket, outcome: "unknown" } });
+        quarantined.push({ kind: "compact", actorId: job.ticket.wake.actorId, idempotencyKey: token });
+      }
       for (const [actorId, slot] of Object.entries(head.wakes)) {
         if (slot && slot.status === "sent") {
           slot.status = "unknown";

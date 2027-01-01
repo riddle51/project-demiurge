@@ -8,7 +8,7 @@ const os = require("node:os");
 const d = require("../creature-dispatcher.cjs");
 const world = require("../creature-world.cjs");
 
-function open(t, { S = 90, E = 60, halfLife = 100, hungerStrength = 2 } = {}) {
+function open(t, { S = 90, E = 60, halfLife = 100, hungerStrength = 2, bush = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sleep-study-"));
   const file = path.join(dir, "world.db");
   const scene = {
@@ -17,6 +17,11 @@ function open(t, { S = 90, E = 60, halfLife = 100, hungerStrength = 2 } = {}) {
     bodies: [{ id: "A", x: 1, z: 1, S, E }, { id: "B", x: 5, z: 5 }, { id: "C", x: 3, z: 3 }],
     bushes: [], items: [{ id: 'meal', type: 'berry', holder: 'A' }],
   };
+  if (bush) {
+    Object.assign(scene.bodies[1], { x: 3, z: 1 });
+    scene.bushes.push({ id: "fruit", x: 2, z: 1, berries: 2, regenEvery: 20 });
+  }
+  for (const body of scene.bodies) body.grants = { sleep: true };
   d.initStore(file, scene, { manualControl: true, historyStorage: "ledger" });
   let db = d.openStore(file);
   t.after(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
@@ -40,7 +45,7 @@ const tick = (db, replies = [], strength = 0) => d.tick(db, {
   sleepInput: { replies, hearing: [{ actorId: "A", strength }] },
 });
 function begin(db) {
-  run(db, "A", 'return "sleep"');
+  run(db, "A", 'return self.sense().self.rest.sleep()');
   run(db, "B", 'self.move("west")\nself.move("west")\nreturn self.move("west")');
   d.requestControl(db, "C");
   d.submitHumanRun(db, d.inspectControl(db, "C"), { source: 'return self.move("east")' });
@@ -130,7 +135,7 @@ test("signal wins ties | no deep credit on receipt, one elapsed interval on deep
     if (!same) tick(db, [], 2);
     assert.equal(slot(db).wake.reason, "hearing");
     assert.equal(body(db).E, same ? 70 : 80);
-    run(db, "A", 'return "sleep"', "second");
+    run(db, "A", 'return self.sense().self.rest.sleep()', "second");
     tick(db);
     assert.equal(slot(db).ticket.wake.epoch, 2);
     assert.ok(slot(db).ticket.bytes > rec.ticket.bytes);
@@ -193,8 +198,8 @@ test("death | shrinking C cannot fake target, no resurrection from a late reply"
 
 test("independent sleepers | full E waits for own receipt, no forced cycle or shared signal", t => {
   const { db } = open(t, { E: 90 });
-  run(db, "A", 'return "sleep"');
-  run(db, "B", 'return "sleep"');
+  run(db, "A", 'return self.sense().self.rest.sleep()');
+  run(db, "B", 'return self.sense().self.rest.sleep()');
   tick(db);
   assert.equal(slot(db).phase, "light");
   assert.equal(state(db).sleep.B.phase, "light");
@@ -232,4 +237,128 @@ test("format fences | unchanged manual ledger, no implicit sleep interpretation"
     assert.throws(() => tick(db), /sleep input/);
     assert.equal(d.requestControl(db, "A").waiting, null);
   } finally { db.close(); }
+});
+
+const rest = "return self.sense().self.rest.sleep()";
+
+test("ordinary computed labels are data, including after movement", t => {
+  const { db } = open(t);
+  run(db, "A", 'self.move("east")\nreturn "sl" + "eep"');
+  run(db, "B", 'labels = ["work","sleep"]\nreturn labels[1]');
+  d.tick(db);
+  d.tick(db);
+  const { runtime } = d.inspectStore(db);
+  for (const id of ["A", "B"]) assert.equal(runtime.returns.get(id), "sleep");
+  assert.deepEqual(Object.keys(runtime.state.sleep), []);
+});
+
+test("explicit grant | same settlement, revocation and terminal receipt for human and native", t => {
+  for (const revoke of [false, true]) {
+    const { db } = open(t);
+    const code = 'self.sense().self.rest.sleep()\nreturn self.move("east")';
+    run(db, "A", code);
+    d.submitHumanRun(db, d.requestControl(db, "B"), { source: code });
+    d.tick(db, { interventions: revoke ? ["A", "B"].map(actor =>
+      ({ kind: "revoke_grant", actor, grant: "sleep" })) : [] });
+    for (const id of ["A", "B"]) {
+      const b = state(db).bodies.get(id);
+      assert.equal(b.lastResult.op, "sleep");
+      assert.equal(b.lastResult.ok, !revoke);
+      if (revoke) {
+        assert.equal(b.lastResult.reason, "unauthorized");
+        assert.equal(state(db).sleep[id], undefined);
+      } else {
+        assert.equal(state(db).sleep[id].phase, "light");
+        assert.equal(d.inspectStore(db).runtime.returns.get(id).op, "sleep");
+      }
+    }
+    if (!revoke) {
+      const reply = d.dispatchMockCompact(db, "B", "ok");
+      assert.equal(reply.ticket.bytes, 2);
+      tick(db, [reply]);
+      assert.equal(state(db).sleep.B.wake.reason, "normal");
+      assert.equal(state(db).bodies.get("B").x, 5);
+      assert.deepEqual(d.listNativeHistory(db, { actorId: "B" }), []);
+      assert.equal(world.saveCheckpoint(d.replayControl(db).state), world.saveCheckpoint(state(db)));
+    }
+  }
+});
+
+test("recovery | sent gap quarantines once while unsent stays pending", t => {
+  const store = open(t);
+  run(store.db, "A", rest);
+  run(store.db, "B", rest);
+  d.tick(store.db);
+  assert.throws(() => d.dispatchMockCompact(store.db, "A", "ok", {
+    afterReserve() { throw Error("cut"); },
+  }), /cut/);
+  assert.throws(() => d.dispatchMockCompact(store.db, "A", "ok"), /already sent/);
+  const db = store.restart();
+  assert.deepEqual(d.recover(db).quarantined, []);
+  const job = Object.values(d.inspectStore(db).head.compactMock)[0];
+  assert.equal(job.recovered, true);
+  assert.equal(job.receipt.outcome, "unknown");
+  d.tick(db);
+  assert.equal(slot(db).job, "unknown");
+  assert.equal(state(db).sleep.B.job, "pending");
+  assert.throws(() => d.dispatchMockCompact(db, "A", "ok"), /pending/);
+  assert.equal(d.dispatchMockCompact(db, "B", "ok").outcome, "ok");
+});
+
+test("local senses | no visual edge during rest, strong hearing reaches only next actor view", t => {
+  const { db } = open(t, { bush: true });
+  run(db, "A", rest);
+  d.tick(db);
+  const reply = d.dispatchMockCompact(db, "A", "ok");
+  run(db, "B", "return self.take(self.sense().nearby[0])");
+  d.tick(db, { stimulus: { strength: 3, senseThreshold: 1, interruptThreshold: 2 },
+    sleepInput: { hearing: [{ actorId: "A", strength: 1 }] } });
+  assert.equal(state(db).bodies.get("B").lastResult.op, "harvest");
+  assert.deepEqual(d.inspectCreatureView(db, "A").sensed, []);
+  assert.equal(state(db).journal.at(-1).sleep.hearing.length, 0);
+  tick(db, [reply], 2);
+  assert.equal(d.inspectCreatureView(db, "B").view.self.lastWake, undefined);
+  run(db, "A", "return self.sense().self.lastWake", "after");
+  const user = d.listMockAcceptances(db).at(-1).request.messages.at(-1);
+  assert.deepEqual(JSON.parse(user.content).view.self.lastWake, { tick: 3, reason: "hearing" });
+});
+
+test("capacity | combined sleep checkpoint overflow confines growing peer", t => {
+  const { db } = open(t);
+  run(db, "A", rest);
+  const code = ['s = "x"', ...[...(4189100).toString(2).slice(1)].map(bit =>
+    's = s + s' + (bit === "1" ? ' + "x"' : "")), "self.wait()"].join("\n");
+  run(db, "B", code);
+  // Recreate the old pre-sleep size check without touching the durable state.
+  const logos = require("../creature-logos.cjs");
+  const before = d.inspectStore(db);
+  logos.stepRuntime(before.runtime, id => before.head.wakes[id]?.receipt.program ?? null, { preserveIdle: true });
+  const bytes = Buffer.byteLength(logos.saveRuntimeCheckpoint(before.runtime));
+  assert.ok(bytes <= logos.MAX_RUNTIME_BYTES && bytes > logos.MAX_RUNTIME_BYTES - 700, String(bytes));
+  d.tick(db);
+  const { head, runtime } = d.inspectStore(db);
+  assert.equal(runtime.state.tick, 1);
+  assert.equal(runtime.state.sleep.A.phase, "light");
+  assert.equal(head.wakes.B.vmError, "runtime_checkpoint_capacity",
+    String(Buffer.byteLength(head.runtimeCheckpoint)));
+  assert.equal(d.listNativeHistory(db).length, 2);
+});
+
+test("replay | reject malformed tickets, receipts, actions while sleeping and inconsistent snapshots", t => {
+  const { db } = open(t);
+  run(db, "A", rest);
+  d.tick(db);
+  tick(db, [d.dispatchMockCompact(db, "A", "ok")]);
+  const w = state(db);
+  for (const mutate of [
+    j => { delete j[0].sleep.starts[0].wake.epoch; },
+    j => { j[1].sleep.replies[0].outcome = "forged"; },
+    j => { j[1].intents.A = { op: "move", dir: "east" }; },
+  ]) {
+    const j = structuredClone(w.journal);
+    mutate(j);
+    assert.throws(() => world.replay(w.config, j), /sleep/i);
+  }
+  w.sleep.A.phase = "awake";
+  assert.throws(() => world.loadCheckpoint(world.saveCheckpoint(w)), /replay mismatch/);
 });

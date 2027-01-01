@@ -1,32 +1,29 @@
-# Genesis Creature 离线睡眠桥接研究
+# Genesis Creature 离线睡眠桥接研究 v2
 
-基线 `83da2f2d575f65860ade324be10d2f9d1592ef08`，Windows PowerShell、Node v24.22.3、内置 SQLite、单所有者、本地固定模拟服务。在 `genesis` 下执行下列命令。第一条只跑新场景。
+仅限短程离线研究。基线 83da2f2d575f65860ade324be10d2f9d1592ef08，首次归档 ec40b638ea129921ffa3117142c73f21df68d180。本轮在 Windows、Node v24.22.3、内置 SQLite、单所有者环境从 genesis 目录执行 `node --test tests/sleep-bridge.test.cjs`，15/15 通过。首版的 188 项结果仅适用于首版。本轮未重跑大套件。
 
-```powershell
-node --test tests/sleep-bridge.test.cjs
-node --test tests/sleep-bridge.test.cjs tests/compact-rest.test.cjs tests/sleep-gate.test.cjs tests/hunger-rc.test.cjs tests/intake.test.cjs tests/hunger-projection.test.cjs tests/creature-manufacture.test.cjs tests/manual-control.test.cjs tests/manual-ledger.test.cjs tests/durable-history.test.cjs tests/native-run.test.cjs tests/persistent-runtime.test.cjs tests/unified-runtime.test.cjs tests/cell-capacity.test.cjs
-```
+## 入口与复现
 
-## 基线可达性
+在新库启用 config.sleepStudy、manufacturing、hungerProjection、manualControl 和 ledger，给允许睡眠的身体显式配置 grants.sleep=true。见测试 open、begin。研究 dispatcher 格式为 genesis.creature.sleep-study.v2，内层世界另有 .world 标记。既有正式格式不迁移。首版研究快照只能用 ec40b63 读取。
 
-- `creature-dispatcher.cjs` 的 reserve、deliver、tick 已能分开处理 Wake、编译与物理任务。tick 仍需宿主调用。同步 responder 自身若阻塞同一个 JS 线程，原入口不会自动产生后台时钟。原有 bush 边沿只替换 sent Wake。
-- `creature-logos.cjs` 的 stepRuntime 对空任务保留 idle，支持自然语言前端的函数体返回。原生只有 run 工具。基线返回字符串 sleep 只会结束 VM。新测试对未打开研究的 manual.v2 重现这一点。
-- `creature-world.cjs` 已按 Tick 衰减 S、进食即时增加 E 和 S、按 C 裁剪、处理死亡，hungerProjection 只在饥饿时发 hungry。基线没有深睡收入项。旧 compact-rest、sleep-gate、hunger-rc、intake 测试各自定义了局部模拟，无法连通原生回合、接管、恢复和世界回放。
+真实入口沿用 dispatchNativeWake 或 submitHumanRun → LOGOS VM → Kernel invoke → tick 结算。Python 函数体可写 `return self.sense().self.rest.sleep()`。成功即关闭该次程序，返回 sleep 回执。与 wait 一样不要求尚有剩余体力。Kernel 在干预后复核授权和零参数。人工与 Soul 使用同一物理权限。人工不会新增原生消息，只有可信宿主能另行调用本地 dispatchMockCompact。若人工发起时没有原生历史，模拟输入为明确的空数组，未授权真实压缩。
 
-## 本次明确选择
+A 第 1 Tick 进入浅睡。B 从 x=5 连续走到 2，C 受人工控制向东移动。A 第 3 Tick 收到 ok 时 E 仍为 60，之后 70、80，第 5 Tick 正常醒来。恢复只计算已完整经过的深睡区间，以入睡时 C × ratio 为目标并受当前 C 限制。饱腹按原规则下降，进食即时生效，死亡优先。体力恢复单独入账。若 C 缩水，目标可能不可达。
 
-只在新库启用 `config.sleepStudy`，同时要求 manufacturing、hungerProjection、manualControl 和 ledger。研究 dispatcher 格式为 `genesis.creature.sleep-study.v1`，内层世界另有 .world 标记。旧库无迁移。三体夹具在 tests/sleep-bridge.test.cjs 的 open、begin 中定义。A 的原生 Python 函数体 `return "sleep"` 是本研究自愿请求约定，仅由新结算的原生 turn 触发。人类 run 继续遵循原接管协议，不会自动发起 Compact。
+## 对首版审查的修复与反例
 
-1. A 在 Tick 1 结算后浅睡。请求绑定本次 Wake 完整 key 和该体截至返回的全部已闭合 native 消息的规范 UTF-8 字节数及摘要。dispatchMockCompact 在独立 SQLite 事务生成固定协议结果，重复读取返回原结果。宿主延迟把结果交给 tick 的 sleepInput.replies 即可重现等待。无回执保持 pending。failed、unknown 隔离，无自动重试。跨库、旧轮、篡改和重复递交不产生额外结算。
-2. B 从 x=5 连续走到 2，C 由人工向东移动。A 在第 3 Tick 收到 ok 时 E 仍为 60，此后 70、80，第 5 Tick 正常醒来。只对已过去的深睡区间计入 restored，饱腹照常下降，死亡优先。恢复限制在当前 C 与入睡时 C × ratio 之内，避免 C 缩水造成虚假达标。食物账目独立。目标过高可能一直不可达。
-3. 每个结算边界按同一个严格大于阈值判断本地听觉样本和 hungry 布尔映射，饥饿同强时优先记录，强刺激优先于正常醒来。身体醒来后，待处理或隔离的认知任务仍阻止新 Wake 与人工程序。接管请求可以排队，晚到 ok 只解除等待。弱输入不累积。听觉由可信宿主提供，尚无声音传播、连续时间采样或正式跨模态标度。原 bush 机制保持独立。
-4. 夹具显式使用 ratio=0.8、recovery=10、threshold=1、hungerStrength=2，等阈测试改为 1。后面三个值只为分辨时序与大小关系，无生产默认值。需另定上限基准、恢复量、刺激尺度与时间、故障解锁权限、Context 预算测量和激活条件。
+以下名称可用 node --test --test-name-pattern 过滤。首版缺陷来自独立审查，当前测试在 v2 上复核。
 
-## 证据范围与来源
+- P1 ordinary computed labels。首版移动后返回 "sl" + "eep" 或从列表取出 sleep 会误休眠。现普通返回值仅为数据，休眠必须有成功结算的句柄调用。
+- P2 explicit grant。原先人工同程序无法休眠。现在两者成功、同拍撤权拒绝和成功后不执行尾部移动都有断言。人工接管仍依赖有效 token、Tick 和等待状态。身体受刺激醒来后，尚未完成的认知任务仍阻止新程序。
+- P3 sent gap。首版没有发送前记录。现在每次按 Wake 唯一键保存 sent 和发送时刻，再执行本地模拟并独立记录 ready。正常回执由宿主在 sleepInput.replies 递交。已知 ready 可取回，未发仍 pending，sent 中断后 recover 记为未知并在下一拍隔离，禁止重发。失败、未知、死亡保留状态记录，不引入解锁政策。测试用 afterReserve 抛错模拟事务间断点，未模拟真实外部服务或操作系统断电。
+- P4 local senses。B 摘果时，睡眠中的 A 不积累普通 bush 边沿，等阈听觉不留样本。强听觉使 A 的后续本地视图 self.lastWake 显示时间与原因，不显示来源、强度或全局信息。该字段表示最近一次醒来，持续至下次入睡。饥饿与听觉采用同一严格大于比较，饥饿优先记录，强刺激先于正常醒来。原 sent Wake 替换通道仍独立。
+- P5 capacity。首版先检查 4 MiB 再加睡眠，可能整拍回滚。现在仅预览已终止的原生睡眠回执，先结算睡眠再检查整体大小。测试用 4189100 字符构造 B 的 VM，独立重算加入睡眠前的剩余空间小于 700 字节。合并后只使 B 发生 runtime_checkpoint_capacity，A 照常睡眠，两个原生回合各关闭一次。若历史或固定状态本身耗尽容量，原有硬上限仍会拒绝提交。
+- P6 replay。畸形票据、非法 outcome、睡眠中行动和重新封装的不一致睡眠快照均被拒绝。完整世界 checkpoint 通过逐 Tick 重算比较。宿主 journal 仍是可信输入，独立世界回放无法证明外部服务真实性。原生前缀和回执记录另由 dispatcher 校验。
 
-- 本项目原创桥接。Adapted from 基线 tests/compact-rest.test.cjs 的区间结算、sleep-gate.test.cjs 的严格门限和 intake.test.cjs 的独立恢复设计。沿用 manual-ledger.test.cjs 的 run 夹具结构，项目内重写，无外部代码或依赖。未采用燃料、期限、额外伤害或强制定时睡眠。
-- Compared against 本地 SWM 的 demiurge/runtime.py 的 compact、research_dream.py 和 genesis/experiments/flash.py 的 sleep/Dream 分支。前者检查输入和输出预算、成功替换记忆，后者校验 JSON 编码的 1024 UTF-8 字节上限并以记忆和当前观察重建下一轮。REFERENCES.md 的 SWI_POST、DREAM_G1 仅为待核索引，历史对象 4ca4181 本地缺失，未联网复核。没有更改或调用这些实现。
-- 模拟 ok 仅证明回执协议。消息字节数没有换算为模型 token 或认知损伤。没有生成 Dream、缩短下一轮原生请求、验证语义或变更预算。未调用模型、凭据或网络。
-- 恢复使用现有 SQLite head、原生 ledger 和 recover。replayControl 逐 Tick 重算世界、睡眠和能量，与完整世界 checkpoint 精确比较。未重放模型、数据库随机标识生成或人工操作时间线。新格式读写会重新核对世界回放，读取还核对入睡前缀，适用于短实验。原容量限制仍在，未做长程吞吐、并发所有者、真实远端故障验证。请从 dispatcher 进入，底层世界回放输入只供可信宿主使用。
+## 范围和来源
 
-本机实测新场景 9/9 通过，以上 14 文件合计 188/188 通过，跳过 0。
+- 本项目原创桥接。Adapted from 基线 tests/compact-rest.test.cjs 的区间结算、sleep-gate.test.cjs 的严格门限、intake.test.cjs 的独立恢复和现有 dispatcher 的先保留再发送设计。沿用 manual-ledger.test.cjs 的夹具结构，项目内重写，无外部代码或依赖。基线 LOGOS 有空闲意图、原生 run 和句柄调用，Kernel 有 S 衰减、即时营养、饥饿投影和死亡。旧局部试验未连通这条路径。
+- Compared against 本地 SWM 的 demiurge/runtime.py、research_dream.py 和 genesis/experiments/flash.py。前者检查预算并在成功时替换记忆，后者检查 JSON 编码的 1024 UTF-8 字节上限并重建下一轮。REFERENCES.md 的 SWI_POST、DREAM_G1 仅为待核索引，历史对象 4ca4181 本地缺失。未联网或调用模型、凭据。
+- 固定协议回执绑定该体已闭合原生消息前缀的规范字节数和摘要。没有替换 Context、压缩下一轮请求、证明语义、改动 Dream 预算或增加认知伤害。夹具的 ratio=0.8、recovery=10、threshold=1、hungerStrength=2 仅用于分辨时序。正式刺激标度、采样时间、RC、恢复速率、Context 测量和故障授权仍待决。
+- Tick 仍由宿主调用，同步阻塞的 responder 不会自动获得独立时钟。每次加载重放、模拟记录和历史增长均有开销。未验证长程吞吐、并发所有者或真实声音传播。仅限 dispatcher 入口的短程研究，不建议直接部署为通用调度。

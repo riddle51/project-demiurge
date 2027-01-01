@@ -1136,6 +1136,8 @@ function observe(state, bodyId) {
     E: me.E,
     C: me.C,
     ...(hideSatiety ? (me.alive && isHungrySatiety(me.S) ? { hungry: true } : {}) : { S: me.S }),
+    ...(state.sleep && me.grants.sleep === true ? { rest: { ref: "self:rest", methods: ["sleep"] } } : {}),
+    ...(state.sleep?.[me.id]?.wake ? { lastWake: deepClone(state.sleep[me.id].wake) } : {}),
     alive: me.alive,
     load: inv.length,
     capacity: me.capacity,
@@ -1434,6 +1436,7 @@ function stepTickImpl(state, policies = {}, options = {}) {
     const policy = policies[body.id];
     const rawIntent = policy ? policy(obs) : { op: "wait" };
     const intent = rawIntent && typeof rawIntent === "object" ? deepClone(rawIntent) : { op: "wait" };
+    if (sleep.waiting(state, body.id) && intent.op !== "__idle__") throw new Error("Sleeping actor cannot act");
     intents.set(body.id, intent);
     journalEntry.intents[body.id] = intent;
   }
@@ -1494,6 +1497,16 @@ function stepTickImpl(state, policies = {}, options = {}) {
       const method = intent.method;
       const args = Array.isArray(intent.args) ? intent.args : [];
       const carrier = intent.carrier;
+
+      if (state.sleep && method === "sleep" && carrier === "self:rest") {
+        // Rest, like wait, is possible even when E is exhausted.
+        const reason = body.grants.sleep !== true ? "unauthorized"
+          : !Array.isArray(intent.args) || args.length ? "invalid_arguments"
+          : sleep.waiting(state, id) ? "busy" : null;
+        body.lastResult = reason ? { ok: false, op: "sleep", reason } : { ok: true, op: "sleep" };
+        recordEvent(state, reason ? "refused" : "sleep", id, body.lastResult);
+        continue;
+      }
 
       if (method === "propose" && carrier === "self:workshop") {
         const failPropose = reason => failProposal(state, body, state.tick, reason);
@@ -2604,7 +2617,13 @@ function replay(config, journal, _options = {}) {
       compilerReplies: entry.compilerReplies,
       interventions: entry.interventions || null,
     });
-    if (w.sleep && entry.sleep) settleSleep(w, entry.sleep);
+    if (w.sleep) {
+      settleSleep(w, entry.sleep);
+      if (canonicalJson(w.journal.at(-1).sleep) !== canonicalJson(entry.sleep)) {
+        throw new Error("Invalid sleep journal");
+      }
+    }
+    else if (Object.hasOwn(entry, "sleep")) throw new Error("Unexpected sleep journal");
     if (entry.compilerPending !== undefined &&
         canonicalJson(w.journal.at(-1).compilerPending ?? []) !== canonicalJson(entry.compilerPending)) {
       throw new Error("Unmatched recorded pending proposal");
@@ -2815,6 +2834,9 @@ function loadCheckpoint(serialized) {
   };
 
   verifyInvariants(state);
+  if (state.sleep && saveCheckpoint(replay(state.config, state.journal)) !== saveCheckpoint(state)) {
+    throw new Error("Sleep replay mismatch");
+  }
   return state;
 }
 

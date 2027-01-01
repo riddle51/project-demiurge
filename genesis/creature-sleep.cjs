@@ -1,7 +1,7 @@
 // Original offline protocol study. Provenance and limitations in SLEEP-STUDY.md.
 "use strict";
 
-const FORMAT = "genesis.creature.sleep-study.v1";
+const FORMAT = "genesis.creature.sleep-study.v2";
 const CHECKPOINT = FORMAT + ".world";
 const fields = ["ratio", "recovery", "threshold", "hungerStrength"];
 
@@ -25,11 +25,10 @@ function waiting(state, id) {
 }
 
 // Bind to the complete closed actor-local prefix. No truncation or synthetic memory.
-function request(turns, canonical, hash) {
-  const last = turns.at(-1);
+function request(turns, canonical, hash, wake) {
   const context = turns.flatMap(t => t.messages);
   const encoded = canonical(context);
-  return { ticket: { wake: last.key, bytes: Buffer.byteLength(encoded), digest: hash(encoded) }, context };
+  return { ticket: { wake, bytes: Buffer.byteLength(encoded), digest: hash(encoded) }, context };
 }
 
 function mockCompact(req, outcome, canonical, hash) {
@@ -45,6 +44,30 @@ function mockCompact(req, outcome, canonical, hash) {
 function settle(state, { starts, hearing, replies }, hungry, canonical) {
   const p = state.config.sleepStudy;
   check(Array.isArray(hearing) && Array.isArray(replies) && Array.isArray(starts));
+  const started = new Set();
+  for (const [id, intent] of Object.entries(state.journal.at(-1).intents)) {
+    const body = state.bodies.get(id);
+    if (body?.alive && intent.op === "invoke" && intent.carrier === "self:rest" &&
+        intent.method === "sleep" && body.lastResult?.op === "sleep" && body.lastResult.ok) started.add(id);
+  }
+  check(starts.length === started.size);
+  for (const ticket of starts) {
+    const key = ticket?.wake;
+    check(started.delete(key?.actorId) && Object.keys(ticket).length === 3 && Object.keys(key).length === 7 &&
+      key.kind === "wake_intent" && Number.isSafeInteger(key.epoch) && key.epoch > 0 &&
+      Number.isSafeInteger(key.runGeneration) && key.runGeneration > 0 &&
+      [key.actorId, key.incarnationId, key.jobId, key.idempotencyKey].every(k => typeof k === "string" && k) &&
+      key.idempotencyKey === key.incarnationId + "/" + key.actorId + "/wake/" + key.epoch &&
+      Number.isSafeInteger(ticket.bytes) && ticket.bytes >= 2 && /^[a-f0-9]{64}$/.test(ticket.digest));
+  }
+  const seen = new Set();
+  for (const r of replies) {
+    const id = r?.ticket?.wake?.actorId;
+    const s = state.sleep[id];
+    check(state.bodies.get(id)?.alive && s?.job === "pending" && !seen.has(id) && canonical(s.ticket) === canonical(r.ticket) &&
+      Object.keys(r).length === 2 && ["ok", "failed", "unknown"].includes(r.outcome));
+    seen.add(id);
+  }
   const pulses = new Map();
   for (const { actorId, strength } of hearing) {
     check(state.bodies.has(actorId) && Number.isFinite(strength) && strength >= 0);
@@ -74,8 +97,7 @@ function settle(state, { starts, hearing, replies }, hungry, canonical) {
       const matches = replies.filter(r => r && canonical(r.ticket) === canonical(s.ticket));
       if (matches.length) {
         const r = matches[0];
-        s.job = matches.length === 1 && Object.keys(r).length === 2 &&
-          ["ok", "failed", "unknown"].includes(r.outcome) ? r.outcome : "failed";
+        s.job = r.outcome;
         accepted.push({ actorId: id, outcome: s.job });
         if (s.phase === "light" && s.job === "ok") s.phase = "deep";
       }
@@ -91,7 +113,10 @@ function settle(state, { starts, hearing, replies }, hungry, canonical) {
     if (hungry(body.S) && p.hungerStrength > p.threshold) wake(s, state.tick, "hunger");
     else if (pulses.has(id)) wake(s, state.tick, "hearing");
   }
-  state.journal.at(-1).sleep = structuredClone({ starts, hearing, replies });
+  // Only keep above-threshold samples that actually caused an awakening.
+  const audible = hearing.filter(h => h.strength > p.threshold &&
+    state.sleep[h.actorId]?.wake?.tick === state.tick && state.sleep[h.actorId].wake.reason === "hearing");
+  state.journal.at(-1).sleep = structuredClone({ starts, hearing: audible, replies });
   return accepted;
 }
 

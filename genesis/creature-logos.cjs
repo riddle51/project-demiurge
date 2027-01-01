@@ -166,6 +166,8 @@ function projectView(simObs, spawn, options = {}) {
     E: simObs.self.E,
     C: simObs.self.C,
     ...(hideSatiety ? (hungry ? { hungry: true } : {}) : { S: simObs.self.S }),
+    ...(simObs.self.rest ? { rest: simObs.self.rest } : {}),
+    ...(simObs.self.lastWake ? { lastWake: simObs.self.lastWake } : {}),
     alive: simObs.self.alive,
     bagUsed: simObs.self.load,
     bagLimit: simObs.self.capacity,
@@ -400,7 +402,12 @@ function stepRuntime(runtime, actorPrograms, {
     if (!proc || !["awaiting_settlement", "preempted"].includes(proc.status)) continue;
     if (!body.alive) continue;
     if (mfg && !world.isReady(state, body.id)) continue;
-    logosVm.deliver(proc, normalizeReceipt(body.lastResult, state.tick));
+    const receipt = normalizeReceipt(body.lastResult, state.tick);
+    if (state.sleep && receipt.ok && receipt.op === "sleep" && proc.pendingIntent?.method === "sleep") {
+      // Successful rest ends this installation. No continuation may run during sleep.
+      Object.assign(proc, { status: "return", returnValue: receipt, pendingIntent: null, frames: [], stack: [] });
+      returns.set(body.id, receipt);
+    } else logosVm.deliver(proc, receipt);
   }
 
   return runtime;
