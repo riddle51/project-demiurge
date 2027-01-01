@@ -48,3 +48,7 @@ node --test genesis/tests/cell-capacity.test.cjs genesis/tests/hunger-projection
 [全局](evidence-v3/global.png) · [移动](evidence-v3/mobile.png) · [制造](evidence-v3/crafted.png) · [尸体](evidence-v3/corpse.png) · [挤移](evidence-v3/crowding.png) · [十字果林实录](evidence-v3/play.json) · [拥挤实录](evidence-v3/crowd.json) · [初版实录](evidence/play.json)
 
 后续按已确认的抢占语义接入持久后端。更换表现层时保留 session.cjs 的 create、view、step 和 record 接口。
+
+## 本机持久模式
+
+双击 [Play.cmd](Play.cmd) 打开独立 Helium 窗口，关闭游戏标签页退出。存档保存在本目录 .local-saves 下。见 [果园工作台](runtime.md)。

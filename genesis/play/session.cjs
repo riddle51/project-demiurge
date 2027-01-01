@@ -143,4 +143,4 @@ function create(mode="cross") {
   }
   return {view,step,record};
 }
-module.exports = {create,category};
+module.exports = {create,category,scenario,submitCompiler};
