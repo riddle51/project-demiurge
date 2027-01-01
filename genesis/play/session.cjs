@@ -8,10 +8,16 @@ const cross = require("./cross.json");
 function scenario(mode) {
   const config=structuredClone(cross);
   if (mode==="legacy") return config;
-  if (!["cross","crowd"].includes(mode)) throw Error("Unknown scenario");
+  if (!["cross","crowd","placement"].includes(mode)) throw Error("Unknown scenario");
   config.hungerProjection=true;
-  const piles=mode==="cross" ? [{x:3,z:2},{x:2,z:3},{x:6,z:3}] : [{x:5,z:2}];
+  const piles=mode!=="crowd" ? [{x:3,z:2},{x:2,z:3},{x:6,z:3}] : [{x:5,z:2}];
   config.cellCapacityStudy={version:"slots-v3",piles};
+  if (mode==="placement") {
+    config.cellCapacityStudy.placement=true;
+    for (const body of config.bodies) body.grants={...body.grants,place:true};
+    config.items.push(...["fiber","stick","stone","berry"].map((type,i)=>
+      ({id:"held-"+i,type,qty:i===0?3:1,holder:"A"})));
+  }
   for (const {x,z} of piles) {
     const row=config.map[z];
     config.map[z]=row.slice(0,x)+"P"+row.slice(x+1);
@@ -33,7 +39,7 @@ function scenario(mode) {
 }
 
 function category(item) {
-  if (item.tool || item.methods?.length || item.type === "harvest_hook") return "工具";
+  if (item.tool || item.methods?.includes("reap") || item.type === "harvest_hook") return "工具";
   if (["stick", "fiber"].includes(item.type)) return "材料";
   return item.type === "berry" ? "食物" : "未知";
 }
@@ -62,6 +68,13 @@ function choices(obs) {
     }
   }
   for (const it of obs.inventory) {
+    if (it.methods?.includes("place")) {
+      for (const tile of obs.tiles) {
+        if (tile.slots && distance(tile)<=cross.contact)
+          actions["place/"+it.ref+"/"+tile.dx+","+tile.dz] =
+            {op:"invoke",carrier:it.ref,method:"place",args:[tile.dx,tile.dz]};
+      }
+    }
     if (it.type === "berry") actions["eat/"+it.ref] = { op:"eat", itemRef:it.ref };
   }
   const parts = ["stick","fiber"].map(type => obs.inventory.find(it => it.type === type));

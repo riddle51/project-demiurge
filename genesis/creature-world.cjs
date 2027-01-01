@@ -825,6 +825,15 @@ function groundLimits(state) {
   return piles;
 }
 
+function placementEnabled(state) {
+  const study = state.config.cellCapacityStudy;
+  return study?.version === "slots-v3" && study.placement === true;
+}
+
+function canPlace(body) {
+  return body.grants.pickup === true && body.grants.place === true;
+}
+
 function usesCorpses(state) {
   const version = state.config.cellCapacityStudy?.version;
   return version === "slots-v2" || version === "slots-v3";
@@ -968,7 +977,24 @@ function checkInventorySlot(state, id, item) {
   return false;
 }
 
+// New opt-in scenes only. Check both config and effective checkpoint fields.
+function verifyPlacementRanges(state) {
+  const { contact = 1, visibility = 2, bodies } = state.config;
+  const valid = n => Number.isSafeInteger(n) && n >= 0;
+  if (!valid(contact) || !valid(visibility) ||
+      state.contact !== contact || state.visibility !== visibility) {
+    throw new Error("Invalid placement range");
+  }
+  const ranges = new Map(bodies.map(b => [b.id, b.visibility === undefined ? visibility : b.visibility]));
+  for (const [id, body] of state.bodies) {
+    if (!valid(body.visibility) || body.visibility !== ranges.get(id)) {
+      throw new Error("Invalid placement range");
+    }
+  }
+}
+
 function verifySlots(state) {
+  if (placementEnabled(state)) verifyPlacementRanges(state);
   const piles = groundLimits(state);
   if (!piles) return;
   const counts = new Map();
@@ -1026,15 +1052,22 @@ function observe(state, bodyId) {
   const me = state.bodies.get(bodyId);
   if (!me) throw new Error(`Unknown body: ${bodyId}`);
   const refTable = state.refs.get(bodyId);
-  const r = me.visibility;
+  // No in-map tile is farther away than the map's Manhattan diameter.
+  const r = placementEnabled(state) ? Math.min(me.visibility, state.width + state.height - 2) : me.visibility;
   const mfg = Boolean(state.manufacturing?.enabled);
 
+  const placementPiles = placementEnabled(state) ? groundLimits(state) : null;
   const tiles = [];
   for (let z = me.z - r; z <= me.z + r; z++) {
     for (let x = me.x - r; x <= me.x + r; x++) {
       const t = terrainAt(state, x, z);
       if (t && manhattan([me.x, me.z], [x, z]) <= r) {
-        tiles.push({ dx: x - me.x, dz: z - me.z, terrain: t });
+        const tile = { dx: x - me.x, dz: z - me.z, terrain: t };
+        if (placementPiles) {
+          tile.slots = passable(state, x, z) && !corpseAt(state, x, z)
+            ? (placementPiles.has(x + "," + z) ? 4 : 1) : 0;
+        }
+        tiles.push(tile);
       }
     }
   }
@@ -1112,6 +1145,9 @@ function observe(state, bodyId) {
         view.reach = it.tool.reach;
         view.maxUses = it.tool.maxUses;
       }
+    }
+    if (placementPiles && me.alive && canPlace(me)) {
+      view.methods = [...(view.methods || []), "place"];
     }
     return view;
   });
@@ -1466,6 +1502,11 @@ function stepTickImpl(state, policies = {}, options = {}) {
   const moveGroups = new Map();
   const harvestGroups = new Map();
   const pickupGroups = new Map();
+  const placeGroups = new Map();
+  function refusePlace(body, reason) {
+    body.lastResult = { ok: false, op: "place", reason };
+    recordEvent(state, "refused", body.id, { op: "place", reason });
+  }
   const eatList = [];
 
   for (const body of aliveBodies) {
@@ -1647,6 +1688,38 @@ function stepTickImpl(state, policies = {}, options = {}) {
           recipeId: recipe.id,
           signature: recipe.signature,
         });
+        continue;
+      }
+
+      if (method === "place" && placementEnabled(state)) {
+        if (!canPlace(body)) {
+          refusePlace(body, "unauthorized");
+          continue;
+        }
+        if (body.E < state.sliceCost) {
+          refusePlace(body, "no_energy");
+          continue;
+        }
+        spendEnergy(state, body, state.sliceCost);
+        const item = state.items.get(resolveLocalRef(refTable, "item", carrier));
+        if (item?.loc.kind !== "body" || item.loc.id !== id) {
+          refusePlace(body, "unavailable");
+          continue;
+        }
+        const [dx, dz] = args;
+        if (args.length !== 2 || !Number.isInteger(dx) || !Number.isInteger(dz) ||
+            !(Math.abs(dx) + Math.abs(dz) <= Math.min(1, state.contact, body.visibility))) {
+          refusePlace(body, "inaccessible");
+          continue;
+        }
+        const x = startX + dx, z = startZ + dz;
+        if (!passable(state, x, z) || corpseAt(state, x, z)) {
+          refusePlace(body, "blocked");
+          continue;
+        }
+        const key = posKey(x, z);
+        if (!placeGroups.has(key)) placeGroups.set(key, []);
+        placeGroups.get(key).push({ body, item, carrier, startX, startZ, x, z });
         continue;
       }
 
@@ -1913,7 +1986,21 @@ function stepTickImpl(state, policies = {}, options = {}) {
     }
   }
 
-  // 3c. Pickup contention groups
+  // 3c. Place before pickup, using slots free after any interventions. No displacement
+  // and no same-tick take of a newly placed item (pickup targets already bound).
+  const placePiles = placeGroups.size ? groundLimits(state) : null;
+  for (const [key, contenders] of placeGroups) {
+    for (const { body, item, carrier, x, z } of orderContenders(state, `place:${key}`, contenders)) {
+      if (!freeGroundSlot(state, placePiles, x, z)) {
+        refusePlace(body, "full");
+        continue;
+      }
+      item.loc = { kind: "ground", x, z };
+      body.lastResult = { ok: true, op: "place", itemRef: carrier, type: item.type };
+      recordEvent(state, "placed", body.id, { item: item.id, x, z, qty: item.qty });
+    }
+  }
+
   for (const [worldItemId, contenders] of pickupGroups.entries()) {
     const ordered = orderContenders(state, `item:${worldItemId}`, contenders);
     for (const entry of ordered) {
@@ -2565,6 +2652,7 @@ function fingerprint(state, { labelInvariant = false } = {}) {
   }
   const piles = groundLimits(state);
   if (piles) payload.cellCapacityStudy = { version: state.config.cellCapacityStudy.version, piles: [...piles].sort() };
+  if (placementEnabled(state)) payload.cellCapacityStudy.placement = true;
   return fnv1a32(JSON.stringify(payload));
 }
 

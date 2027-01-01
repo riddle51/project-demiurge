@@ -1,5 +1,15 @@
 # 果园工作台
 
+## 可选的库存取放
+
+双击 **Inventory.cmd** 或从仓库根目录运行 `python genesis/play/orchard.py inventory`。单独保存到 `genesis/play/.local-saves/inventory.sqlite`，关闭窗口后再次启动会续玩。另开一局可在命令末尾添加新的空目录。Play.cmd 仍启动 cross，crowd 入口不变。
+
+接管 A，点西侧沙色堆位，再点「存入 纤维×3」。推进一拍让程序收尾，点「取纤维×3」取回。背包四槽，整组占一槽。普通地面一槽，堆位四槽。开局北格已满，尝试放下会耗一拍并收到失败回执。交还后固定脚本恢复巡采，编译使用本地模拟。没有真实模型。
+
+成功只说明放置阶段成立。同拍死亡可挤移物品。局部提示只按当前视野内相同引用显示相对位置，未见时不推测去向。研究者可展开全局，对照 placed、displaced 和当前 items 的 loc。研究者与角色共用本机页面，全局数据不参与动作生成，也没有用户间保密隔离。
+
+原项目集成，基于 c9d9acb9。Adapted from 本项目 5c73ea9b 的 placement 场景，按原项目条款沿用世界、LOGOS 和 placement 测试原文。仅把已验证的能力接入人工程序菜单，不带入该分支的 dispatcher、账本或离线页面。未引入第三方代码。复验用 `node --test genesis/play/runtime.test.cjs genesis/play/session.test.cjs genesis/tests/placement.test.cjs` 和 `python genesis/play/runtime_check.py`。移动端为浏览器模拟。拍末挤移由世界测试覆盖，浏览器走普通取放与满格路径。
+
 直接双击同目录的 **Play.cmd**，或在仓库根目录运行 `python genesis/play/orchard.py`。关闭游戏标签页即可停止服务和独立浏览器。启动器需要 PATH 中的 Node、Python、Python Playwright 和已安装的 Helium。默认查找 `%LOCALAPPDATA%\imput\Helium\Application\chrome.exe`，可用 PLAY_CHROME 指定现有 Chromium 可执行文件。临时配置仅对这个窗口禁用扩展、代理和外部域名解析，页面只允许本机 127.0.0.1 的 HTTP 请求。不会更改日常浏览器设置。
 选 A → 接管 → 北 → 推进一拍 → 取果丛 → 推进一拍 → 吃果。动作后通常有一拍程序收尾。交还只撤回人工请求。选其他角色只切视角，可以同时接管多个角色。点推进一拍会推进所有主体，空闲的人工角色不会自动出招。世界没有后台时钟。
 

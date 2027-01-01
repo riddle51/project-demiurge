@@ -78,11 +78,49 @@ def play(browser, mobile):
             click("推进一拍")
             label = page.get_by_text("取遗体内纤维").inner_text()
             assert click(label)["view"]["self"]["items"][0]["qty"] == 3
+        with local(folder, "inventory") as url:
+            load(url)
+            assert page.inner_text("#name") == "库存取放"
+            assert click("接管")["view"]["self"]["bagUsed"] == 4
+
+            def select(label):
+                cell = page.get_by_role("button", name=label, exact=True)
+                cell.tap() if mobile else cell.click()
+                assert cell.get_attribute("aria-pressed") == "true"
+
+            other = browser.new_page()
+            other.route("**/*", loopback)
+            other.goto(url, wait_until="commit")
+            other.wait_for_selector("body[data-version]")
+            select("北地面 1/1")
+            full = click(page.locator("#places button").first.inner_text())
+            assert full["view"]["self"]["last"]["reason"] == "full"
+            with other.expect_response(lambda r: r.request.method == "POST") as result:
+                other.locator("#step").click()
+            assert result.value.status == 409
+            other.close()
+            assert "格已满" in page.inner_text("#last")
+            click("推进一拍")
+            select("西堆 1/4")
+            snapshot = click(page.locator("#places button").first.inner_text())
+            assert snapshot["view"]["self"]["bagUsed"] == 3
+            assert "当前可见 (-1,0)" in page.inner_text("#last")
+            assert snapshot["global"]["settlements"][-1]["tick"] >= 2
+        with local(folder, "inventory") as url:
+            load(url)
+            assert json.loads(page.text_content("#local")) == snapshot["view"]
+            click("推进一拍")
+            select("西堆 2/4")
+            label = page.get_by_text("取纤维×3").inner_text()
+            back = click(label)
+            assert any(i["qty"] == 3 for i in back["view"]["self"]["items"])
+            assert click("交还")["token"] is None
     assert not errors, errors
     page.close()
     print(size, "passed")
 
 
 with isolated(True) as browser:
+    print("Browser", browser.version)
     for mobile in (False, True):
         play(browser, mobile)

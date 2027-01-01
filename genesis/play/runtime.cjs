@@ -21,6 +21,13 @@ function programs({self, nearby, tiles}) {
       choices["reap"+i]="return self.sense().self.items["+hook+"].reap("+target+")";
   });
   self.items.forEach((n,i)=>{
+    if (n.methods?.includes("place")) {
+      for (const {dx,dz,slots} of tiles) {
+        // Full cells remain attempts. Settlement belongs to the world.
+        if (slots>0 && Math.abs(dx)+Math.abs(dz)<=1)
+          choices["place/"+i+"/"+dx+","+dz]="return self.sense().self.items["+i+"].place("+dx+", "+dz+")";
+      }
+    }
     if (n.edible) choices["eat"+i]="return self.eat(self.sense().self.items["+i+"])";
   });
   const parts = ["stick","fiber"].map(k=>self.items.findIndex(i=>i.kind===k));
@@ -54,7 +61,7 @@ function advance(db,mode) {
 }
 
 function open(file,mode) {
-  if (!["cross","crowd"].includes(mode)) throw Error("Use cross or crowd");
+  if (!["cross","crowd","inventory"].includes(mode)) throw Error("Use cross, crowd or inventory");
   const lock = new DatabaseSync(file+".owner");
   let db;
   function close() {
@@ -62,11 +69,12 @@ function open(file,mode) {
   }
   try {
     lock.exec("BEGIN EXCLUSIVE");
+    const config = scenario(mode==="inventory" ? "placement" : mode);
     const fresh = !fs.existsSync(file);
-    if (fresh) d.initStore(file,scenario(mode),{manualControl:true});
+    if (fresh) d.initStore(file,config,{manualControl:true});
     db = d.openStore(file);
     const state = d.inspectStore(db).runtime.state;
-    if (JSON.stringify(state.config)!==JSON.stringify(scenario(mode))) throw Error("Scenario mismatch");
+    if (JSON.stringify(state.config)!==JSON.stringify(config)) throw Error("Scenario mismatch");
     d.inspectControl(db,"A");
     if (!fresh) d.recover(db);
     return {db,close,command};

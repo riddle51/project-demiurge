@@ -114,3 +114,43 @@ test("a sent but undelivered reply stays quarantined while both peers progress",
   assert.equal(d.listMockAcceptances(g.db).filter(r=>r.binding.actorId==="A").length,1);
   g.replay();
 });
+
+test("inventory uses local programs, settles whole stacks, recovers and replays",t=>{
+  const g=fixture(t,"inventory");
+  assert.deepEqual(g.s.actions,[]);
+  g.do("takeover");
+  const stale=d.inspectControl(g.db,"A");
+  assert.equal(g.s.actions.filter(k=>k.startsWith("place/")).length,20);
+  for(const op of ["place/0/1,1","place/0/0,2","place/0/0,3","place/4/0,0","place/held-0/0,0"])
+    assert.throws(()=>g.do(op),/Unavailable/);
+  g.do("place/0/0,-1");
+  assert.equal(g.s.view.self.last.reason,"full");
+  assert.equal(g.s.view.self.bagUsed,4);
+  g.do("step");
+  assert.throws(()=>d.submitHumanRun(g.db,stale,{source:"return self.wait()"}),/stale/);
+  const ref=g.s.view.self.items[0].ref;
+  g.do("place/0/-1,0");
+  assert.equal(g.s.global.settlements.findLast(r=>r.actor==="A").source,"human");
+  const event=g.s.global.events.find(e=>e.kind==="placed");
+  assert.deepEqual([event.x,event.z,event.qty],[3,2,3]);
+  assert.deepEqual(g.s.global.items.find(i=>i.id===event.item).loc,{kind:"ground",x:3,z:2});
+  g.reopen();
+  g.do("step");
+  g.do("take"+g.s.view.nearby.findIndex(n=>n.ref===ref));
+  assert.equal(g.s.view.self.items.find(i=>i.ref===ref).qty,3);
+  g.do("release");
+  g.do("step");
+  g.do("step");
+  assert.equal(g.s.global.settlements.findLast(r=>r.actor==="A").source,"mock_model");
+  g.replay();
+});
+
+test("old scenarios expose no placement commands",t=>{
+  for(const mode of ["cross","crowd"]){
+    const g=fixture(t,mode);
+    g.do("takeover",mode==="crowd"?"B":"A");
+    assert.ok(!g.s.actions.some(k=>k.startsWith("place/")));
+    assert.throws(()=>g.do("place/0/0,0"),/Unavailable/);
+    g.reopen();
+  }
+});

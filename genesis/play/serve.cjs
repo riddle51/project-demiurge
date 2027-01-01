@@ -55,7 +55,7 @@ function serve(file,mode) {
 
 if (require.main===module) {
   const mode = process.argv[2] || "cross";
-  if (!["cross","crowd"].includes(mode)) throw Error("Use cross or crowd");
+  if (!["cross","crowd","inventory"].includes(mode)) throw Error("Use cross, crowd or inventory");
   const folder = path.resolve(process.argv[3] || path.join(__dirname,".local-saves"));
   fs.mkdirSync(folder,{recursive:true});
   const file = path.join(folder,mode+".sqlite");

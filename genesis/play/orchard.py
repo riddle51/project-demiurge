@@ -55,7 +55,7 @@ def loopback(route):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["cross", "crowd"], nargs="?", default="cross")
+    parser.add_argument("mode", choices=["cross", "crowd", "inventory"], nargs="?", default="cross")
     parser.add_argument("folder", nargs="?")
     args = parser.parse_args()
     with local(args.folder, args.mode) as url, isolated(False) as browser:
